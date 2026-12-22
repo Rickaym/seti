@@ -24,7 +24,8 @@ function placeCard(card: HTMLElement, at: { x: number; y: number; r: number }, b
   card.style.setProperty('transform', `translate(${String(Math.round(left))}px, ${String(Math.round(top))}px)`)
 }
 
-const opensAgent = (node: SimNode) => node.kind === 'agent' || node.kind === 'subagent' || node.kind === 'tool'
+/** A click opens these at once; a repo only shows its card. */
+const opensOnClick = (node: SimNode) => node.kind !== 'repo'
 
 /** The force graph on a canvas, with a card for the node under the pointer or last tapped. */
 export function GraphView({
@@ -64,7 +65,7 @@ export function GraphView({
     }
   })
   const tapped = useEffectEvent((at: SimNode | null, touch: boolean) => {
-    if (at !== null && opensAgent(at) && (!touch || shown?.id === at.id)) {
+    if (at !== null && opensOnClick(at) && (!touch || shown?.id === at.id)) {
       onOpen(at)
       return
     }

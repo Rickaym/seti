@@ -40,6 +40,50 @@ export async function seedShipped(prefix: string): Promise<Shipped> {
   return { id, title }
 }
 
+export interface Source {
+  id: string
+  name: string
+}
+
+/** A webhook the agent subscribes to, which delivered an event to it a minute ago. */
+export async function seedSource(agentId: string, prefix: string): Promise<Source> {
+  const db = openSeedDb()
+  const id = `hook-${randomUUID().slice(0, 8)}`
+  const name = unique(prefix)
+  const [created, fired] = [hoursAgo(5), new Date(Date.now() - 60_000).toISOString()]
+  await db.run(
+    `INSERT INTO channel (id, name, preset, secret, created_at, updated_at, source)
+      VALUES (?, ?, 'generic', ?, ?, ?, 'webhook')`,
+    id,
+    name,
+    'e2e-secret-'.repeat(3),
+    created,
+    created,
+  )
+  await db.run(
+    `INSERT INTO channel_subscription (channel_id, target, task_id, created_at) VALUES (?, 'task', ?, ?)`,
+    id,
+    agentId,
+    created,
+  )
+  await db.run(
+    `INSERT INTO channel_event (channel, dedupe_key, source, severity, title, detail, occurred_at, created_at)
+      VALUES (?, 'seed', 'e2e', 'info', 'Build finished', '', ?, ?)`,
+    id,
+    fired,
+    fired,
+  )
+  await db.run(
+    `INSERT INTO channel_event_delivery (event_id, subscription_id, delivered_at)
+      SELECT e.id, s.id, ? FROM channel_event e JOIN channel_subscription s ON s.channel_id = e.channel
+      WHERE e.channel = ?`,
+    fired,
+    id,
+  )
+  await db.close()
+  return { id, name }
+}
+
 const STEP = 22
 
 /**

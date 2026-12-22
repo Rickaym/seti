@@ -1,3 +1,4 @@
+import type { HomeSummary } from '@seti/shared'
 import { Orbit, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CalmPageBar, PAGE_TITLE } from '@/components/CalmPageBar'
@@ -15,22 +16,34 @@ import { HomeMetrics } from '@/panels/home/HomeMetrics'
 import { NeedsYouStrip } from '@/panels/home/NeedsYouStrip'
 import { NodeCard, type CardContext } from '@/panels/home/NodeCard'
 import { SetupCaution } from '@/panels/home/SetupCaution'
-import { buildGraph, type GraphModel, type GraphNodeSpec } from '@/panels/home/graph-model'
+import { buildGraph, sourceOf, type GraphModel, type GraphNodeSpec } from '@/panels/home/graph-model'
 import { useGraphFilters } from '@/panels/home/useGraphFilters'
 import { useHome } from '@/panels/home/useHome'
 import { HomeLayoutToggles } from '@/panels/tasks/LayoutToggles'
 
-function openNode(node: GraphNodeSpec): void {
-  if (node.taskId === null) {
-    return
+/** Where a node opens: its agent, a channel's card, or the agent a thread or desk wakes. */
+function openTarget(node: GraphNodeSpec, summary: HomeSummary | null): (() => void) | null {
+  const source = sourceOf(node, summary)
+  const channel = source?.channel_id ?? null
+  if (channel !== null) {
+    return () => {
+      navigate('settings', `channels/${channel}`)
+    }
   }
-  navigate('agents', node.subagent === null ? node.taskId : subtaskRouteId(node.taskId, node.subagent))
+  const taskId = source === undefined ? node.taskId : (source.wakes[0]?.task_id ?? null)
+  if (taskId === null) {
+    return null
+  }
+  const route = node.subagent === null ? taskId : subtaskRouteId(taskId, node.subagent)
+  return () => {
+    navigate('agents', route)
+  }
 }
 
 function graphLabel(model: GraphModel): string {
   const count = (kind: GraphNodeSpec['kind']) => model.nodes.filter((node) => node.kind === kind).length
   const running = model.nodes.filter((node) => node.status === 'running').length
-  return `Graph of ${String(count('agent'))} agents, ${String(running)} running, with ${String(count('repo'))} repos and ${String(count('subagent'))} subagents running`
+  return `Graph of ${String(count('agent'))} agents, ${String(running)} running, with ${String(count('repo'))} repos, ${String(count('source'))} sources and ${String(count('subagent'))} subagents running`
 }
 
 function EmptyGraph() {
@@ -116,18 +129,14 @@ export function HomePanel() {
               label={graphLabel(model)}
               highlight={highlight}
               fitSignal={fitSignal}
-              onOpen={openNode}
+              onOpen={(node) => {
+                openTarget(node, summary)?.()
+              }}
               renderCard={(node, pinned, close) => (
                 <NodeCard
                   node={node}
                   ctx={ctx}
-                  onOpen={
-                    pinned && node.taskId !== null
-                      ? () => {
-                          openNode(node)
-                        }
-                      : null
-                  }
+                  onOpen={pinned ? openTarget(node, summary) : null}
                   onClose={pinned ? close : null}
                 />
               )}

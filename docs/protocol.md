@@ -5868,7 +5868,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Command or Details use the same block. Other raw text on a card folds under a line whose
   chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
   Fit, and its agents list reads as the sidebar does: the planet, the name over what the
-  agent shipped in 30 days.
+  agent shipped in 30 days. The Sources filter, on by default, draws what wakes the shown agents
+  in the same graph: each channel agents subscribe to, each thread they follow and each desk that
+  is on is a node with a line to every shown agent it wakes, and the line moves in the agent's
+  colour while the source reached that agent in the last five minutes. A channel only the EA
+  takes gets no node. A source's card names its kind, the agents it wakes, when it last fired
+  and how often in the last 24 hours, and opening it goes to the channel on the Channels page or
+  to the agent a thread or desk wakes. `GET /api/home` carries these sources as names and counts
+  only: no message text, sender, address or number.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

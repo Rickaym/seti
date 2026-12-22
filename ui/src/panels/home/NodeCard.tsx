@@ -2,22 +2,34 @@ import {
   listedStatus,
   type ArchivedTaskEntry,
   type HomeAgentStats,
+  type HomeSource,
+  type HomeSourceKind,
   type HomeSummary,
   type TaskListEntry,
 } from '@seti/shared'
-import { ArrowUpRight, X } from 'lucide-react'
+import {
+  AlarmClock,
+  ArrowUpRight,
+  ClipboardList,
+  MessageSquareReply,
+  Radar,
+  Webhook,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ChangingText } from '@/components/ChangingText'
+import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { usd } from '@/lib/money'
 import { SECTION_LABEL } from '@/lib/section-label'
-import { durationLabel } from '@/lib/time'
+import { durationLabel, relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
 import { shortRepoLabel } from '@/panels/tasks/agent-list'
 import { reasonLine } from '@/panels/tasks/status-label'
-import type { GraphModel, GraphNodeSpec } from './graph-model'
+import { sourceOf, type GraphModel, type GraphNodeSpec } from './graph-model'
 
 export interface CardContext {
   tasks: ReadonlyMap<string, TaskListEntry | ArchivedTaskEntry>
@@ -74,30 +86,80 @@ function AgentBody({ task, ctx }: { task: TaskListEntry | ArchivedTaskEntry; ctx
   )
 }
 
-function hubAgents(node: GraphNodeSpec, ctx: CardContext): string[] {
+/** The titles of the agents at the other end of the node's lines to agents. */
+function linkedAgents(node: GraphNodeSpec, ctx: CardContext): string[] {
+  const agentAt = (end: string) => (end.startsWith('agent:') ? ctx.tasks.get(end.slice('agent:'.length)) : undefined)
   return ctx.model.edges
-    .filter((edge) => edge.target === node.id && edge.source.startsWith('agent:'))
-    .map((edge) => ctx.tasks.get(edge.source.slice('agent:'.length))?.title ?? '')
-    .filter((title) => title !== '')
+    .map((edge) => {
+      if (edge.target === node.id) {
+        return agentAt(edge.source)
+      }
+      return edge.source === node.id ? agentAt(edge.target) : undefined
+    })
+    .flatMap((task) => (task === undefined ? [] : [task.title]))
 }
 
+function AgentList({ agents }: { agents: string[] }) {
+  if (agents.length === 0) {
+    return null
+  }
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {agents.slice(0, 5).map((title) => (
+        <li key={title} className="truncate">
+          {title}
+        </li>
+      ))}
+      {agents.length > 5 && <li className="text-muted-foreground">and {agents.length - 5} more</li>}
+    </ul>
+  )
+}
+
+const agentCount = (count: number) => `${String(count)} ${count === 1 ? 'agent' : 'agents'}`
+
 function HubBody({ node, ctx }: { node: GraphNodeSpec; ctx: CardContext }) {
-  const agents = hubAgents(node, ctx)
+  const agents = linkedAgents(node, ctx)
   return (
     <>
-      <p className="text-muted-foreground">
-        Repo, {agents.length} {agents.length === 1 ? 'agent' : 'agents'}
+      <p className="text-muted-foreground">Repo, {agentCount(agents.length)}</p>
+      <AgentList agents={agents} />
+    </>
+  )
+}
+
+const SOURCE_KINDS: Record<HomeSourceKind, [label: string, icon: LucideIcon]> = {
+  webhook: ['Webhook', Webhook],
+  poller: ['Poller', Radar],
+  reminder: ['Reminder', AlarmClock],
+  thread: ['Thread', MessageSquareReply],
+  desk: ['Desk', ClipboardList],
+}
+
+const SERVICES: Record<string, string> = { slack: 'Slack', whatsapp: 'WhatsApp', gmail: 'Gmail' }
+
+function sourceType(source: HomeSource): string {
+  if (source.kind === 'thread' && source.service !== null) {
+    return `${SERVICES[source.service] ?? source.service} thread`
+  }
+  return SOURCE_KINDS[source.kind][0]
+}
+
+/** What a channel, thread or desk is, the agents it wakes, and when and how often it fired. */
+function SourceBody({ node, source, ctx }: { node: GraphNodeSpec; source: HomeSource; ctx: CardContext }) {
+  const agents = linkedAgents(node, ctx)
+  return (
+    <>
+      <p className="flex items-center gap-1.5 text-muted-foreground">
+        <ServiceIcon icon={source.service} fallback={SOURCE_KINDS[source.kind][1]} className="size-3.5" />
+        <span className="truncate">
+          {sourceType(source)}, wakes {agentCount(agents.length)}
+        </span>
       </p>
-      {agents.length > 0 && (
-        <ul className="flex flex-col gap-0.5">
-          {agents.slice(0, 5).map((title) => (
-            <li key={title} className="truncate">
-              {title}
-            </li>
-          ))}
-          {agents.length > 5 && <li className="text-muted-foreground">and {agents.length - 5} more</li>}
-        </ul>
-      )}
+      <AgentList agents={agents} />
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        <Fact label="Last fired" value={source.last_fired_at === null ? 'Never' : relativeTime(source.last_fired_at)} />
+        <Fact label="Last 24h" value={String(source.fired_24h)} />
+      </dl>
     </>
   )
 }
@@ -120,6 +182,10 @@ function body(node: GraphNodeSpec, ctx: CardContext): ReactNode {
   if (node.kind === 'repo') {
     return <HubBody node={node} ctx={ctx} />
   }
+  const source = sourceOf(node, ctx.summary)
+  if (source !== undefined) {
+    return <SourceBody node={node} source={source} ctx={ctx} />
+  }
   return <RunBody node={node} ctx={ctx} />
 }
 
@@ -136,7 +202,8 @@ export function NodeCard({
   onClose: (() => void) | null
 }) {
   const task = node.taskId === null ? undefined : ctx.tasks.get(node.taskId)
-  const title = node.kind === 'agent' && task !== undefined ? task.title : node.label
+  const title =
+    node.kind === 'agent' && task !== undefined ? task.title : (sourceOf(node, ctx.summary)?.name ?? node.label)
   return (
     <div
       role="dialog"

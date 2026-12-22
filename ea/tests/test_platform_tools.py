@@ -203,6 +203,10 @@ async def test_overview_metrics_reads_what_agents_shipped(tools: EaTools, fake_s
         "Today: 2 merged, 3 turns, 30 minutes running, 1.2 dollars.",
         "The 7 days before those: 7 merged, 14 turns, 1 hour 10 minutes running, 3.5 dollars.",
         "Latest merges: seti PR 28 by Fix the login redirect bug and an archived agent, 2 hours ago.",
+        "What wakes agents, busiest in the last 24 hours first:",
+        "- Repo events (webhook) wakes Fix the login redirect bug and an archived agent, "
+        "last fired 3 minutes ago, 4 times in 24 hours.",
+        "- #builds thread (slack thread) wakes Fix the login redirect bug, never fired, 0 times in 24 hours.",
         "Agents by PRs merged in the last 30 days:",
         "- Fix the login redirect bug: 6 merged, 40 turns, 5 hours running, 20 dollars.",
         "- an archived agent: 3 merged, 40 turns, 5 hours running, 11 dollars.",

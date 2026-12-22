@@ -8,6 +8,7 @@ from seti_ea.format import ago, and_list, duration, money, plural, pr_label
 from seti_ea.toolkit import dicts
 
 TOP_AGENTS = 5
+TOP_SOURCES = 5
 WEEK = 7
 
 
@@ -56,6 +57,32 @@ def _recent_line(fields: Mapping[str, Any], titles: Mapping[str, str], now: date
     return ["Latest merges: " + "; ".join(merge(entry) for entry in merges) + "."]
 
 
+def _source_line(source: Mapping[str, Any], titles: Mapping[str, str], now: datetime) -> str:
+    name = str(source.get("name", ""))
+    kind = str(source.get("kind", "source"))
+    service = source.get("service")
+    if kind == "thread" and isinstance(service, str):
+        kind = f"{service} thread"
+    label = name if name.lower() == kind else f"{name} ({kind})"
+    woken = [titles.get(str(wake.get("task_id")), "an archived agent") for wake in dicts(source.get("wakes"))]
+    fired = source.get("last_fired_at")
+    when = f"last fired {ago(fired, now)}" if fired else "never fired"
+    count = plural(int(_num(source, "fired_24h")), "time")
+    return f"- {label} wakes {and_list(woken)}, {when}, {count} in 24 hours."
+
+
+def _source_lines(fields: Mapping[str, Any], titles: Mapping[str, str], now: datetime) -> list[str]:
+    """The channels, followed threads and desks that wake agents, the busiest first."""
+    sources = sorted(dicts(fields.get("sources")), key=lambda source: -_num(source, "fired_24h"))
+    if not sources:
+        return []
+    lines = ["What wakes agents, busiest in the last 24 hours first:"]
+    lines.extend(_source_line(source, titles, now) for source in sources[:TOP_SOURCES])
+    if len(sources) > TOP_SOURCES:
+        lines.append(f"{plural(len(sources) - TOP_SOURCES, 'more source')} wake agents.")
+    return lines
+
+
 def _agent_line(agent: Mapping[str, Any], titles: Mapping[str, str]) -> str:
     title = titles.get(str(agent.get("task_id")), "an archived agent")
     merged = int(_num(agent, "merged_30d"))
@@ -77,6 +104,7 @@ def metrics_lines(summary: Any, titles: Mapping[str, str], now: datetime) -> lis
         f"Last 30 days: {_work(total, '30d')}.",
         *_day_lines(dicts(fields.get("days"))),
         *_recent_line(fields, titles, now),
+        *_source_lines(fields, titles, now),
     ]
     agents = dicts(fields.get("agents"))
     if not agents:

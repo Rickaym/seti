@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { sectionButton } from './support/frame.js'
-import { findNode, graphFilter, seedShipped } from './support/home.js'
+import { findNode, graphFilter, seedShipped, seedSource } from './support/home.js'
 
 test('Home is the landing page and counts what each agent shipped', async ({ page }) => {
   const agent = await seedShipped('Home shipped')
@@ -41,7 +41,7 @@ test('graph filters sit in the Show menu and stay set after a reload', async ({ 
   const tools = await graphFilter(page, 'Tools')
   await expect(tools).toHaveAttribute('aria-checked', 'true')
   await expect(
-    page.getByText(/^Graph of [1-9]\d* agents, \d+ running, with \d+ repos and \d+ subagents running$/),
+    page.getByText(/^Graph of [1-9]\d* agents, \d+ running, with \d+ repos, \d+ sources and \d+ subagents running$/),
   ).toBeAttached()
   await tools.click()
   await expect(tools).toHaveAttribute('aria-checked', 'false')
@@ -49,4 +49,23 @@ test('graph filters sit in the Show menu and stay set after a reload', async ({ 
   await page.reload()
   await expect(await graphFilter(page, 'Tools')).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByRole('menuitemcheckbox', { name: 'Archived' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a webhook that woke an agent shows as a source, and clicking it opens its channel', async ({ page }) => {
+  test.slow()
+  const agent = await seedShipped('Home woken')
+  const hook = await seedSource(agent.id, 'Build hook')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('complementary', { name: 'Metrics' }).getByText(agent.title)).toBeVisible()
+  await expect(await graphFilter(page, 'Sources')).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  const found = await findNode(page, hook.name, async (x, y) => page.mouse.move(x, y))
+  expect(found).not.toBeNull()
+  const card = page.getByTestId('home-card')
+  await expect(card).toContainText('Webhook, wakes 1 agent')
+  await expect(card).toContainText(agent.title)
+  await expect(card).toContainText('Last 24h')
+  await page.mouse.click(found?.x ?? 0, found?.y ?? 0)
+  await expect(page).toHaveURL(new RegExp(`#settings/channels/${hook.id}$`))
 })

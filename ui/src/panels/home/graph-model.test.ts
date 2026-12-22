@@ -1,6 +1,6 @@
-import type { HomeSummary, SubtaskBrief, TaskListEntry } from '@seti/shared'
+import type { HomeSource, HomeSummary, SubtaskBrief, TaskListEntry } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { buildGraph, DEFAULT_FILTERS } from './graph-model'
+import { buildGraph, DEFAULT_FILTERS, sourceOf } from './graph-model'
 
 const subtask = (id: string, parent: string | null): SubtaskBrief => ({
   tool_use_id: id,
@@ -52,6 +52,31 @@ const summary: HomeSummary = {
   live: [
     { task_id: 'b', tool: 'Bash', subagent: 's2', since: '' },
     { task_id: 'b', tool: 'mcp__linear__search', subagent: null, since: '' },
+  ],
+  sources: [],
+}
+
+const source = (id: string, wakes: HomeSource['wakes'], extra: Partial<HomeSource> = {}): HomeSource => ({
+  id,
+  kind: 'webhook',
+  service: null,
+  name: `Source ${id}`,
+  channel_id: null,
+  wakes,
+  last_fired_at: null,
+  fired_24h: 0,
+  ...extra,
+})
+
+const woken: HomeSummary = {
+  ...summary,
+  sources: [
+    source('channel:builds', [
+      { task_id: 'a', live: true },
+      { task_id: 'b', live: false },
+    ]),
+    source('thread:7', [{ task_id: 'b', live: false }], { kind: 'thread', service: 'slack', name: '#ops thread' }),
+    source('desk:gone', [{ task_id: 'gone', live: true }], { kind: 'desk' }),
   ],
 }
 
@@ -111,5 +136,32 @@ describe('buildGraph', () => {
       'agent:lead>agent:busy live',
       'agent:lead>agent:done',
     ])
+  })
+
+  it('draws what wakes each shown agent, live where it just fired, and leaves out the rest', () => {
+    const graph = buildGraph({ tasks: [task('a'), b], archived: [], summary: woken, filters: DEFAULT_FILTERS })
+    const sources = graph.nodes.filter((node) => node.kind === 'source')
+    expect(sources.map((node) => [node.id, node.label])).toEqual([
+      ['source:channel:builds', 'Source channel:builds'],
+      ['source:thread:7', '#ops thread'],
+    ])
+    const edges = graph.edges.filter((edge) => edge.kind === 'source')
+    expect(edges.map((edge) => `${edge.source}>${edge.target}${edge.live ? ' live' : ''}`)).toEqual([
+      'source:channel:builds>agent:a live',
+      'source:channel:builds>agent:b',
+      'source:thread:7>agent:b',
+    ])
+    expect(sources[1] === undefined ? undefined : sourceOf(sources[1], woken)?.service).toBe('slack')
+  })
+
+  it('hides the sources when their filter is off', () => {
+    const graph = buildGraph({
+      tasks: [task('a'), b],
+      archived: [],
+      summary: woken,
+      filters: { ...DEFAULT_FILTERS, sources: false },
+    })
+    expect(graph.nodes.some((node) => node.kind === 'source')).toBe(false)
+    expect(graph.edges.some((edge) => edge.kind === 'source')).toBe(false)
   })
 })
