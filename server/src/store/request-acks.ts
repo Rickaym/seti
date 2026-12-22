@@ -52,10 +52,10 @@ export const requestAcks = {
       await sql<RequestAck[]>`SELECT ${COLUMNS} FROM request_ack a JOIN task t ON t.id = a.task_id
         WHERE a.id = ${id} AND a.acked_at IS NULL`
     ).at(0),
-  /** Acknowledges the named rows that wait; returns them with their agents. */
-  acknowledge: async (rowIds: readonly string[]): Promise<{ id: string; task_id: string }[]> =>
-    sql<{ id: string; task_id: string }[]>`UPDATE request_ack SET acked_at = ${now()}
-      WHERE id = ANY(${rowIds}::text[]) AND acked_at IS NULL RETURNING id, task_id`,
+  /** Acknowledges the named rows that wait; returns them with their agents and outcomes. */
+  acknowledge: async (rowIds: readonly string[]): Promise<{ id: string; task_id: string; outcome: AckOutcome }[]> =>
+    sql<{ id: string; task_id: string; outcome: AckOutcome }[]>`UPDATE request_ack SET acked_at = ${now()}
+      WHERE id = ANY(${rowIds}::text[]) AND acked_at IS NULL RETURNING id, task_id, outcome`,
   /** Acknowledges every waiting row of one agent, or of every agent. */
   acknowledgeAll: async (taskId?: string): Promise<{ id: string; task_id: string }[]> => {
     const mine = taskId === undefined ? sql`` : sql`AND task_id = ${taskId}`

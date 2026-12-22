@@ -114,11 +114,13 @@ export const turnAnswers = {
     // The node handed on the runtime's own options, without their signal.
     const asked = { ...(options as Omit<AskOptions, 'signal'>), signal }
     const review = await reviewAsked(await taskOf(taskId), { tool, id: asked.toolUseID, input }, signal)
-    const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
+    const answer = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
+    const { result, note } = answer
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
       const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
-      await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, 'answer')
+      const ruled = 'away' in answer ? null : 'answer'
+      await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, ruled)
     }
     return note === undefined ? { result } : { result, context: note }
   },

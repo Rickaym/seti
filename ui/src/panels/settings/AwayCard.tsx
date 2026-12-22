@@ -19,7 +19,7 @@ const hoursLabel = (hours: AwayHours) => (hours === 1 ? '1 hour' : `${String(hou
 
 function awayDescription(away: AwayState | undefined): string {
   if (away?.on !== true) {
-    return "Off. While on, Seti answers agents' requests with your message: held calls are denied, questions answered, and what only you grant is shelved until you are back. In Flow it allows every request once instead; Deny rules still apply."
+    return "Off. While on, Seti answers agents' requests with your message: held calls are denied, questions answered, and what only you grant is shelved until you are back. In Flow it allows every request once instead, except lasting access changes; Deny rules still apply."
   }
   const until = untilLabel(away.until)
   return until === null ? 'On until you turn it off.' : `On until ${until}, then it turns itself off.`

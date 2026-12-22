@@ -180,6 +180,7 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
       suggestions: alwaysRules(read, held),
       ...words,
       ...(caution === undefined ? {} : { caution }),
+      ...(read.danger === null ? {} : { stakes: ['access'] as const }),
       timeoutMinutes: Math.min(install, EGRESS_HOLD_MINUTES),
       opened: (id) => {
         ids.push(id)

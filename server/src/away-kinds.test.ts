@@ -114,6 +114,7 @@ describe('Away, by request kind', () => {
       allow: false,
       message: AWAY,
       dropped: false,
+      away: true,
     })
     expect(await permissionRequests.pending(task.id)).toEqual([])
   })

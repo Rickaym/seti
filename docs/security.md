@@ -20,7 +20,8 @@ key off the host.
   name and writes to credential folders is a backstop against accidents and the obvious shapes of
   those commands, not a boundary: it cannot read a program run from a variable it cannot resolve
   or a `python -c` or `node -e` one-liner, so for a sandboxed agent bubblewrap and the egress proxy
-  are what contain it, and an unsandboxed agent relies on the permission rules and your answers.
+  are what contain it, and an unsandboxed agent relies on the permission rules and your answers, or Away
+  in Flow's while you are out, which still holds lasting access changes.
 - An agent's folder, PR text and every webhook payload are hostile input
   ([7.7 Hostile repositories](protocol.md#77-hostile-repositories)). Git that Seti runs in an
   agent's folder, for its badges, safety checks and archives, and in your own checkout of a
@@ -75,7 +76,7 @@ The server, not the EA's prompt, holds the rule (`refuseUnlessOnWord` in `server
 - The audit log records each one as the EA acting on your word, with the question and the
   request.
 
-## Away: Hold never grants, Flow allows every held call once
+## Away: Hold never grants, Flow allows one-off actions once
 
 Away ([AWAY-1 to AWAY-9](protocol.md#66-away)) answers agents' requests while you are out. In
 Hold, the default, it only ever withholds. A held call is denied with your away message before any
@@ -87,16 +88,29 @@ your rules, the classifier or Bypass decide happens as it would without it.
 In Flow, Seti allows once, in your place, every call that would otherwise wait for you, whatever it
 does: builds and tests, shell lines, edits, web fetches, sends and posts, pushes, merges, deploys,
 MCP tools, plans and mode changes, repeats, and calls an Ask rule, a review rule or the push check
-holds. Requests already waiting when Flow turns on are allowed too. Flow is the mode to pick only
-when you accept that agents push, send and deploy unattended while you are out.
+holds. Flow is the mode to pick only when you accept that agents push, send and deploy unattended
+while you are out.
+
+Flow allows one-off actions, never a lasting grant of access, so it answers these as Hold does:
+
+| Flow holds                                                                                                                                                                                        | Why                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Edits a built-in Ask rule marked `lasting` guards: `.claude` settings and hooks, `.mcp.json`, git hooks, `~/.gitconfig`, shell startup files                                                      | They change what every agent may do later, or run as you   |
+| GitHub changes Seti holds in Bypass too: deleting repositories, branches, tags, releases or packages, branch protection, visibility, access, deploy keys, Actions secrets and variables, webhooks | They grant access or destroy what outlives the Flow window |
+| Requests a restart left behind, or waiting longer than the request timeout when Flow turns on                                                                                                     | You may have left them waiting on purpose                  |
+
+Seti's own safety checks and calls of tool servers Seti runs on the host are allowed in Flow.
 
 Flow never creates or changes a rule and never allows what a Deny rule or a built-in guard
-refuses: those refuse before a request is raised and never reach Away. It never touches what only
-you approve: change requests, credentials, connections, sign-ins, secrets, MCP servers, share
-links and security settings stay shelved as in Hold. Questions get your message as in Hold. Each
-allow is audited as `task.away_allowed` (actor `system`, mode `flow`) and leaves a row with its own
-mark in Requests, under Missed, until you acknowledge it, so everything Flow allowed shows
-afterwards.
+refuses, such as a read of Seti's credentials: those refuse before a request is raised and never
+reach Away. It never touches what only you approve: change requests, credentials, connections,
+sign-ins, secrets, MCP servers, share links and security settings stay shelved as in Hold.
+Questions get your message as in Hold. Each allow is audited as `task.away_allowed` (actor
+`system`, mode `flow`) before the call runs and leaves a row with its own mark in Requests, under
+Missed, until you acknowledge it; if the cap of 500 waiting rows acknowledges some, the audit entry
+counts the Flow allows among them. A Flow allow never counts as your answer: rule offers, the
+policy shadow and the friction ledger leave it out, and a merge or destructive GitHub change the
+allowed call makes is held again as if no one had answered.
 
 Each Hold answer is audited as Seti's (`task.away_answered`, actor `system`, reason `away`),
 never as your decision. Agents cannot turn Away on or off or read its settings. The EA can turn

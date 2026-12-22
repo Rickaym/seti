@@ -11,17 +11,28 @@ const plural = (count: number) => `${String(count)} request${count === 1 ? '' : 
 /** Words for an action the EA relayed on the user's word; none for the user's own. */
 export const relayed = () => (fromEa() ? ' through the EA' : '')
 
-/** Counts acknowledged rows by agent and audits each agent's once. */
-export async function auditAcknowledged(rows: readonly { task_id: string }[], by: 'user' | 'cap'): Promise<void> {
-  const byTask = new Map<string, number>()
+/** Acknowledged rows by agent: how many, and how many of them calls Flow allowed. */
+function countByTask(rows: readonly { task_id: string; outcome?: string }[]) {
+  const byTask = new Map<string, { count: number; allowed: number }>()
   for (const row of rows) {
-    byTask.set(row.task_id, (byTask.get(row.task_id) ?? 0) + 1)
+    const seen = byTask.get(row.task_id) ?? { count: 0, allowed: 0 }
+    byTask.set(row.task_id, { count: seen.count + 1, allowed: seen.allowed + (row.outcome === 'allowed' ? 1 : 0) })
   }
-  for (const [taskId, count] of byTask) {
+  return byTask
+}
+
+/** Audits each agent's acknowledged rows once, naming those of calls Flow allowed past the cap. */
+export async function auditAcknowledged(
+  rows: readonly { task_id: string; outcome?: string }[],
+  by: 'user' | 'cap',
+): Promise<void> {
+  const byTask = countByTask(rows)
+  for (const [taskId, { count, allowed }] of byTask) {
     const title = (await tasks.get(taskId))?.title ?? taskId
     const capped = by === 'cap'
+    const flow = allowed === 0 ? '' : `, ${String(allowed)} of them calls Away in Flow allowed`
     const summary = capped
-      ? `Acknowledged the ${plural(count)} of task "${title}" past the cap of ${String(ACK_CAP)} waiting rows`
+      ? `Acknowledged the ${plural(count)} of task "${title}" past the cap of ${String(ACK_CAP)} waiting rows${flow}`
       : `Acknowledged ${plural(count)} Seti answered for the user of task "${title}"${relayed()}`
     const who = fromEa() ? 'ea' : 'user'
     await audit.record({
@@ -30,7 +41,7 @@ export async function auditAcknowledged(rows: readonly { task_id: string }[], by
       subject_type: 'task',
       subject_id: taskId,
       summary,
-      detail: { title, count, by: capped ? 'cap' : who },
+      detail: { title, count, by: capped ? 'cap' : who, ...(capped ? { flow_allowed: allowed } : {}) },
     })
   }
 }

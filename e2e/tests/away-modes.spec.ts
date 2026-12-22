@@ -19,7 +19,11 @@ test('Away in Flow allows every held call once, a deploy included, and shows eac
   const pick = page.getByRole('dialog')
   await pick.getByRole('radio', { name: 'Flow' }).click()
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
-  await expect(pick.getByText('Allows every request once while you are away. Deny rules still apply.')).toBeVisible()
+  await expect(
+    pick.getByText(
+      'Allows every request once while you are away, except lasting access changes. Deny rules still apply.',
+    ),
+  ).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('desktop-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).click()
   const on = async () => reachStatusItem(page, /^Away Flow on/)
@@ -45,7 +49,9 @@ test('the Away card picks Hold or Flow', async ({ page }) => {
   const modes = page.getByRole('main').getByRole('radiogroup', { name: 'Away mode' })
   await modes.getByRole('radio', { name: 'Flow' }).click()
   await expect(modes.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByRole('main')).toContainText('Allows every request once while you are away.')
+  await expect(page.getByRole('main')).toContainText(
+    'Allows every request once while you are away, except lasting access changes.',
+  )
   await modes.getByRole('radio', { name: 'Hold' }).click()
   await expect(modes.getByRole('radio', { name: 'Hold' })).toHaveAttribute('aria-checked', 'true')
 })

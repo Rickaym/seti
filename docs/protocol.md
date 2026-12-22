@@ -1405,21 +1405,35 @@ interrupted only for that.
   Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, every call that
   would wait for the user, whatever it does: builds, tests, shell lines, edits, web fetches,
   sends and posts, pushes, merges, deploys, MCP tools, plans and mode changes, repeats, and calls
-  an Ask or review rule or the push check holds. Requests that already wait when Away turns on in
-  Flow are allowed once too. Flow adds no rule and answers only what would wait for the user, so
-  what a Deny rule or a built-in guard refuses before a request is raised stays refused; it
-  shelves what only the user approves (change requests, AWAY-3) as Hold does, answers questions
-  with the message and never answers a secret request. Each allow is audited as
-  `task.away_allowed` by `system` with mode `flow`, leaves a row with its own mark under Missed
-  (AWAY-8) that offers no Retry, and the agent reads beside the call's result "[Away] Allowed once
-  while the user is away."; what Flow answers otherwise reads "[Away] <message>" as in Hold. The
-  EA MAY turn Away on in Hold and off on the user's word; picking Flow, or turning Away on while
-  Flow is picked, is the user's alone, and the server MUST refuse the EA and agents. Where Flow is
-  picked (Away's row in Status, the Away card and the Away tool's tooltip) it says that it allows
-  every request and that Deny rules still apply.
+  an Ask or review rule or the push check holds. Flow allows one-off actions, never a lasting
+  grant of access, so it MUST answer as Hold does: a call a built-in Ask rule marked `lasting`
+  holds (edits of `.claude` settings and hooks, `.mcp.json`, git hooks, `~/.gitconfig` and the
+  shell startup files), and a GitHub change Seti holds in Bypass too (EGR-19: deleting a
+  repository, branch, tag, release or package, branch protection, visibility, access, deploy
+  keys, Actions secrets and variables, webhooks). Seti's safety checks and calls of tool servers
+  Seti runs on the host are allowed. A request that already waits when Away turns on in Flow is
+  allowed once while its call still waits, unless it waited longer than the request timeout (an
+  hour when requests never time out), a restart left it behind, or Flow holds it as above; those
+  are denied as in Hold. Flow adds no rule and answers only what would wait for the user, so what
+  a Deny rule or a built-in guard refuses before a request is raised, such as a read of Seti's
+  credentials, stays refused; it shelves what only the user approves (change requests, AWAY-3)
+  as Hold does, answers questions with the message and never answers a secret request. A plan
+  Flow approves leaves plan mode as the user's approval does. Each allow is audited as
+  `task.away_allowed` by `system` with mode `flow` before the call runs, leaves a row with its own
+  mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
+  "[Away] Allowed once while the user is away."; what Flow answers otherwise reads
+  "[Away] <message>" as in Hold. A Flow allow never counts as the user's answer: not in the
+  policy shadow, not toward a narrower rule's offer (PERM-35), not in the friction ledger, and it
+  never lets a GitHub write through as an answered call would. When the cap of AWAY-8 acknowledges
+  rows Flow allowed, its audit entry counts them. The EA MAY turn Away on in Hold and off on the
+  user's word; picking Flow, or turning Away on while Flow is picked, is the user's alone, and the
+  server MUST refuse the EA and agents. Where Flow is picked (Away's row in Status, the Away card
+  and the Away tool's tooltip) it says that it allows every request except lasting access changes
+  and that Deny rules still apply.
   Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
   not; he wanted Flow to keep agents moving unattended and accepted that they push, send and
-  deploy without him, so Flow allows every held call and every allow shows afterwards.
+  deploy without him, so Flow allows every held call except a lasting grant of access, and every
+  allow shows afterwards.
 - AWAY-10: The Away tool is a toggle button (`aria-pressed`) in the sidebar's row of tools, the
   rail's Tools menu and More's tiles. One click while off turns Away on with no dialog, in the mode picked last
   and for the length chosen last (Hold until turned off on a fresh install); one click while on

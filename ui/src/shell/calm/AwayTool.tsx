@@ -17,7 +17,7 @@ function lasting(hours: AwayState['hours']): string {
 function awayHint(away: AwayState): string {
   const mode = MODE[away.mode]
   if (!away.on) {
-    const grants = away.mode === 'flow' ? ', which allows every request' : ''
+    const grants = away.mode === 'flow' ? ', which allows every request but lasting access changes' : ''
     return `Away: off; click to turn on in ${mode} ${lasting(away.hours)}${grants}. Change the mode in Status`
   }
   const until = untilLabel(away.until)

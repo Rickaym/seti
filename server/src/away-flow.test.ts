@@ -58,7 +58,10 @@ describe('Away in Flow', () => {
   it('allows a push once in the user place, audited as Seti and left in Missed', async () => {
     const task = await newTask()
     await flowOn()
-    expect(await askCodexUser(task.id, shellAsk('git push origin main'), signals())).toEqual({ allow: true })
+    expect(await askCodexUser(task.id, shellAsk('git push origin main'), signals())).toEqual({
+      allow: true,
+      away: true,
+    })
     expect(await permissionRequests.pending(task.id)).toEqual([])
     expect((await listAcks(task.id)).acks).toMatchObject([
       { reason: 'away', outcome: 'allowed', what: 'shell: git push origin main' },
@@ -112,7 +115,7 @@ describe('Away in Flow', () => {
       expect(await permissionRequests.pending(task.id)).toHaveLength(1)
     })
     await flowOn()
-    expect(await waiting).toEqual({ allow: true })
+    expect(await waiting).toEqual({ allow: true, away: true })
     expect((await permissionRequests.recent(task.id, 5)).map((request) => request.state)).toEqual(['allowed'])
     await setAway({ on: false, mode: 'hold' })
     const held = askCodexUser(task.id, shellAsk('make clean'), signals())
@@ -120,7 +123,7 @@ describe('Away in Flow', () => {
       expect(await permissionRequests.pending(task.id)).toHaveLength(1)
     })
     await setAway({ on: true })
-    expect(await held).toEqual({ allow: false, message: AWAY, dropped: false })
+    expect(await held).toEqual({ allow: false, message: AWAY, dropped: false, away: true })
   })
 
   it('lets only the user pick Flow or turn Away on in it; the EA keeps Hold', async () => {
