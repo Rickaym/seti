@@ -11,6 +11,7 @@ import {
   AWS_CREDENTIALS_PATH,
   AWS_SETTINGS_DEFAULT,
   defaultMemoryCap,
+  MACHINE_REFUSAL,
   SANDBOX_POLICY_DEFAULT,
   type SshCheck,
   type Task,
@@ -22,6 +23,7 @@ import { readProcesses, stoppable, subtreeOf, terminate } from './agent-processe
 import { binaryPath, findBinary } from './binaries.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME } from './config.js'
 import { tasks } from './db.js'
+import { directAddress } from './egress-hosts.js'
 import { heldFolderSettings, watchFolderSettings } from './folder-settings-trust.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import { detectScopeHost, type ScopePlan } from './memory-scope.js'
@@ -43,6 +45,7 @@ import { taskAccess } from './store/access.js'
 import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
 import { sandboxPolicy } from './store/sandbox.js'
+import { routeEgressForTests } from './task-proxy.js'
 import { CLAUDE_PLACEHOLDER, removeTaskSandbox, sandboxEnv, taskSandbox } from './task-sandbox.js'
 import { workspaceDir } from './workspace/dir.js'
 
@@ -172,6 +175,8 @@ describe.skipIf(!available)('a real task sandbox', () => {
   let host: http.Server
   let port = 0
   let task: Task
+  /** Ports of fixture servers on loopback that stand in for remote hosts; all else is checked. */
+  const remote = new Set<number>()
 
   function git(...args: string[]): void {
     const identity = ['-c', 'user.name=Seti Test', '-c', 'user.email=test@seti.invalid']
@@ -216,6 +221,12 @@ describe.skipIf(!available)('a real task sandbox', () => {
   }
 
   beforeAll(async () => {
+    routeEgressForTests({
+      upstream: {
+        address: async (name, at) => (remote.has(at) ? { host: name, port: at } : directAddress(name, at)),
+      },
+      refused: () => undefined,
+    })
     fs.mkdirSync(path.join(work, '.git', 'hooks'), { recursive: true })
     fs.writeFileSync(path.join(work, '.git', 'config'), '[core]\n')
     fs.mkdirSync(CLAUDE_HOME, { recursive: true })
@@ -239,6 +250,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
   afterAll(async () => {
     host.close()
     await removeTaskSandbox('bwrap-task')
+    routeEgressForTests(null)
     await sandboxPolicy.save(SANDBOX_POLICY_DEFAULT)
     fs.rmSync(root, { recursive: true, force: true })
   })
@@ -510,6 +522,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
     )
     await new Promise<void>((resolve) => mcp.listen(0, resolve))
     const mcpPort = (mcp.address() as AddressInfo).port
+    remote.add(mcpPort)
     const login = {
       serverName: 'fake-mcp',
       serverUrl: `https://localhost:${String(mcpPort)}/mcp`,
@@ -562,6 +575,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
       )
       await new Promise<void>((resolve) => page.listen(0, '127.0.0.1', resolve))
       const pagePort = (page.address() as AddressInfo).port
+      remote.add(pagePort)
       const policy = await sandboxPolicy.get()
       await sandboxPolicy.save({
         ...policy,
@@ -786,6 +800,8 @@ describe.skipIf(!available)('a real task sandbox', () => {
       const keyB = await sshKeyService.generate('sandbox b')
       const a = await startSshd(path.join(root, 'sshd-a'), '127.0.0.1', keyA.public_key)
       const b = await startSshd(path.join(root, 'sshd-b'), '127.0.0.2', keyB.public_key)
+      remote.add(a.port)
+      remote.add(b.port)
       const user = os.userInfo().username
       const hasKeyB = `ssh-add -L | grep -c "${keyB.public_key.split(' ')[1] ?? 'none'}" || true`
       const other = { hostname: '127.0.0.2', port: b.port, user, jump: null, options: [] }
@@ -1054,11 +1070,12 @@ describe.skipIf(!available)('a real task sandbox', () => {
     expect(names).toEqual(expect.arrayContaining(['bwrap', 'socat']))
   })
 
-  it("cannot reach the host's loopback, only allowed hosts through the proxy", async () => {
+  it("cannot reach the host's loopback, directly or through an allowlisted entry", async () => {
     const direct = await inSandbox(`curl -sS -m 5 --noproxy '*' http://127.0.0.1:${String(port)}/`)
     expect(direct.code).not.toBe(0)
     const proxied = await inSandbox(`curl -sS -m 10 --noproxy '' http://localhost:${String(port)}/`)
-    expect(proxied).toMatchObject({ code: 0, out: 'hello from the host' })
+    expect(proxied.out).toContain(MACHINE_REFUSAL)
+    expect(proxied.out).not.toContain('hello from the host')
     const denied = await inSandbox(`curl -sS -m 10 --noproxy '' http://denied.invalid/`)
     expect(denied.out).toContain('denied.invalid:80 is not on the allowed hosts list')
   })

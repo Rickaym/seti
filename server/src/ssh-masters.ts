@@ -150,14 +150,20 @@ function paced(task: TaskMasters, alias: string, served: boolean, livedMs: numbe
   task.backoffs.set(alias, afterLogin(task.backoffs.get(alias) ?? noBackoff(), served, livedMs, Date.now()))
 }
 
+const CHECK_HOST = 'The user can save the password again or check the host in Settings, SSH.'
+
 /** What ends a launch that got no socket: no more logins for a real refusal or a few misses. */
 async function missed(task: TaskMasters, login: MasterLogin, failure: { reason: LoginReason | null; final: boolean }) {
   const { alias } = login
   const reason = failure.reason ?? LOGIN_REASONS.unreached
   const misses = (task.misses.get(alias) ?? 0) + 1
   task.misses.set(alias, misses)
+  const machine = reason === LOGIN_REASONS.machine
   if (failure.final || misses >= MAX_MISSES) {
-    task.blocked.set(alias, `${reason} The user can save the password again or check the host in Settings, SSH.`)
+    task.blocked.set(alias, machine ? reason : `${reason} ${CHECK_HOST}`)
+  }
+  if (machine) {
+    return reason
   }
   if (failure.final && reason !== LOGIN_REASONS.unreached && reason !== LOGIN_REASONS.stopped) {
     await task.calls.refused({ alias, digest: login.digest, reason }).catch(() => undefined)

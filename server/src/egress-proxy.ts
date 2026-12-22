@@ -3,7 +3,7 @@ import http, { type IncomingHttpHeaders, type IncomingMessage, type ServerRespon
 import https from 'node:https'
 import type { Duplex } from 'node:stream'
 import type tls from 'node:tls'
-import type { ReachVia } from '@seti/shared'
+import type { MachineClass, ReachVia } from '@seti/shared'
 import {
   answer,
   answerLate,
@@ -38,7 +38,7 @@ import { byRule, routeOf, writes, type Routed } from './egress-route.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
 import { gateWrite, writeGate, type WriteCheck } from './egress-write-gate.js'
-import { errorText } from './error-text.js'
+import { reachAddress, unreached } from './machine-addresses.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
 /** Where connections for a host really go; tests point them at local fakes. */
@@ -72,6 +72,8 @@ export interface EgressOptions {
   /** Whether the task may reach host:port for ssh: the first hop of one of its ssh hosts. */
   ssh?: (authority: string) => Promise<boolean>
   onRefused?: (host: string, port: number) => void
+  /** The hard refuse list stopped a connection to host:port, whatever route let it through. */
+  onMachineRefused?: (host: string, port: number, refused: MachineClass) => void
   /** A request left for its host by this route; a tunnel counts once, since its requests are unread. */
   onAllowed?: (target: Target, via: ReachVia, write: boolean) => void
   /** A request went unsent because the host's sign-in to this MCP server expired. */
@@ -241,7 +243,7 @@ class Egress {
     const plan = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options.onBlocked)
     const address = plan === null ? null : await this.reach(target)
     if (address instanceof Error) {
-      answer(res, 502, address.message)
+      answer(res, unreached(address)[0], address.message)
     }
     if (plan === null || address === null || address instanceof Error) {
       return
@@ -292,7 +294,8 @@ class Egress {
     }
     const address = prepared === null ? new Error('Seti has no Claude credential') : await this.reach(target)
     if (prepared === null || address instanceof Error) {
-      refuseSocket(socket, 502, 'Bad Gateway', address instanceof Error ? address.message : 'Seti sandbox proxy')
+      const failed = address instanceof Error ? address : new Error('Seti sandbox proxy')
+      refuseSocket(socket, ...unreached(failed), failed.message)
       return
     }
     this.counted(target, false)
@@ -311,11 +314,7 @@ class Egress {
   }
 
   private async reach(target: Target): Promise<Target | Error> {
-    try {
-      return await this.upstream.address(target.host, target.port)
-    } catch (e) {
-      return new Error(`Seti sandbox proxy could not reach ${target.host}: ${errorText(e)}`)
-    }
+    return reachAddress(this.upstream.address, target, this.options.onMachineRefused)
   }
 
   /** Seti's own token on its hosts, else the task's connection headers; null without Claude's. */
@@ -361,7 +360,7 @@ class Egress {
     const named = { applied, swapped: keyed.swapped }
     const address = await this.reach(target)
     if (address instanceof Error) {
-      answer(res, 502, address.message)
+      answer(res, unreached(address)[0], address.message)
       req.resume()
       return
     }

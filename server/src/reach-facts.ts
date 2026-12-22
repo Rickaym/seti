@@ -5,6 +5,7 @@ import {
   type ReachLever,
   type ReachUse,
   type ReachWhy,
+  type RefusedReason,
   type SocketUse,
   type Task,
   type TaskAccessView,
@@ -28,8 +29,13 @@ export interface ReachFacts {
   connections: { id: string; name: string; hosts: string[] }[]
   sharedHosts: number
   credentialHosts: number
-  /** Hosts and ports its sandbox refused that no allowlist entry lets through now. */
-  refused: { host: string; port: number; count: number }[]
+  /**
+   * Hosts and ports its sandbox refused that no allowlist entry lets through now, and those the
+   * hard refuse list stopped whatever let them through.
+   */
+  refused: { host: string; port: number; count: number; reason?: RefusedReason }[]
+  /** Shared and credential allowlist entries that name this machine, which the proxy refuses. */
+  machineEntries: { entry: string; source: 'default' | 'credential' }[]
   /** Its folder of files and documents. */
   files: string
   /** MCP use per server name as the usage roll-up counts it. */

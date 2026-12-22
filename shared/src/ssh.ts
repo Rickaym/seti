@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MACHINE_REFUSAL } from './machine-hosts.js'
 
 /** Where a key's private half lives: sealed in the secret store, or a file on this machine. */
 export type SshKeySource = 'generated' | 'imported' | 'file'
@@ -51,6 +52,7 @@ export const LOGIN_REASONS = {
   noMethod: 'The host does not take a password.',
   unreached: 'Seti could not reach the host, or a jump host on the way refused its login.',
   stopped: 'It logged in, then stopped before Seti saw it running.',
+  machine: `${MACHINE_REFUSAL}, and this host is on this machine.`,
 } as const
 
 export type LoginReason = (typeof LOGIN_REASONS)[keyof typeof LOGIN_REASONS]

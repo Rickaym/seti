@@ -1,9 +1,8 @@
-import dns from 'node:dns/promises'
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http'
-import net from 'node:net'
 import { isGitHubOwner, PROVIDERS, urlAllowed, type ReachVia } from '@seti/shared'
 import { noValue, type Target, unlessLate } from './egress-answers.js'
 import { isAwsHost } from './egress-aws.js'
+import { checkedAddress, type LookupAll } from './machine-addresses.js'
 
 /** Claude Code talks to this host; the proxy always lets it through with the real credential. */
 export const ANTHROPIC_HOST = new URL(PROVIDERS.anthropic.baseUrl).hostname
@@ -98,47 +97,15 @@ export function connectorOf(host: string, requestPath: string): string | null {
 }
 
 /**
- * Loopback, unspecified and link-local addresses, cloud metadata services among them, in every
- * spelling and in IPv4-mapped form. Private networks stay reachable through names (EGR-1).
- */
-/* eslint-disable sonarjs/no-hardcoded-ip -- the ranges the proxy refuses to connect to */
-function internalAddresses(): net.BlockList {
-  const list = new net.BlockList()
-  list.addSubnet('127.0.0.0', 8, 'ipv4')
-  list.addSubnet('0.0.0.0', 8, 'ipv4')
-  list.addSubnet('169.254.0.0', 16, 'ipv4')
-  list.addSubnet('::', 96, 'ipv6')
-  list.addSubnet('fe80::', 10, 'ipv6')
-  list.addAddress('fd00:ec2::254', 'ipv6')
-  return list
-}
-/* eslint-enable sonarjs/no-hardcoded-ip -- only the refused ranges need it */
-
-const INTERNAL_ADDRESS = internalAddresses()
-
-/** True for an address on this machine or its metadata service; a mapped IPv4 counts as IPv4. */
-function isInternalAddress(address: string): boolean {
-  const family = net.isIP(address)
-  return family !== 0 && INTERNAL_ADDRESS.check(address, family === 6 ? 'ipv6' : 'ipv4')
-}
-
-/**
- * Resolves a host once and connects to that address, so a name on the allowlist cannot point
- * the proxy at the host's own services; only an address or localhost named outright can.
+ * Connects a host only to an address that passed the hard refuse list: the literal itself, or one
+ * lookup's answer, pinned so a name cannot point the proxy elsewhere between check and connect.
  */
 export async function directAddress(
   host: string,
   port: number,
-  lookup: (name: string) => Promise<{ address: string }> = dns.lookup,
+  lookup?: LookupAll,
 ): Promise<{ host: string; port: number }> {
-  if (host === 'localhost' || net.isIP(host) !== 0) {
-    return { host, port }
-  }
-  const { address } = await lookup(host)
-  if (isInternalAddress(address)) {
-    throw new Error(`${host} resolves to ${address}, an address on this machine`)
-  }
-  return { host: address, port }
+  return { host: await checkedAddress(host, lookup), port }
 }
 
 /** Read for every request, so a token set or rotated in Secrets applies at once. */

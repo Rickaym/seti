@@ -5,6 +5,7 @@ import net from 'node:net'
 import { urlAllowed } from '@seti/shared'
 import { z } from 'zod'
 import { errorText } from '../error-text.js'
+import { localClass } from '../machine-addresses.js'
 
 /** What a poll script's fetch gets back, with every secret value replaced. */
 export interface PollResponse {
@@ -124,7 +125,7 @@ export function addressProblem(address: string, allowLoopback = false): string |
   if (allowLoopback && isLoopback(plain)) {
     return null
   }
-  const blocked = BLOCKED.check(plain, family === 4 ? 'ipv4' : 'ipv6')
+  const blocked = BLOCKED.check(plain, family === 4 ? 'ipv4' : 'ipv6') || localClass(address) !== null
   return blocked ? `${address} is a private or local address` : null
 }
 

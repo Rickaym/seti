@@ -1,6 +1,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import os from 'node:os'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { addressProblem, createPollFetch, redactValues, type PollFetchConfig } from './fetch.js'
 
 const SECRET = ['poller', 'test', 'secret', 'fetch'].join('-')
@@ -87,6 +88,29 @@ describe('addressProblem', () => {
     }
     expect(addressProblem('93.184.216.34')).toBeNull()
     expect(addressProblem('2606:4700::1111')).toBeNull()
+  })
+
+  it('refuses the hard refuse list too: the cloud wire server, metadata and embedded forms', () => {
+    for (const address of [
+      '168.63.129.16',
+      '100.100.100.200',
+      'fd20:ce::254',
+      '2002:a83f:8110::',
+      '64:ff9b:1::7f00:1',
+    ]) {
+      expect(addressProblem(address), address).toMatch(/private or local/)
+    }
+  })
+
+  it("refuses this machine's own public interface address", () => {
+    const nic = { address: '20.52.1.7', netmask: '255.255.255.0', family: 'IPv4', mac: '', internal: false } as const
+    const spy = vi.spyOn(os, 'networkInterfaces').mockReturnValue({ eth0: [{ ...nic, cidr: '20.52.1.7/24' }] })
+    try {
+      expect(addressProblem('20.52.1.7')).toMatch(/private or local/)
+      expect(addressProblem('20.52.1.8')).toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('lets development servers reach loopback only when asked', () => {
