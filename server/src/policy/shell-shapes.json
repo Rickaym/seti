@@ -49,7 +49,7 @@
   "U=https://github.com/other/tool/pull/3; gh pr comment $U -b x",
   "[1, 2, 3]",
   "[72,105] | implode",
-  "[Away; only low-stakes calls run] Allowed once while the user is away.",
+  "[Away] Allowed once while the user is away.",
   "[Away] Back at five.",
   "[Code from External]",
   "[Request interrupted by user for tool use]",

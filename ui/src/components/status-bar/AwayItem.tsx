@@ -1,18 +1,14 @@
-import type { AwayMode, AwayState } from '@seti/shared'
+import type { AwayState } from '@seti/shared'
 import { Plane } from 'lucide-react'
 import { useContext, useRef, useState } from 'react'
 import { AwayModeChoice } from '@/components/away/AwayModeChoice'
+import { AWAY_MODE_LINES } from '@/components/away/mode-lines'
 import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { RowContext } from '@/components/status-bar/tone'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { pickAwayMode, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
 import { showMissed } from '@/panels/requests/reveal-missed'
-
-const MODE_LINES: Record<AwayMode, string> = {
-  hold: 'Seti allows nothing while you are away.',
-  flow: 'Seti allows once the calls it can prove are low-stakes and holds the rest.',
-}
 
 const OFF_HINT = (
   <ItemHint title="Away: off">
@@ -62,7 +58,7 @@ function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTu
         }}
       >
         <AwayModeChoice value={away.mode} hintSide="top" onChange={(mode) => void pickAwayMode(mode)} />
-        <p className="text-xs text-muted-foreground">{MODE_LINES[away.mode]}</p>
+        <p className="text-xs text-muted-foreground">{AWAY_MODE_LINES[away.mode]}</p>
         <Button
           ref={turnOn}
           size="sm"
@@ -110,7 +106,7 @@ export function AwayItem() {
       tooltip={
         <ItemHint title={until === null ? `${word}: on` : `${word}: on until ${until}`}>
           <span>
-            {MODE_LINES[away.mode]} Click when you are back: what Seti answered waits in Requests, under Missed.
+            {AWAY_MODE_LINES[away.mode]} Click when you are back: what Seti answered waits in Requests, under Missed.
           </span>
         </ItemHint>
       }

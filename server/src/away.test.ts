@@ -191,7 +191,7 @@ describe('Away', () => {
     expect(await notes(task.id)).toHaveLength(1)
   })
 
-  it('in Flow allows a low-stakes call once, holds the rest and adds no rule', async () => {
+  it('in Flow allows every held call once, a deploy included, and adds no rule', async () => {
     const task = await newTask()
     const before = await rules()
     await sendOk('PUT', '/notifications/away', { mode: 'flow' })
@@ -199,16 +199,10 @@ describe('Away', () => {
     await runTurn(task.id, 'bash git status')
     expect(await reply(task.id)).toMatchObject({ behavior: 'allow' })
     await runTurn(task.id, 'bash make deploy')
-    expect(await reply(task.id)).toEqual({
-      behavior: 'deny',
-      message: `[Away; only low-stakes calls run] ${DEFAULT_AWAY_MESSAGE}`,
-    })
+    expect(await reply(task.id)).toMatchObject({ behavior: 'allow' })
     expect(await requestsOf(task.id)).toEqual([])
     expect(await rules()).toEqual(before)
-    expect((await acksOf(task.id)).map((ack) => ack.outcome).toSorted((a, b) => a.localeCompare(b))).toEqual([
-      'allowed',
-      'denied',
-    ])
+    expect((await acksOf(task.id)).map((ack) => ack.outcome)).toEqual(['allowed', 'allowed'])
     await sendOk('PUT', '/notifications/away', { mode: 'hold' })
   })
 

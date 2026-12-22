@@ -10,7 +10,6 @@ import {
 import { trackPermissionAsked, trackPermissionSettled } from './analytics/requests.js'
 import { askRuleOf } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
-import { flowAllow } from './away-flow-gate.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
@@ -215,7 +214,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   if (known?.state === 'pending') {
     return waitAgain(known, ask, signals)
   }
-  const away = await awayDenial(taskId, ask, hash)
+  const away = await awayAnswer(taskId, ask, hash)
   if (away !== null) {
     return away
   }
@@ -260,27 +259,21 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
 
 /**
  * Away answers a call that would wait for the user before any request shows: Hold denies it, and
- * Flow allows once what away-flow.ts proves low-stakes and denies the rest.
+ * Flow allows it once in the user's place. Neither adds a rule.
  */
-async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
+async function awayAnswer(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
   const on = await awayNow()
   if (on === null) {
     return null
   }
   const summary = await summarize(ask.tool, ask.input)
   const what = summary === '' ? ask.tool : `${ask.tool}: ${summary}`
-  const call = {
-    tool: ask.tool,
-    input: ask.input,
-    kind: ask.kind,
-    caution: ask.caution,
-    cwd: ask.shell?.cwd ?? undefined,
-  }
-  const note = await flowAllow(taskId, on, call, what)
-  if (note !== null) {
+  const key = `permission:${hash}`
+  if (on.mode === 'flow') {
+    const note = await answerAway(taskId, on, { outcome: 'allowed', key, what })
     return { result: { behavior: 'allow', updatedInput: ask.input }, note }
   }
-  const text = await answerAway(taskId, on, { outcome: 'denied', key: `permission:${hash}`, what })
+  const text = await answerAway(taskId, on, { outcome: 'denied', key, what })
   return { result: { behavior: 'deny', message: text } }
 }
 
@@ -460,12 +453,13 @@ export async function askCodexUser(
 /**
  * Settles a request Seti's rules now decide, unless the user answered it or its session stopped
  * waiting first; the stored state is the one answer the agent gets. `won` runs before the agent
- * gets it. Returns the request, or undefined.
+ * gets it, with `note` beside an allowed call's result. Returns the request, or undefined.
  */
 export async function answerByRules(
   id: string,
   answer: UserAnswer,
   won: () => void,
+  note?: string,
 ): Promise<PermissionRequest | undefined> {
   if (!waitsFor(id)) {
     return undefined
@@ -480,6 +474,6 @@ export async function answerByRules(
   const result: PermissionResult = answer.allow
     ? { behavior: 'allow', updatedInput: waitingInput(id) }
     : { behavior: 'deny', message: answer.message }
-  await resolveRequest(settled, result)
+  await resolveRequest(settled, result, note)
   return settled
 }

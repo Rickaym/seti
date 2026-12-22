@@ -39,7 +39,7 @@ export function modServiceParts(service: ModService): { mod: string; adapter: st
 
 /**
  * Whether the service's reading came from the user or a mod rather than Seti: such a reading only
- * adds holds, so Flow never takes its server as identified and no call of it is quick.
+ * adds holds, so no call of it is quick and a starter set allows no more than without it.
  */
 export const addsHoldsOnly = (service: MessagingService | null): boolean =>
   isMarkedService(service) || isModService(service)

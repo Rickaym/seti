@@ -10,7 +10,7 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('Away in Flow allows a low-stakes call once, holds the rest and shows both in Missed', async ({
+test('Away in Flow allows every held call once, a deploy included, and shows each in Missed', async ({
   page,
   request,
 }) => {
@@ -19,6 +19,7 @@ test('Away in Flow allows a low-stakes call once, holds the rest and shows both 
   const pick = page.getByRole('dialog')
   await pick.getByRole('radio', { name: 'Flow' }).click()
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
+  await expect(pick).toContainText('Allows every request once while you are away. Deny rules still apply.')
   await page.screenshot({ path: test.info().outputPath('desktop-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).click()
   const on = async () => reachStatusItem(page, /^Away Flow on/)
@@ -27,13 +28,15 @@ test('Away in Flow allows a low-stakes call once, holds the rest and shows both 
   const reads = await started(request, 'Flow read', `${COMMAND_PROMPT} git log --oneline`)
   const deploys = await started(request, 'Flow deploy', `Please ${PERMISSION_PROMPT}`)
   await expect.poll(async () => transcriptText(request, reads.id)).toContain('Deployed.')
-  await expect.poll(async () => transcriptText(request, deploys.id)).toContain('[Away; only low-stakes calls run]')
+  await expect.poll(async () => transcriptText(request, deploys.id)).toContain('Deployed.')
 
   await (await on()).click()
   await expect(page).toHaveURL(/#requests$/)
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   await expect(missed.getByRole('button', { name: /^Allowed once while you were away: Bash: git log/ })).toBeVisible()
-  await expect(missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })).toBeVisible()
+  await expect(
+    missed.getByRole('button', { name: /^Allowed once while you were away: Bash: make deploy/ }),
+  ).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('desktop-flow-missed.png') })
 })
 
@@ -42,6 +45,7 @@ test('the Away card picks Hold or Flow', async ({ page }) => {
   const modes = page.getByRole('main').getByRole('radiogroup', { name: 'Away mode' })
   await modes.getByRole('radio', { name: 'Flow' }).click()
   await expect(modes.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('main')).toContainText('Allows every request once while you are away.')
   await modes.getByRole('radio', { name: 'Hold' }).click()
   await expect(modes.getByRole('radio', { name: 'Hold' })).toHaveAttribute('aria-checked', 'true')
 })

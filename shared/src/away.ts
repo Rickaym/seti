@@ -8,8 +8,8 @@ export const DEFAULT_AWAY_MESSAGE =
 export const AWAY_MESSAGE_MAX = 500
 
 /**
- * How Away answers held calls: Hold denies every one; Flow allows once the calls Seti can prove
- * are low-stakes and holds the rest as Hold does. Only the user picks Flow.
+ * How Away answers held calls: Hold denies every one; Flow allows each once in the user's place.
+ * Only the user picks Flow.
  */
 export const AWAY_MODES = ['hold', 'flow'] as const
 export type AwayMode = (typeof AWAY_MODES)[number]
@@ -40,7 +40,7 @@ export type AwayInput = z.infer<typeof awayInput>
 
 /**
  * What Away did with a request: denied a held call, answered a question for the user, shelved
- * what only the user grants until they are back, or allowed a low-stakes call once in Flow.
+ * what only the user grants until they are back, or allowed a held call once in Flow.
  */
 export const AWAY_OUTCOMES = ['denied', 'answered', 'shelved', 'allowed'] as const
 export type AwayOutcome = (typeof AWAY_OUTCOMES)[number]

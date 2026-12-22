@@ -602,7 +602,7 @@ profile's `threadService`.
 
 Every tool an adapter's `send` patterns name is a send, a scheduled send and an upload included
 and a draft never, and a send is always held: its rules read
-as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
+as `sends` (`rule-effects.ts`) and a starter set reviews it. No part of an
 adapter can approve a call or mark a send as anything else.
 
 ### User marks
@@ -623,7 +623,7 @@ neither applies, so a mark never changes a proved server; a running mod adapter'
 adapter in the registry and builds a marked one from the current mark. `sortedOutsideSeti`
 (`sortedBy` of `user` or `mod`) is the one switch for TOOL-19 and MOD-36: `profileCallKind` reads
 an unsorted tool as a send, `rule-effects.ts` also counts a declared send, and `addsHoldsOnly`
-gives Flow no marked or mod service and caps a starter set. `messaging/field-reading.ts` holds
+caps a starter set. `messaging/field-reading.ts` holds
 what a mark and a mod adapter share: `sortedWords` never returns a `quick` request and sends a
 send through `plainReadSend` with a `ReadMessage` built from a field map, only when every named
 argument holds plain values and no other argument reads as a recipient, copy, message or HTML by
@@ -634,7 +634,7 @@ only for servers with a mark row and only for a tool the user sorted as a send: 
 `slackApiAnswerPlace` when its channel and thread are the call's own, WhatsApp by
 `whatsappChatPlace`. `mcp-folder-servers.ts` keeps the servers each session reported with their
 scope (`watchSessionMcp`), and `shadowedFor` tells whether an agent's own folder runs a project or
-local server of a name, else by the probe of its working folder; plain words, Flow, thread
+local server of a name, else by the probe of its working folder; plain words, thread
 following and WhatsApp name learning ask it per call, while settings rows mark a folder's own
 server in `withRecognised`. `mcpMarks` writes Slack client marks to the old
 `mcp_slack_client` table too, for a rollback.

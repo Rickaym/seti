@@ -94,7 +94,7 @@ test('Away turns on with one click in the mode and length used last, and off wit
   await page.reload()
   await page.mouse.move(720, 10)
   await away.hover()
-  await expect(hint(page)).toContainText('click to turn on in Flow for 2 hours')
+  await expect(hint(page)).toContainText('click to turn on in Flow for 2 hours, which allows every request')
   await away.click()
   await expect(away).toHaveAttribute('aria-pressed', 'true')
   const on = await awayState(request)

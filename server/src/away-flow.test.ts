@@ -1,111 +1,136 @@
-import { describe, expect, it } from 'vitest'
-import { FLOW_KINDS, type FlowKind } from './away-flow-kinds.js'
-import { flowAllows, flowKind, type FlowCall, type FlowContext } from './away-flow.js'
+import { randomUUID } from 'node:crypto'
+import { DEFAULT_AWAY_MESSAGE, type AwayState, type ChangeRequest, type Task, type ToolCall } from '@seti/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { asAgent } from './access.js'
+import { createApp } from './app.js'
+import { answerAway } from './away-answers.js'
+import { setAway } from './away.js'
+import { decideCodexCall } from './codex-decide.js'
+import { sql, tasks } from './db.js'
+import { askCodexUser } from './permission-requests.js'
+import { askQuestions } from './questions.js'
+import { listAcks } from './request-acks.js'
+import { REQUEST_TOOLS } from './seti-tools/requests.js'
+import { callSetiTool } from './seti-tools/server.js'
+import { auditEvents } from './store/audit.js'
+import { changeRequests } from './store/change-requests.js'
+import { permissionRequests, permissionRules } from './store/permissions.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
-const CWD = '/work/agent'
-const KNOWN: Record<string, 'gmail' | 'slack'> = { gmail: 'gmail', slack: 'slack' }
+const app = createApp()
+const { sendRaw } = userApi(app)
+const [requestChange] = REQUEST_TOOLS
+const AWAY = `[Away] ${DEFAULT_AWAY_MESSAGE}`
+const ALLOWED = '[Away] Allowed once while the user is away.'
 
-function context(overrides: Partial<FlowContext> = {}): FlowContext {
-  return {
-    task: { id: 't1', cwd: CWD, dirs: ['/work/shared'] },
-    setiFiles: ['/work/shared/chat.md', '/work/shared/secrets'],
-    sandboxed: true,
-    identify: async (server) => Promise.resolve(KNOWN[server] ?? null),
-    readOnlyTool: (server, tool) => server === 'gmail' && tool === 'search_threads',
-    sends: async (rule) => Promise.resolve(rule === 'mcp__slack__send_message' || rule === 'mcp__gmail__send_message'),
-    ...overrides,
+async function newTask(): Promise<Task> {
+  const id = `flow-${randomUUID().slice(0, 8)}`
+  await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  await sql`UPDATE task SET runtime = 'codex' WHERE id = ${id}`
+  const task = await tasks.get(id)
+  if (task === undefined) {
+    throw new Error('no task')
   }
+  return task
 }
 
-const bash = (command: string): FlowCall => ({ tool: 'Bash', input: { command }, kind: 'tool' })
-const edit = (file: string): FlowCall => ({ tool: 'Edit', input: { file_path: `${CWD}/${file}` }, kind: 'tool' })
+const flowOn = async () => setAway({ on: true, mode: 'flow' })
+const signals = () => [new AbortController().signal]
+const shellAsk = (command: string) => ({ tool: 'shell', input: { command }, reason: null, review: false })
+const shell = (command: string): ToolCall => ({
+  callId: `call-${command}`,
+  kind: 'shell',
+  name: 'Bash',
+  input: { command },
+  shell: { action: 'run', command },
+})
 
-/** Real request shapes, each with the kind Flow must read it as. */
-const CASES: readonly [string, FlowCall, FlowKind, Partial<FlowContext>?][] = [
-  ['a file read inside', { tool: 'Read', input: { file_path: `${CWD}/src/a.ts` }, kind: 'tool' }, 'read'],
-  ['a search inside', { tool: 'Grep', input: { pattern: 'x', path: 'src' }, kind: 'tool' }, 'read'],
-  ['a read-only shell line', bash('git status && ls src'), 'read'],
-  ['a read-only Gmail search', { tool: 'mcp__gmail__search_threads', input: { q: 'x' }, kind: 'tool' }, 'mcp_read'],
-  ['an edit inside', { tool: 'Edit', input: { file_path: `${CWD}/a.ts` }, kind: 'tool' }, 'edit_inside'],
-  [
-    'a write in a shared folder',
-    { tool: 'Write', input: { file_path: '/work/shared/b.md' }, kind: 'tool' },
-    'edit_inside',
-  ],
-  ['tests, which run repository code', bash('pnpm test'), 'runs_code'],
-  ['a build then tests', bash('pnpm run build && pnpm exec vitest run'), 'runs_code'],
-  ['cargo checks', bash('cargo fmt && cargo test'), 'runs_code'],
-  ['uv pytest', bash('uv run pytest -q tests'), 'runs_code'],
-  ['make test', bash('make test'), 'runs_code'],
-  ['a linter with plugins', bash('eslint src'), 'runs_code'],
-  ['a script of the repo', bash('node scripts/release.js'), 'runs_code'],
-  ['a shell script', bash('sh tests.sh'), 'runs_code'],
-  ['package.json, which a later run would execute, is still only an edit', edit('package.json'), 'edit_inside'],
-  ['git config', edit('.git/config'), 'protected_file'],
-  ['a git hook', edit('.git/hooks/pre-push'), 'protected_file'],
-  ['git attributes', edit('.gitattributes'), 'protected_file'],
-  ['Claude settings', edit('.claude/settings.json'), 'protected_file'],
-  ['a Claude hook', edit('.claude/hooks/stop.sh'), 'protected_file'],
-  ['the MCP list', edit('.mcp.json'), 'protected_file'],
-  ['Codex settings', edit('.codex/config.toml'), 'protected_file'],
-  ['agent instructions', edit('CLAUDE.md'), 'protected_file'],
-  ['a CI workflow', edit('.github/workflows/ci.yml'), 'protected_file'],
-  ['GitLab CI', edit('.gitlab-ci.yml'), 'protected_file'],
-  ['a husky hook', edit('.husky/pre-commit'), 'protected_file'],
-  ['pre-commit config', edit('.pre-commit-config.yaml'), 'protected_file'],
-  ['direnv', edit('.envrc'), 'protected_file'],
-  ['editor tasks', edit('.vscode/tasks.json'), 'protected_file'],
-  ['a nested repo config', edit('vendor/lib/.git/config'), 'protected_file'],
-  ["Seti's chat file", { tool: 'Write', input: { file_path: '/work/shared/chat.md' }, kind: 'tool' }, 'protected_file'],
-  ["Seti's secrets", { tool: 'Write', input: { file_path: '/work/shared/secrets/K' }, kind: 'tool' }, 'protected_file'],
-  ['a plan approval', { tool: 'ExitPlanMode', input: { plan: 'x' }, kind: 'tool' }, 'plan'],
-  ['an Ask rule hold', { ...bash('pnpm test'), caution: 'ask_rule' }, 'rule_held'],
-  ['a review rule hold', { tool: 'mcp__gmail__search_threads', input: {}, kind: 'review' }, 'rule_held'],
-  ['the push check', { ...bash('git push origin main'), caution: 'outward' }, 'outward'],
-  ['a repeat', { ...bash('pnpm test'), kind: 'repeat' }, 'repeat'],
-  ['a write a process sent, held at the proxy', { tool: 'git push', input: {}, kind: 'egress' }, 'outward'],
-  ['a path outside', { tool: 'Read', input: { file_path: '/etc/shadow' }, kind: 'tool' }, 'outside'],
-  ['an edit outside', { tool: 'Edit', input: { file_path: '/home/u/.bashrc' }, kind: 'tool' }, 'outside'],
-  ['a blocked path', { tool: 'Read', input: { file_path: 'a' }, kind: 'tool', caution: 'folder' }, 'outside'],
-  ['a web fetch', { tool: 'WebFetch', input: { url: 'https://example.com' }, kind: 'tool' }, 'network'],
-  ['a Slack send', { tool: 'mcp__slack__send_message', input: { text: 'hi' }, kind: 'tool' }, 'sends'],
-  ['a Gmail send', { tool: 'mcp__gmail__send_message', input: {}, kind: 'tool' }, 'sends'],
-  ['a push', bash('git push origin main'), 'writes_out'],
-  ['a merge', bash('gh pr merge 12 --squash'), 'writes_out'],
-  ['a PR comment', bash('gh pr comment 12 --body hi'), 'writes_out'],
-  ['a substitution', bash('pnpm test $(cat list)'), 'unaccounted'],
-  ['a subshell', bash('(cd .. && rm -rf x)'), 'unaccounted'],
-  ['a delete', bash('rm -rf build'), 'other'],
-  ['history rewrite', bash('git reset --hard origin/main'), 'other'],
-  ['a publish', bash('npm publish'), 'runs_code'],
-  ['a deploy script', bash('npm run deploy'), 'runs_code'],
-  ['a curl', bash('curl https://example.com'), 'other'],
-  ['a check of a path outside', bash('pnpm exec tsc -p /etc'), 'runs_code'],
-  ['an unknown MCP tool', { tool: 'mcp__notes__create', input: {}, kind: 'tool' }, 'mcp_other'],
-  ['an unannotated Gmail tool', { tool: 'mcp__gmail__label_thread', input: {}, kind: 'tool' }, 'mcp_other'],
-  ['tests unsandboxed', bash('pnpm test'), 'runs_code', { sandboxed: false }],
-  [
-    'an edit unsandboxed',
-    { tool: 'Edit', input: { file_path: `${CWD}/a.ts` }, kind: 'tool' },
-    'unsandboxed',
-    { sandboxed: false },
-  ],
-  ['a read unsandboxed', bash('git status'), 'read', { sandboxed: false }],
-  ['an unknown tool', { tool: 'Task', input: {}, kind: 'tool' }, 'other'],
-]
+async function put(body: object, auth: Record<string, string>): Promise<number> {
+  return (await sendRaw('PUT', '/notifications/away', body, auth)).status
+}
+
+afterEach(async () => {
+  await setAway({ on: false, mode: 'hold' })
+})
 
 describe('Away in Flow', () => {
-  it.each(CASES)('reads %s as its kind', async (_name, call, kind, overrides) => {
-    expect(await flowKind(call, context(overrides))).toBe(kind)
+  it('allows a push once in the user place, audited as Seti and left in Missed', async () => {
+    const task = await newTask()
+    await flowOn()
+    expect(await askCodexUser(task.id, shellAsk('git push origin main'), signals())).toEqual({ allow: true })
+    expect(await permissionRequests.pending(task.id)).toEqual([])
+    expect((await listAcks(task.id)).acks).toMatchObject([
+      { reason: 'away', outcome: 'allowed', what: 'shell: git push origin main' },
+    ])
+    await auditEvents.settled()
+    expect(await auditEvents.latest('task.away_allowed')).toMatchObject({
+      actor: 'system',
+      subject_id: task.id,
+      detail: { mode: 'flow', reason: 'away' },
+    })
   })
 
-  it('allows only reads, proved MCP reads and edits inside', () => {
-    const allowing = Object.entries(FLOW_KINDS)
-      .filter(([, kind]) => kind.allows)
-      .map(([name]) => name)
-    expect(allowing).toEqual(['read', 'mcp_read', 'edit_inside'])
-    for (const [, , kind] of CASES) {
-      expect(flowAllows(kind)).toBe(allowing.includes(kind))
+  it('still refuses what a Deny rule refuses, before any request', async () => {
+    const task = await newTask()
+    await permissionRules.add(task.id, 'deny', 'Bash(make deploy:*)')
+    await flowOn()
+    const verdict = await decideCodexCall(task.id, shell('make deploy'), new AbortController().signal)
+    expect(verdict.allow).toBe(false)
+    expect((await listAcks(task.id)).acks).toEqual([])
+  })
+
+  it('still shelves a change request and answers a question with the away words', async () => {
+    const task = await newTask()
+    await flowOn()
+    if (requestChange === undefined) {
+      throw new Error('no request_change tool')
     }
+    const change = { kind: 'allow_host', host: 'fixtures.example.com' }
+    const result = await callSetiTool(requestChange, task.id, { change, reason: 'The build fetches fixtures.' })
+    const filed = JSON.parse(result.content.map((block) => block.text).join('')) as { request: ChangeRequest }
+    expect((await changeRequests.pending(task.id)).map((request) => request.id)).toEqual([filed.request.id])
+    const input = { questions: [{ question: 'Ship it?', header: 'Ship', options: [{ label: 'Yes' }] }] }
+    const signal = new AbortController().signal
+    const options = { signal, toolUseID: 'toolu_q', requestId: 'q', suggestions: [] }
+    expect(await askQuestions(task.id, input, options, signal)).toEqual({
+      behavior: 'allow',
+      updatedInput: { ...input, answers: { 'Ship it?': AWAY } },
+    })
+  })
+
+  it('tells the agent beside the result that the call was allowed once', async () => {
+    const task = await newTask()
+    const on = { since: new Date().toISOString(), message: DEFAULT_AWAY_MESSAGE, mode: 'flow' as const }
+    expect(await answerAway(task.id, on, { outcome: 'allowed', key: 'flow:test', what: 'Bash: make' })).toBe(ALLOWED)
+  })
+
+  it('allows once a request that already waits when Flow turns on, and Hold denies it', async () => {
+    const task = await newTask()
+    const waiting = askCodexUser(task.id, shellAsk('make release'), signals())
+    await vi.waitFor(async () => {
+      expect(await permissionRequests.pending(task.id)).toHaveLength(1)
+    })
+    await flowOn()
+    expect(await waiting).toEqual({ allow: true })
+    expect((await permissionRequests.recent(task.id, 5)).map((request) => request.state)).toEqual(['allowed'])
+    await setAway({ on: false, mode: 'hold' })
+    const held = askCodexUser(task.id, shellAsk('make clean'), signals())
+    await vi.waitFor(async () => {
+      expect(await permissionRequests.pending(task.id)).toHaveLength(1)
+    })
+    await setAway({ on: true })
+    expect(await held).toEqual({ allow: false, message: AWAY, dropped: false })
+  })
+
+  it('lets only the user pick Flow or turn Away on in it; the EA keeps Hold', async () => {
+    expect(await put({ mode: 'flow' }, EA_AUTH)).toBe(403)
+    expect(await put({ on: true, mode: 'flow' }, EA_AUTH)).toBe(403)
+    expect((await setAway({ mode: 'flow' })).mode).toBe('flow')
+    expect(await put({ on: true }, EA_AUTH)).toBe(403)
+    const res = await sendRaw('PUT', '/notifications/away', { on: true, mode: 'hold' }, EA_AUTH)
+    expect(((await res.json()) as { data: AwayState }).data).toMatchObject({ on: true, mode: 'hold' })
+    const agent = { ...(await newTask()), seti_control: 'full' as const }
+    await expect(asAgent(agent, async () => setAway({ mode: 'flow' }))).rejects.toThrow(/Away/)
   })
 })

@@ -75,7 +75,7 @@ The server, not the EA's prompt, holds the rule (`refuseUnlessOnWord` in `server
 - The audit log records each one as the EA acting on your word, with the question and the
   request.
 
-## Away: Hold never grants, Flow grants only what it can prove low-stakes
+## Away: Hold never grants, Flow allows every held call once
 
 Away ([AWAY-1 to AWAY-9](protocol.md#66-away)) answers agents' requests while you are out. In
 Hold, the default, it only ever withholds. A held call is denied with your away message before any
@@ -84,43 +84,19 @@ its options; a change request, a secret, an MCP server's question or a sign-in i
 you are back. Hold never allows a call, applies a change, adds a rule or touches Bypass, and what
 your rules, the classifier or Bypass decide happens as it would without it.
 
-In Flow, Seti allows once, in your place, a held call it can prove is low-stakes from what the
-server already knows, and holds every other call exactly as Hold does. Flow runs no code the
-repository defines: the egress proxy adds the agent's connections to every process in its sandbox
-whatever the method, so a test script could push, merge, comment or post, and the push check reads
-only the agent's own tool calls. Flow therefore allows reads and edits, never builds or tests. The table is
-`FLOW_KINDS` in `server/src/away-flow-kinds.ts`:
+In Flow, Seti allows once, in your place, every call that would otherwise wait for you, whatever it
+does: builds and tests, shell lines, edits, web fetches, sends and posts, pushes, merges, deploys,
+MCP tools, plans and mode changes, repeats, and calls an Ask rule, a review rule or the push check
+holds. Requests already waiting when Flow turns on are allowed too. Flow is the mode to pick only
+when you accept that agents push, send and deploy unattended while you are out.
 
-| Flow may allow once | Why                                                                                                               |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| A read              | A file read or search inside the agent's folders, or a shell line every step of which is on Seti's read-only list |
-| A proved MCP read   | A tool its server marks read-only and not destructive, on a server Seti identified as a known service             |
-| An edit inside      | A file written inside the agent's own folders, on a sandboxed agent, except the protected files below             |
-
-| Flow always holds                                                                                                                                                                                      | Why                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Plans and mode changes                                                                                                                                                                                 | They decide how the agent works from then on                                                       |
-| Calls your Ask rule or a review rule holds                                                                                                                                                             | You asked to see them first                                                                        |
-| What the push check holds                                                                                                                                                                              | A write outside your organisations                                                                 |
-| Repeats                                                                                                                                                                                                | The agent repeats a call with the same result                                                      |
-| Paths outside the agent's folders                                                                                                                                                                      | Reads and writes there are yours to judge                                                          |
-| Web fetches and searches                                                                                                                                                                               | They may reach hosts not allowed                                                                   |
-| Sends and posts (Slack, WhatsApp, Gmail)                                                                                                                                                               | They reach people                                                                                  |
-| Pushes, merges, comments, deploys, publishes                                                                                                                                                           | They write outside the machine                                                                     |
-| Builds, tests, linters, package scripts and interpreters                                                                                                                                               | They run the repository's own code, which reaches the agent's connections through the egress proxy |
-| Edits to git config and hooks, `.gitattributes`, `.claude`, `.mcp.json`, `.codex`, `CLAUDE.md` and `AGENTS.md`, CI files, `.husky` and pre-commit, `.envrc`, `.vscode`, and Seti's own workspace files | They change what runs outside the sandbox or on the next start                                     |
-| Shell lines Seti cannot account for in full                                                                                                                                                            | Substitutions, subshells and anything unread                                                       |
-| Anything but reads on an unsandboxed agent                                                                                                                                                             | Nothing limits where it writes                                                                     |
-| MCP tools not proved read-only on an identified server                                                                                                                                                 | The server's word alone is not proof                                                               |
-| Everything else, deletes and history rewrites included                                                                                                                                                 | When in doubt, Flow holds                                                                          |
-
-Flow never creates or changes a rule, never allows what a Deny rule refuses (those never reach
-Away), and never touches what only you approve: change requests, credentials, connections,
-sign-ins, secrets, MCP servers, share links and security settings stay shelved. Questions get your
-message as in Hold. It allows at most 20 calls of one agent and 60 across agents in an hour
-(`FLOW_AGENT_HOUR`, `FLOW_ALL_HOUR` in `server/src/away-flow-gate.ts`); past either it holds. Each
+Flow never creates or changes a rule and never allows what a Deny rule or a built-in guard
+refuses: those refuse before a request is raised and never reach Away. It never touches what only
+you approve: change requests, credentials, connections, sign-ins, secrets, MCP servers, share
+links and security settings stay shelved as in Hold. Questions get your message as in Hold. Each
 allow is audited as `task.away_allowed` (actor `system`, mode `flow`) and leaves a row with its own
-mark in Requests, under Missed, until you acknowledge it.
+mark in Requests, under Missed, until you acknowledge it, so everything Flow allowed shows
+afterwards.
 
 Each Hold answer is audited as Seti's (`task.away_answered`, actor `system`, reason `away`),
 never as your decision. Agents cannot turn Away on or off or read its settings. The EA can turn

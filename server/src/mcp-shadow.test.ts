@@ -4,7 +4,6 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { projectClaude, shadowNote, type CapabilitiesSnapshot, type McpMarkInput, type Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { archiveTask } from './archive.js'
-import { flowContext } from './away-flow.js'
 import type * as Capabilities from './capabilities.js'
 import { tasks } from './db.js'
 import { shadowedFor } from './mcp-folder-servers.js'
@@ -92,8 +91,6 @@ describe("a folder's own server with the name of a user server", () => {
     const kept = await plainCall(elsewhere.id, SEND, SEND_INPUT)
     expect(kept?.reading).toBeUndefined()
     expect(kept?.actions[0]?.text).toMatch(/^Send to/)
-    expect(await flowContext(here, true).identify('team')).toBeNull()
-    expect(await flowContext(elsewhere, true).identify('team')).toBe('slack')
   })
 
   it("follows a marked server's thread for the agent elsewhere, never for the shadowed one", async () => {
