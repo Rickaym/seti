@@ -2,6 +2,7 @@ import type { SetiControlLevel, Task } from '@seti/shared'
 import { SETI_TOOLS, setiToolNamed as named } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
 import { modActionTools } from './mod-actions.js'
+import { PEER_TOOLS } from './peers.js'
 import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
 import { OPINION_TOOLS } from './second-opinion.js'
 import { SELF_TOOLS } from './self.js'
@@ -10,8 +11,8 @@ import type { SetiTool } from './tool.js'
 import { MESSAGE_WORKER } from './worker-messages.js'
 import { ON_SELF_OR_WORKER, WORKER_READS, WORKER_TOOLS, type Leading } from './workers.js'
 
-/** Tools every agent gets at any level: its own status line, file handoffs and questions. */
-export const EVERY_AGENT: readonly SetiTool[] = [...SELF_TOOLS, ...HANDOFF_TOOLS, ...ASK_TOOLS]
+/** Tools every agent gets at any level: its status line, file handoffs, questions and peers. */
+export const EVERY_AGENT: readonly SetiTool[] = [...SELF_TOOLS, ...HANDOFF_TOOLS, ...ASK_TOOLS, ...PEER_TOOLS]
 
 /** Tools that act on one agent, by the argument that names it; at Self that agent is the caller. */
 export const ON_ONE_AGENT: Readonly<Record<string, string>> = {

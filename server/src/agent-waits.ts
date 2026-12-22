@@ -5,6 +5,7 @@ import {
   type Task,
   type TaskStatus,
   agentTexts,
+  clip,
   rowEvents,
 } from '@seti/shared'
 import { currentRequestSource } from './access.js'
@@ -25,6 +26,8 @@ const WAITS_MAX = 20
 /** The most of an agent's final message an update carries. */
 const FINAL_CHARS = 4000
 const FINAL_SCAN = 40
+/** The most of the first line of its final message a waiter that only shares the chat gets. */
+const PEER_LINE_CHARS = 140
 
 /** Who hears back: an agent by task id, or the EA's inbox for null. */
 type WaiterId = string | null
@@ -94,11 +97,13 @@ const ENDINGS: Record<AgentInputKind, string> = {
 
 const kindOf = (status: TaskStatus): AgentInputKind => (status === 'idle' || status === 'error' ? status : 'stopped')
 
-async function agentInput(task: Task, status: TaskStatus): Promise<AgentInput> {
+/** The end of a turn in full, and as a waiter below Full that did not start the agent hears it. */
+async function agentInputs(task: Task, status: TaskStatus): Promise<Record<'whole' | 'peer', AgentInput>> {
   const kind = kindOf(status)
   const words = await finalMessage(task.id)
   const error = kind === 'error' && task.last_error !== null ? `Error: ${task.last_error}` : ''
-  return {
+  const line = words.split('\n').find((part) => part.trim() !== '') ?? ''
+  const input: AgentInput = {
     source: 'agent',
     kind,
     task_id: task.id,
@@ -107,17 +112,24 @@ async function agentInput(task: Task, status: TaskStatus): Promise<AgentInput> {
     body: [error, words].filter((part) => part !== '').join('\n\n'),
     url: null,
   }
+  return { whole: input, peer: { ...input, body: clip(line.trim(), PEER_LINE_CHARS) } }
+}
+
+/** Whether the waiter reads the agent's transcript: at Full, or as the agent that started it. */
+async function readsTranscript(waiterId: string, task: Task): Promise<boolean> {
+  return task.delegated_by === waiterId || (await tasks.get(waiterId))?.seti_control === 'full'
 }
 
 async function deliver(task: Task, status: TaskStatus, waits: readonly AgentWait[]): Promise<void> {
-  const input = await agentInput(task, status)
+  const inputs = await agentInputs(task, status)
   for (const wait of waits) {
     const inCall = takeHeldWait(wait.id)
     if (inCall !== undefined) {
-      inCall(input)
+      inCall(inputs.whole)
     } else if (wait.waiter_id === null) {
       await noticeAwaitedTurn(task, status)
     } else {
+      const input = (await readsTranscript(wait.waiter_id, task)) ? inputs.whole : inputs.peer
       await deliverInputs(wait.waiter_id, [input])
     }
   }

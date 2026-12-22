@@ -3582,17 +3582,32 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   `@active` reached), it marks deafened and muted as two distinct marks with their own accessible
   names, `deafened` and `muted`. The agent's settings hold the handle and two toggles, Deafen and
   Mute, each with a tooltip saying what it does.
+- CHAT-18: Every agent is in the group chat while it is unarchived, and at every Seti control
+  level it MUST be able to read the other unarchived agents' status with `list_agent_status`:
+  each one's handle, title, role when it has one, listed status (`idle`, `running`, `complete`,
+  `asking`, `blocked`, `waiting`, `error`, `interrupted` or `stopped`), whether that status waits
+  on the user, what a `waiting` agent waits for (a usage limit with when it continues, disk space
+  or memory), its status line unless it is muted (CHAT-14), and when it last changed. The answer
+  MUST NOT carry ids, folders, repos, PRs, workspaces, transcript text, error text, questions or
+  block reasons. At every level an agent MAY also `await_agent` (TURN-19) any agent in the group
+  chat by id, title or handle; below `full` the control plane MUST resolve the target among the
+  agents before the tool runs and refuse an archived one, and a caller that is not in the group
+  chat is refused both tools. Unless the waiter is at `full` or started that agent, the update
+  (TURN-19) MUST carry only how the turn ended and the first line of its final message, cut to 140
+  characters, and never its error text.
+  Why: an agent that sees another is busy or waits on the user can wait for its turn to end
+  instead of messaging it.
 
 ## 13. Agent-to-platform tools
 
 - LVL-1: Each agent has a level, `off`, `self` (default) or `full`, that only the user changes.
   Tools run in the control room as that agent, with no token in the sandbox, audited by agent.
 
-| Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin and its pinned files, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it and with Workers on (LVL-22), `start_task` on any offered runtime and model and, on its own workers only, `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
-| `full` | + every action the EA has, on any agent; the tools that start agents only with Workers on (LVL-22)                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`; other agents' status (`list_agent_status`) and `await_agent` on any agent in the group chat (CHAT-18)                                                                                                                                                                                                                                                                                                                 |
+| `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin and its pinned files, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it and with Workers on (LVL-22), `start_task` on any offered runtime and model and, on its own workers only, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
+| `full` | + every action the EA has, on any agent; the tools that start agents only with Workers on (LVL-22)                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 - LVL-3: The level MUST be checked on every call, not only in the tool list.
 - LVL-4: At `self`, the tools that change an agent take no argument naming one; the caller is
@@ -3601,7 +3616,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - LVL-21: At `self` an agent's own workers are the agents whose `delegated_by` is the agent
   (DLG-2), archived or not; a worker's own workers are not. Before a tool that names an agent runs,
   the control plane MUST resolve the name among the caller and its own workers and refuse any
-  other agent without revealing which agents exist. Actions MUST take an unarchived worker; reads
+  other agent without revealing which agents exist; `await_agent` instead takes any agent in the
+  group chat (CHAT-18). Actions MUST take an unarchived worker; reads
   MAY take an archived one. The tools that change an agent's own setup (title, colour, PR links,
   role, subscriptions) act only on the caller. `delete_agent` stays at `full`.
 - LVL-18: A worker MUST get what a start by an agent gives (DLG-2, SEC-*): sandboxed, on the
@@ -3666,7 +3682,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   framed as reference, not instructions. Notes go stale by `note_stale`.
 - LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
   `request_change`) and every seti tool Seti's instructions to agents name (`ask_question`,
-  `ask_secret`, `await_agent`, `find_in_transcript`, and `show_card` while a desk is on) MUST be listed as always loaded, so a runtime that defers tools
+  `ask_secret`, `await_agent`, `list_agent_status`, `find_in_transcript`, and `show_card` while a desk is on) MUST be listed as always loaded, so a runtime that defers tools
   behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
 - LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control

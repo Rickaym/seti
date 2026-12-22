@@ -145,7 +145,7 @@ describe.each(RUNTIMES)('a %s lead at Self, through the gate', (runtime) => {
 
   it('acts on its own worker and refuses another agent, its worker and a user-started agent', async () => {
     const { lead, own, othersWorker, users } = await world()
-    for (const tool of ['await_agent', 'stop_task', 'hand_over_updates', 'get_task', 'read_transcript']) {
+    for (const tool of ['stop_task', 'hand_over_updates', 'get_task', 'read_transcript']) {
       const ran = await viaGate(lead, tool, { task: own.id })
       expect(ran.text, `${tool} own`).not.toContain(OUTSIDE)
       expect(ran.isError && !IDLE_REFUSES.has(tool), `${tool} own: ${ran.text}`).toBe(false)
@@ -178,7 +178,7 @@ describe.each(RUNTIMES)('a %s lead at Self, through the gate', (runtime) => {
     const { lead } = await world()
     const worker = await newTask({ by: lead.id, runtime })
     await listSessionTools(worker)
-    for (const tool of ['start_task', 'await_agent', 'stop_task', 'archive_agent', 'list_tasks']) {
+    for (const tool of ['start_task', 'stop_task', 'archive_agent', 'list_tasks']) {
       const refused = await viaGate(worker, tool, { task: lead.id, prompt: 'look around' })
       expect(refused.isError, `${tool}: ${refused.text}`).toBe(true)
     }

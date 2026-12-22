@@ -67,7 +67,7 @@ describe('the Workers switch', () => {
     expect(task.workers).toBe(false)
     expect(await leadingOf(task)).toBe('none')
     const tools = await names(task)
-    for (const name of ['start_task', 'list_tasks', 'await_agent', 'archive_agent', 'post_team_chat']) {
+    for (const name of ['start_task', 'list_tasks', 'archive_agent', 'post_team_chat']) {
       expect(tools.has(name), name).toBe(false)
     }
     expect(tools.has('get_task')).toBe(true)

@@ -61,16 +61,20 @@ async function lineOf(member: TeamMember, roles: ReadonlyMap<string, string>): P
   }
 }
 
-/** Active agents with what each works on; one roster serves every open workspace. */
-export async function loadRoster(): Promise<Roster> {
-  const roster = await teamRoster()
-  const active = roster.filter((member) => member.active)
-  const roles = new Map(
+/** Each agent's role pack by name and first line, by task id, for agents that have one. */
+export async function roleLabels(): Promise<Map<string, string>> {
+  return new Map(
     [...(await rolePacksByTask())].map(([taskId, pack]) => {
       const shown = packForDisplay(pack)
       return [taskId, roleLabel(shown.name, shown.body, ROLE_CHARS)]
     }),
   )
+}
+
+/** Active agents with what each works on; one roster serves every open workspace. */
+export async function loadRoster(): Promise<Roster> {
+  const [roster, roles] = await Promise.all([teamRoster(), roleLabels()])
+  const active = roster.filter((member) => member.active)
   return {
     active: await Promise.all(active.map(async (member) => lineOf(member, roles))),
     inactive: roster.length - active.length,
