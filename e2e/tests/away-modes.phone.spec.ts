@@ -19,7 +19,7 @@ test('on a phone, Flow is picked as Away turns on, and Missed shows every call i
   const pick = page.getByRole('dialog')
   await pick.getByRole('radio', { name: 'Flow' }).tap()
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
-  await expect(pick).toContainText('Allows every request once while you are away. Deny rules still apply.')
+  await expect(pick.getByText('Allows every request once while you are away. Deny rules still apply.')).toBeVisible()
   await expectFitsPhone(page, 'the Away mode picker')
   await page.screenshot({ path: test.info().outputPath('phone-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).tap()
