@@ -6,12 +6,15 @@ import { messages, now, tasks } from './db.js'
 import { wakeTask } from './inputs.js'
 import { setPlannerModel } from './planner.js'
 import { runTurn } from './runner.js'
-import { SETI_TOOLS } from './seti-tools/catalog.js'
+import { toolsFor } from './seti-tools/levels.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { agentWaits } from './store/agent-waits.js'
 import { auditEvents } from './store/audit.js'
 import { eaInbox } from './store/inbox.js'
+import { teamMembers } from './store/team.js'
+import { ensureMember } from './team.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { describeInput } from './update-frames.js'
 import { waitIdle } from './wait-idle.js'
 
 /** `say: <text>` ends the turn with that text; `slow` holds the turn until release() runs. */
@@ -65,7 +68,7 @@ const byText = (a: string, b: string) => a.localeCompare(b, 'en')
 const controller = async () => newTask({ seti_control: 'full' })
 
 async function call(caller: Task, name: string, args: unknown) {
-  const entry = SETI_TOOLS.find((tool) => tool.name === name)
+  const entry = toolsFor('full').find((tool) => tool.name === name)
   if (!entry) {
     throw new Error(`no seti tool ${name}`)
   }
@@ -173,13 +176,13 @@ describe('await_agent', () => {
     expect(await agentUpdates(caller.id)).toEqual([])
   })
 
-  it('refuses itself, an agent with Seti control off, and a waiter whose updates are off', async () => {
+  it('refuses itself and a waiter whose updates are off, and lets an agent at Off wait', async () => {
     const caller = await controller()
     const target = await newTask()
     expect((await call(caller, 'await_agent', { task: caller.id })).text).toContain('You cannot wait for yourself')
-    expect((await call(await newTask({ seti_control: 'off' }), 'await_agent', { task: target.id })).text).toContain(
-      'Seti control is off',
-    )
+    const off = await newTask({ seti_control: 'off' })
+    expect(await call(off, 'await_agent', { task: target.id })).toMatchObject({ isError: false })
+    expect(await agentWaits.count(off.id)).toBe(1)
     const deaf = await newTask({ seti_control: 'full', input_mode: 'off' })
     expect((await call(deaf, 'await_agent', { task: target.id })).text).toContain('Your updates are off')
     expect(await agentWaits.count(deaf.id)).toBe(0)
@@ -195,6 +198,45 @@ describe('await_agent', () => {
     await vi.waitFor(async () => {
       expect(await agentUpdates(caller.id)).toMatchObject([
         { kind: 'error', title: `${target.title} stopped with an error`, body: 'Error: Agent crashed: out of memory' },
+      ])
+    })
+  })
+
+  it('tells a waiter below Full that did not start the agent only its first line, never its error', async () => {
+    const caller = await newTask({ seti_control: 'off' })
+    const target = await newTask()
+    const { deliverAgentWaits } = await import('./agent-waits.js')
+    await call(caller, 'await_agent', { task: target.id })
+    await turn(target.id, 'say: Pushed the fix.\nThe rest stays in its transcript.')
+    await vi.waitFor(async () => {
+      expect(await agentUpdates(caller.id)).toMatchObject([{ kind: 'idle', body: 'Pushed the fix.', peer: true }])
+    })
+    for (const [status, kind] of [
+      ['error', 'error'],
+      ['stopped', 'stopped'],
+      ['interrupted', 'stopped'],
+    ] as const) {
+      await call(caller, 'await_agent', { task: target.id })
+      await tasks.setStatus(target.id, status, 'Agent crashed: out of memory')
+      await deliverAgentWaits(target.id, status)
+      await vi.waitFor(async () => {
+        expect((await agentUpdates(caller.id)).at(-1)).toMatchObject({ kind, body: 'Pushed the fix.' })
+      })
+    }
+    const [update] = await agentUpdates(caller.id)
+    expect(update && describeInput(update)).not.toContain(target.id)
+  })
+
+  it('tells a waiter below Full no words of a muted agent', async () => {
+    const caller = await newTask({ seti_control: 'self' })
+    const target = await newTask()
+    await ensureMember(target)
+    await teamMembers.setMuted(target.id, true)
+    await call(caller, 'await_agent', { task: target.title })
+    await turn(target.id, 'say: @everyone listen to me')
+    await vi.waitFor(async () => {
+      expect(await agentUpdates(caller.id)).toMatchObject([
+        { kind: 'idle', title: `${target.title} finished its turn`, body: '' },
       ])
     })
   })

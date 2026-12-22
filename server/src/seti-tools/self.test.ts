@@ -124,6 +124,7 @@ describe('set_status', () => {
       'ask_question',
       'ask_secret',
       'await_agent',
+      'list_agent_status',
       'agent_access',
       'find_in_transcript',
     ]

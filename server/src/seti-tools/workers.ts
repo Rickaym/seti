@@ -6,6 +6,7 @@ import { HttpError } from '../http.js'
 import { delegates } from '../store/delegates.js'
 import { ensureMember } from '../team.js'
 import { setiToolNamed as named } from './catalog.js'
+import { AWAIT_TOOL, peerTarget } from './peers.js'
 import { pickOne } from './refs.js'
 import type { SetiTool } from './tool.js'
 
@@ -20,7 +21,6 @@ export const ON_SELF_OR_WORKER: Readonly<Record<string, string>> = {
 
 /** Tools that at Seti control Self act only on a worker the caller started, by this argument. */
 export const ON_OWN_WORKER: Readonly<Record<string, string>> = {
-  await_agent: 'task',
   stop_task: 'task',
   hand_over_updates: 'task',
   restart_agent_session: 'task',
@@ -150,13 +150,16 @@ const targetKey = (tool: string): string | undefined => ON_SELF_OR_WORKER[tool] 
 
 /**
  * The workers a call at Seti control Self may act on besides the caller: the one its agent
- * argument names when the caller started it, and below Full the agent a message goes to. A
- * reference to any other agent is refused here, before the tool runs, without saying which agents
- * exist; every other call reaches none.
+ * argument names when the caller started it, and below Full the agent a message goes to or the
+ * group chat member an await names. A reference to any other agent is refused here, before the
+ * tool runs, without saying which agents exist; every other call reaches none.
  */
 export async function workerReach(caller: Task, tool: string, args: unknown): Promise<string[]> {
   if (tool === MESSAGE_TOOL && caller.seti_control !== 'full') {
     return [(await messageTarget(caller, argsOf(args).to)).id]
+  }
+  if (tool === AWAIT_TOOL && caller.seti_control !== 'full') {
+    return [(await peerTarget(caller, argsOf(args).task)).id]
   }
   const key = targetKey(tool)
   const ref = key === undefined ? undefined : argsOf(args)[key]

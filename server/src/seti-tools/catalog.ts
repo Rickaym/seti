@@ -9,14 +9,12 @@ import { PLATFORM_TOOLS } from './platform.js'
 import { PR_TOOLS } from './prs.js'
 import { TEAM_TOOLS } from './team.js'
 import type { SetiTool } from './tool.js'
-import { WAIT_TOOLS } from './waits.js'
 import { WORKSPACE_TOOLS } from './workspaces.js'
 
 /** Every seti tool an agent at Seti control Full gets, mirroring the EA's Seti tools. */
 export const SETI_TOOLS: readonly SetiTool[] = [
   ...AGENT_TOOLS,
   ...HISTORY_TOOLS,
-  ...WAIT_TOOLS,
   ...AGENT_SETUP_TOOLS,
   ...TEAM_TOOLS,
   ...PR_TOOLS,

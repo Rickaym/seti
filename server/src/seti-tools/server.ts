@@ -134,8 +134,7 @@ const SELF_READS =
   'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
   'directories, PRs, packs, role, channel subscriptions), never shared settings.'
 
-const MANAGE_OWN =
-  'you manage only the workers you started (await_agent, post_team_chat, read, stop, restart, archive).'
+const MANAGE_OWN = 'you manage only the workers you started (post_team_chat, read, stop, restart, archive).'
 
 /** Why an agent no agent started cannot start agents, so it can say so instead of guessing. */
 const WORKERS_OFF_CONTEXT =

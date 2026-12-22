@@ -116,6 +116,8 @@ export interface AgentInput extends InputBase {
   source: 'agent'
   kind: AgentInputKind
   task_id: string
+  /** For a waiter that only shares the group chat: its prompt names the agent, never its id. */
+  peer?: true
 }
 
 /**

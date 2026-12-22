@@ -111,7 +111,7 @@ const describeThread = (input: ThreadInput) =>
 const describeAgent = (input: AgentInput) =>
   tagged(
     'agent-turn',
-    { agent: input.subject, task_id: input.task_id, ended: input.kind },
+    { agent: input.subject, task_id: input.peer === true ? undefined : input.task_id, ended: input.kind },
     `${input.title}\n\n${clip(input.body)}`.trimEnd(),
   )
 

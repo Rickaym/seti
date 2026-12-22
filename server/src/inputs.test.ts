@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import type { PrInput, PromptPayload, TaskInput, TeamInput } from '@seti/shared'
+import type { AgentInput, PrInput, PromptPayload, TaskInput, TeamInput } from '@seti/shared'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
@@ -302,6 +302,29 @@ describe('task inputs', () => {
     await quietSpell(id)
     expect((await prompts(id)).at(-1)).toEqual({ text: '', auto: true, inputs: 1 })
     expect(await (await sendRaw('GET', `/${id}/inputs`)).json()).toMatchObject({ data: { paused_until: null } })
+  })
+
+  it('pauses agent-turn updates past the burst too, so two agents waiting on each other stop', async () => {
+    await fakeTimers(['Date', 'setTimeout', 'clearTimeout'])
+    const id = await newTask()
+    const ended: AgentInput = {
+      source: 'agent',
+      kind: 'idle',
+      task_id: 'inputs-peer',
+      subject: 'Peer',
+      title: 'Peer finished its turn',
+      body: 'await me again',
+      url: null,
+      peer: true,
+    }
+    for (let turn = 0; turn < AUTO_TURN_BURST.turns; turn += 1) {
+      await deliverInputs(id, [ended])
+      await quietSpell(id)
+    }
+    expect(await prompts(id)).toHaveLength(AUTO_TURN_BURST.turns)
+    expect((await deliverInputs(id, [ended])).outcome).toBe('held')
+    await quietSpell(id)
+    expect(await prompts(id)).toHaveLength(AUTO_TURN_BURST.turns)
   })
 
   it('keeps waking for automatic turns spread wider than the window', async () => {

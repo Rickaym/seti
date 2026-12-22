@@ -122,6 +122,8 @@ describe('the Seti control level', () => {
       'send_file',
       'ask_question',
       'ask_secret',
+      'list_agent_status',
+      'await_agent',
     ])
     const before = await setupKey(task)
     await setTaskSetiControl(task, 'full')
@@ -133,7 +135,7 @@ describe('the Seti control level', () => {
     expect(sdk.fake.sessions).toHaveLength(sessions + 1)
     expect(sdk.fake.last?.options.mcpServers?.seti).toMatchObject({ type: 'sdk', name: 'seti' })
     expect(on && (await sessionTools(on))).toHaveLength(
-      SETI_TOOLS.length + 7 + KNOWLEDGE_TOOLS.length - STARTS_AGENTS.size,
+      SETI_TOOLS.length + 9 + KNOWLEDGE_TOOLS.length - STARTS_AGENTS.size,
     )
   })
 
@@ -160,7 +162,7 @@ describe('the Seti control level', () => {
     expect(sdk.fake.prompts.at(-1)).toContain('Seti control is now Self: your mcp__seti__* tools')
     expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'off' })).status).toBe(200)
     expect((await setiControlPreface(task.id))?.text).toContain(
-      'beyond set_status, set_working_directory, send_file, ask_question and ask_secret refuse calls',
+      'beyond set_status, set_working_directory, send_file, ask_question, ask_secret, list_agent_status and await_agent refuse calls',
     )
     await runTurn(task.id, 'fifth')
     await waitIdle(task.id)

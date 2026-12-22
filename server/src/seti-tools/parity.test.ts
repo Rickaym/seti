@@ -10,6 +10,7 @@ import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
 import { STARTS_AGENTS, toolsFor, toolsForAgent } from './levels.js'
 import { modActionTools } from './mod-actions.js'
+import { PEER_TOOLS } from './peers.js'
 import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
 import { EA_ROUTES } from './route-coverage/ea.js'
 import { PRINCIPLES, type Coverage } from './route-coverage/kinds.js'
@@ -29,6 +30,7 @@ const AGENT_SIDE = [
   ...ASK_TOOLS,
   ...KNOWLEDGE_TOOLS,
   ...OPINION_TOOLS,
+  ...PEER_TOOLS,
 ]
 
 /** EA tools agents do not get, each with the reason; everything else the EA has, agents have too. */
@@ -65,6 +67,7 @@ const ONLY_FOR_AGENTS: Record<string, string> = {
   ask_question: 'Agents ask the user; the EA speaks with the user and passes on answers with answer_question.',
   ask_secret: 'Agents ask the user for a secret; the EA never handles one, and the user enters it in Seti.',
   await_agent: 'The EA waits with watch_task once, which keeps it under its tool cap.',
+  list_agent_status: "The EA reads every agent's status with list_tasks, which keeps it under its tool cap.",
   agent_activity: 'The EA skims a time window with list_tasks active, which keeps it under its tool cap.',
   read_transcript: "The EA reads a time window with get_task's window, which keeps it under its tool cap.",
   search_knowledge: "The EA searches notes with search_seti's knowledge scope, which keeps it under its tool cap.",
