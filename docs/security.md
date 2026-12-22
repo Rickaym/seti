@@ -1366,13 +1366,17 @@ be followed beyond the task. Muting an agent skips its mentions but not its dire
 Nothing limits which agents an agent can reach, and Seti does not redact chat text. A message can
 only persuade its recipient, which then acts within its own access.
 
-At every Seti control level an agent also sees what the others in the group chat are doing with
-`list_agent_status`: each one's handle, title, role, status, whether it waits on you, what a
-waiting one waits for, its status line unless you muted it, and when it last changed, never its
-folders, repos, PRs, transcript, errors or questions. With `await_agent` it asks to hear when
-another agent's turn ends; that changes nothing on the other, and unless the asking agent is at
-Full or started it, the update holds how the turn ended and the first line of its final message,
-never its error (CHAT-18).
+At every Seti control level an agent also sees what every other unarchived agent is doing, idle
+ones included, with `list_agent_status`: each one's handle, title, role, status, whether it waits
+on you, what a waiting one waits for, its status line unless you muted it, and when it last
+changed, never its id, folders, repos, PRs, transcript, errors or questions. With `await_agent` it
+asks to hear when another agent's turn ends, which changes nothing on the other. Below Full it
+names that agent by @handle, exact title or id, and a miss gets one refusal that names no agent.
+Unless the asking agent is at Full or started that agent, at any level, the update holds the
+agent's title, how the turn ended and the first line of its final message, never its id or error,
+and nothing of an agent you muted. An agent that started another gets that agent's whole final
+message and error even at Off. Agents that wait on each other stop at the cap on automatic turns
+per hour, until you write to them (CHAT-18).
 
 ## Settings in an agent's folders
 

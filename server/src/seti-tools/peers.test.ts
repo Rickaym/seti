@@ -125,10 +125,30 @@ describe('await_agent below Full', () => {
     const gone = await newTask({ archived: true })
     const refused = await call(caller, 'await_agent', { task: gone.id })
     expect(refused).toMatchObject({ isError: true })
-    expect(refused.text).toContain('not in the group chat')
+    expect(refused.text).toContain('No agent in the group chat matches')
     const outside = await newTask({ level: 'self', archived: true })
     expect((await call(outside, 'await_agent', { task: caller.id })).text).toContain('not in the group chat')
     expect(await agentWaits.count(caller.id)).toBe(0)
+  })
+
+  it('names no agent and no id to probes, and never matches an archived agent', async () => {
+    const live = await newTask()
+    const twin = await newTask()
+    const gone = await newTask({ archived: true })
+    const goneHandle = (await ensureMember(gone)).handle
+    const probes = ['Pee', live.id.slice(0, 6), live.title.slice(0, 10), gone.title, `@${goneHandle}`, gone.id]
+    for (const level of ['off', 'self'] as const) {
+      const caller = await newTask({ level })
+      for (const probe of probes) {
+        const refused = await call(caller, 'await_agent', { task: probe })
+        expect(refused, `${level} ${probe}`).toMatchObject({ isError: true })
+        expect(refused.text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+        for (const title of [live.title, twin.title, gone.title]) {
+          expect(refused.text).not.toContain(title)
+        }
+      }
+      expect(await agentWaits.count(caller.id)).toBe(0)
+    }
   })
 
   it('still refuses waiting on itself', async () => {

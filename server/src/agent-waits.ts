@@ -18,6 +18,7 @@ import { noticeAwaitedTurn } from './ea-turn-watch.js'
 import { HttpError } from './http.js'
 import { deliverInputs } from './inputs.js'
 import { agentWaits, type AgentWait } from './store/agent-waits.js'
+import { teamMembers } from './store/team.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { outsideLane } from './task-lane.js'
 
@@ -97,7 +98,10 @@ const ENDINGS: Record<AgentInputKind, string> = {
 
 const kindOf = (status: TaskStatus): AgentInputKind => (status === 'idle' || status === 'error' ? status : 'stopped')
 
-/** The end of a turn in full, and as a waiter below Full that did not start the agent hears it. */
+/**
+ * The end of a turn in full, and as a waiter below Full that did not start the agent hears it:
+ * how it ended and the first line of its final message, or no words of a muted agent.
+ */
 async function agentInputs(task: Task, status: TaskStatus): Promise<Record<'whole' | 'peer', AgentInput>> {
   const kind = kindOf(status)
   const words = await finalMessage(task.id)
@@ -112,7 +116,8 @@ async function agentInputs(task: Task, status: TaskStatus): Promise<Record<'whol
     body: [error, words].filter((part) => part !== '').join('\n\n'),
     url: null,
   }
-  return { whole: input, peer: { ...input, body: clip(line.trim(), PEER_LINE_CHARS) } }
+  const muted = (await teamMembers.get(task.id))?.muted === true
+  return { whole: input, peer: { ...input, body: muted ? '' : clip(line.trim(), PEER_LINE_CHARS), peer: true } }
 }
 
 /** Whether the waiter reads the agent's transcript: at Full, or as the agent that started it. */

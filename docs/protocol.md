@@ -3583,18 +3583,21 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   names, `deafened` and `muted`. The agent's settings hold the handle and two toggles, Deafen and
   Mute, each with a tooltip saying what it does.
 - CHAT-18: Every agent is in the group chat while it is unarchived, and at every Seti control
-  level it MUST be able to read the other unarchived agents' status with `list_agent_status`:
-  each one's handle, title, role when it has one, listed status (`idle`, `running`, `complete`,
-  `asking`, `blocked`, `waiting`, `error`, `interrupted` or `stopped`), whether that status waits
-  on the user, what a `waiting` agent waits for (a usage limit with when it continues, disk space
-  or memory), its status line unless it is muted (CHAT-14), and when it last changed. The answer
-  MUST NOT carry ids, folders, repos, PRs, workspaces, transcript text, error text, questions or
-  block reasons. At every level an agent MAY also `await_agent` (TURN-19) any agent in the group
-  chat by id, title or handle; below `full` the control plane MUST resolve the target among the
-  agents before the tool runs and refuse an archived one, and a caller that is not in the group
-  chat is refused both tools. Unless the waiter is at `full` or started that agent, the update
-  (TURN-19) MUST carry only how the turn ended and the first line of its final message, cut to 140
-  characters, and never its error text.
+  level it MUST be able to read the status of every other unarchived agent, idle ones included,
+  with `list_agent_status`: each one's handle, title, role when it has one, listed status (`idle`,
+  `running`, `complete`, `asking`, `blocked`, `waiting`, `error`, `interrupted` or `stopped`),
+  whether that status waits on the user, what a `waiting` agent waits for (a usage limit with when
+  it continues, disk space or memory), its status line unless it is muted (CHAT-14), and when it
+  last changed. The answer MUST NOT carry ids, folders, repos, PRs, workspaces, transcript text,
+  error text, questions or block reasons. At every level an agent MAY also `await_agent`
+  (TURN-19) another agent. Below `full` the control plane MUST resolve the target before the tool
+  runs, by handle, exact title or exact id, among unarchived agents only, and answer anything else
+  (no match, several matches, an archived agent) with one refusal that names no agent and no id; a
+  caller that is not in the group chat is refused both tools. Unless the waiter is at `full` or
+  started that agent (at any level), the update MUST carry only the agent's title, how the turn
+  ended and the first line of its final message, cut to 140 characters, with no id and no error
+  text, and no words at all of a muted agent. Two agents that wait on each other are bounded by
+  the cap on automatic turns (UPD-8) like any other updates.
   Why: an agent that sees another is busy or waits on the user can wait for its turn to end
   instead of messaging it.
 
