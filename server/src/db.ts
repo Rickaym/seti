@@ -425,15 +425,19 @@ export const messages = {
     const [record] = await sql<MessageRecord[]>`SELECT * FROM task_message WHERE task_id = ${taskId} AND id = ${id}`
     return record && toMessage(record)
   },
-  /** Moves a queued prompt out of the waiting state; false when it was not waiting. */
+  /**
+   * Moves a queued prompt out of the waiting state; false when it was not waiting. A delivered one
+   * records the task's latest row, other than prompts still waiting, as where the agent took it.
+   */
   settleQueued: async (taskId: string, id: number, state: Exclude<QueueState, 'waiting'>) => {
-    const [record] = await sql<{ payload: string }[]>`SELECT payload FROM task_message
-      WHERE task_id = ${taskId} AND id = ${id} AND kind = 'prompt' AND ${QUEUED} = 'waiting'`
-    if (record === undefined) {
-      return false
-    }
-    const payload = JSON.stringify({ ...(JSON.parse(record.payload) as object), queued: state })
-    const result = await sql`UPDATE task_message SET payload = ${payload}
+    const where =
+      state === 'delivered'
+        ? sql`jsonb_strip_nulls(jsonb_build_object('delivered_after', (SELECT MAX(l.id) FROM task_message l
+            WHERE l.task_id = ${taskId}
+              AND (l.kind <> 'prompt' OR COALESCE(l.payload::json ->> 'queued', '') <> 'waiting'))))`
+        : sql`'{}'::jsonb`
+    const result = await sql`UPDATE task_message
+      SET payload = (payload::jsonb || jsonb_build_object('queued', ${state}::text) || ${where})::text
       WHERE task_id = ${taskId} AND id = ${id} AND kind = 'prompt' AND ${QUEUED} = 'waiting'`
     return result.count > 0
   },

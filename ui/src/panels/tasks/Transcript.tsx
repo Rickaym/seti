@@ -15,6 +15,7 @@ import { Fragment, lazy, memo, Suspense, useMemo } from 'react'
 import { CopyReply } from '@/components/CopyReply'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useToolGrouping } from '@/hooks/useToolGrouping'
+import { inDeliveredOrder } from '@/lib/delivered-order'
 import { interruptedResultIds } from '@/lib/interruptions'
 import { isQuestionCall } from '@/lib/question-calls'
 import { LedgerTaskContext } from '@/lib/references/source-matches'
@@ -272,7 +273,7 @@ export const Transcript = memo(function TranscriptList({
   const [grouping] = useToolGrouping()
   const index = useMemo(() => indexTranscript(messages), [messages])
   const byCall = useMemo(() => new Map(subtasks.map((subtask) => [subtask.tool_use_id, subtask])), [subtasks])
-  const items = useMemo(() => transcriptItems(messages, rewinds), [messages, rewinds])
+  const items = useMemo(() => transcriptItems(inDeliveredOrder(messages), rewinds), [messages, rewinds])
   // Subtask transcripts hold no prompts, so they cannot tell which updates the parent read.
   const queued = useMemo(() => (subagentRows ? new Set<number>() : queuedInputIds(messages)), [messages, subagentRows])
   const shell = useMemo(() => (subagentRows ? NO_DELIVERIES : shellDeliveries(messages)), [messages, subagentRows])

@@ -93,6 +93,7 @@ const promptPayload = z.looseObject({
   inputs: z.number().optional(),
   interrupted: z.boolean().optional(),
   queued: z.enum(['waiting', 'delivered', 'removed']).optional(),
+  delivered_after: z.number().optional(),
   retry: z.boolean().optional(),
   attachments: z.array(z.looseObject({ name: text, path: text, reference: text })).optional(),
   client_id: text.optional(),

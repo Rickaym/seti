@@ -253,7 +253,7 @@ describe('task inputs', () => {
       async () => {
         expect(await prompts(id)).toEqual([
           { text: 'work' },
-          { text: '', auto: true, inputs: 1, queued: 'delivered' },
+          { text: '', auto: true, inputs: 1, queued: 'delivered', delivered_after: expect.any(Number) as number },
           { text: '', auto: true, inputs: 1 },
         ])
       },
