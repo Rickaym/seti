@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { messageClamps } from '@/lib/plain-message'
+import { headlineOf } from '@/lib/replying'
 import { cn } from '@/lib/utils'
 import { ReplyingTo } from './ReplyingTo'
 
@@ -55,6 +56,19 @@ export function PlainMessage({ text, clamp = false, onRead }: MessageProps) {
   )
 }
 
+/** What a send that is not an email answers, then its message; an email's view shows its own. */
+function Sent({ plain, headline }: { plain: RequestPlain; headline: string }) {
+  if (plain.email !== null) {
+    return null
+  }
+  return (
+    <>
+      <ReplyingTo replying={plain.replying} card={{ headline }} />
+      {plain.message !== null && <PlainMessage text={plain.message} />}
+    </>
+  )
+}
+
 /** What a line adds muted beside it, such as the number a WhatsApp name belongs to. */
 function PlainDetail({ detail }: { detail: string | undefined }) {
   if (detail === undefined) {
@@ -72,6 +86,8 @@ interface Props {
   className?: string
   /** Leave the message and what it answers out, for a view that shows them on its own. */
   bare?: boolean
+  /** The card's headline where it shows above words that leave it out, so no place repeats. */
+  headline?: string
 }
 
 /** A call in Seti's plain words: a line per action, the facts under it, then any message it sends. */
@@ -108,7 +124,7 @@ export function ActionLine({ action }: { action: PlainAction }) {
   )
 }
 
-export function PlainWords({ plain, className, bare = false }: Props) {
+export function PlainWords({ plain, className, bare = false, headline }: Props) {
   const facts = plainFacts(plain)
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
@@ -131,8 +147,7 @@ export function PlainWords({ plain, className, bare = false }: Props) {
           {UNRECOGNISED_NOTE}
         </p>
       )}
-      {!bare && plain.email === null && <ReplyingTo replying={plain.replying} />}
-      {!bare && plain.email === null && plain.message !== null && <PlainMessage text={plain.message} />}
+      {!bare && <Sent plain={plain} headline={headline ?? headlineOf(plain)} />}
     </div>
   )
 }

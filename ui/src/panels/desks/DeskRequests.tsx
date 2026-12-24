@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { refreshTasks } from '@/hooks/useTasks'
+import { headlineOf } from '@/lib/replying'
 import { isPlan, planText } from '@/lib/request-call'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -152,9 +153,13 @@ function DeskPermission({ request, onAnswered }: { request: PermissionRequest; o
     <SetiAsks kind={plan ? 'Plan' : 'Permission'}>
       <p className="font-semibold text-foreground">{title}</p>
       {!plan && request.plain !== null && (
-        <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
+        <PlainWords
+          plain={{ ...request.plain, actions: request.plain.actions.slice(1) }}
+          headline={headlineOf(request.plain)}
+          className="text-sm"
+        />
       )}
-      {!plan && <ReplyingTo replying={emailReplying(request.plain)} />}
+      {!plan && <ReplyingTo replying={emailReplying(request.plain)} card={{ subject: null }} />}
       <AgentSays text={request.description} />
       {plan ? (
         <AgentPlan request={request} />

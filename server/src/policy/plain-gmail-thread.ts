@@ -30,7 +30,7 @@ const ANGLED = /<([^<>\s@]+@[^<>\s]+)>/
 const BARE = /^\s*([^<>\s@"]+@[^<>\s"]+)\s*$/
 
 /** A read's sender as Seti shows it: the address first, then any display name quoted and cut. */
-export function senderOf(from: string): { address: string | null; shown: string } {
+export function senderOf(from: string): { address: string | null; name: string; shown: string } {
   const angled = ANGLED.exec(from)
   const found = angled?.[1] ?? BARE.exec(from)?.[1]
   const address = found === undefined ? null : plainLine(found, 120)
@@ -43,9 +43,21 @@ export function senderOf(from: string): { address: string | null; shown: string 
           .replace(/^"(.*)"$/, '$1')
   const name = plainLine(named, 40)
   if (address === null) {
-    return { address, shown: `a sender shown as ${inQuotes(plainLine(from, 40))}` }
+    return { address, name, shown: `a sender shown as ${inQuotes(plainLine(from, 40))}` }
   }
-  return { address, shown: name === '' || name === address ? address : `${address} (${inQuotes(name)})` }
+  return { address, name, shown: name === '' || name === address ? address : `${address} (${inQuotes(name)})` }
+}
+
+/**
+ * The sender as the block on what a reply answers names them: in full, or where the headline
+ * already names their address, by name alone with the address in a tooltip, else not at all.
+ */
+export function blockSender(from: string, shown: (address: string) => boolean) {
+  const { address, name } = senderOf(from)
+  if (address === null || !shown(address)) {
+    return { from: senderOf(from).shown, fromHint: null }
+  }
+  return name === '' || name === address ? { from: null, fromHint: null } : { from: name, fromHint: address }
 }
 
 /**

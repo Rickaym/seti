@@ -1,21 +1,40 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { FindFocusContext } from '@/hooks/useFindMarks'
+import { keepCardEndInReach } from '@/lib/in-reach'
 import { cn } from '@/lib/utils'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 
 /** Whether the closed text runs past its fold: three lines, or the same height of blocks. */
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
+/** Keeps an opened bounded fold's card end, where its answer buttons sit, in reach. */
+function useInReach(root: RefObject<HTMLDivElement | null>, opened: boolean) {
+  useLayoutEffect(() => {
+    const el = root.current
+    if (opened && el !== null) {
+      keepCardEndInReach(el.parentElement ?? el)
+    }
+  }, [root, opened])
+}
+
+interface Props {
+  children: ReactNode
+  className?: string
+  /** Names the area the opened text scrolls in, at most 40vh, 30vh on touch, so buttons stay near. */
+  bounded?: string
+}
+
 /**
  * A message another party put in the chat, cut to three lines with Show more until opened; a code
  * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
  * find, selection and copy see all of it.
  */
-export function FoldedBody({ children, className }: { children: ReactNode; className?: string }) {
+export function FoldedBody({ children, className, bounded }: Props) {
   const [open, setOpen] = useState(false)
   const [over, setOver] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
   const id = useId()
@@ -70,13 +89,22 @@ export function FoldedBody({ children, className }: { children: ReactNode; class
     setOpen(!open)
   }
 
+  const scrolls = open && bounded !== undefined
+  useInReach(root, scrolls)
   return (
-    <div className={className}>
+    <div ref={root} className={className}>
       <div
         ref={body}
         id={id}
         data-folded={open ? undefined : ''}
-        className={cn(!open && 'line-clamp-3 max-h-[4.5lh] overflow-hidden')}
+        role={scrolls ? 'region' : undefined}
+        aria-label={scrolls ? bounded : undefined}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
+        tabIndex={scrolls ? 0 : undefined}
+        className={cn(
+          !open && 'line-clamp-3 max-h-[4.5lh] overflow-hidden',
+          scrolls && 'focus-ring max-h-[40vh] overflow-y-auto rounded-sm pointer-coarse:max-h-[30vh]',
+        )}
       >
         <div>{children}</div>
       </div>

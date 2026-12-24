@@ -4,6 +4,7 @@ import { htmlDiffers, readHtml } from './email-html.js'
 import type { GmailSpec as Spec, GmailVerb } from './plain-gmail-table.js'
 import {
   answeredOf,
+  blockSender,
   forwardFact,
   LEFT_OUT,
   leavesOutSender,
@@ -159,15 +160,26 @@ function answeredFact(verb: MailVerb, answers: boolean, seen: SeenMessage | null
   return answers ? threadFact(verb, seen, thread) : null
 }
 
+/**
+ * Whether the headline already names an address: the first recipient, or the sender of a reply
+ * that names no recipients.
+ */
+const addressShown = (verb: MailVerb, input: Record<string, unknown>, all: readonly string[]) => (address: string) => {
+  const first = all[0]
+  return first === undefined
+    ? verb === 'reply' && input.replyAll !== true
+    : first.toLowerCase() === address.toLowerCase()
+}
+
 /** The message a reply answers as the request's own block, when a read named it. */
-function replyingTo(answers: boolean, seen: SeenMessage | null, thread: string | null) {
-  if (!answers || seen === null) {
+function replyingTo(seen: SeenMessage | null, thread: string | null, shown: (address: string) => boolean) {
+  if (seen === null) {
     return null
   }
-  const from = seen.from === null ? null : senderOf(seen.from).shown
-  const text = seen.excerpt?.text ?? null
-  const shown = replyingOf({ kind: 'reply', where: thread, from, fromHint: null, at: seen.date, text }, 'No subject')
-  return shown === null ? null : { ...shown, hid: shown.hid || seen.excerpt?.hid === true }
+  const sender = seen.from === null ? { from: null, fromHint: null } : blockSender(seen.from, shown)
+  const { text = null, cut = false } = seen.excerpt ?? {}
+  const block = replyingOf({ kind: 'reply', where: thread, ...sender, at: seen.date, text, cut }, 'No subject')
+  return block === null ? null : { ...block, hid: block.hid || seen.excerpt?.hid === true }
 }
 
 /** The facts under the headline. */
@@ -209,7 +221,7 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
   const subject = withoutHidden(textOf(input, 'subject') ?? '')
-  const shown = replyingTo(answers, seen, thread)
+  const shown = answers ? replyingTo(seen, thread, addressShown(verb, input, all)) : null
   const hid = [hidAddress, message?.hid === true, subject.hid, hidThread, shown?.hid === true].some(Boolean)
   const leftOut = answers && leavesOutSender(seen, all, input.replyAll === true)
   const problems = [...problemsOf(body, all, hid, message?.cut === true), ...(leftOut ? [LEFT_OUT] : [])]

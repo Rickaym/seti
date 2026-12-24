@@ -2515,38 +2515,54 @@ text/plain`), the message quoted as written and the format then; the card offers
   it. For Gmail it is the message a `reply`, or a `send_message` or `create_draft` with
   `replyToMessageId`, names (PERM-25); a send or draft with only `replyThreadId` answers the
   newest message by date the reads placed in that thread. `where` is the thread's subject as
-  `thread` holds it ("No subject" when it has none), `from` the sender by address first as the
-  facts name it, `at` the date the read gave, and `excerpt` the start of the message's body by
-  priority `plaintextBody`, `textBody`, `body`, read as its visible text when it holds HTML tags,
-  and the snippet only for a message with no body field. Seti removes hidden characters,
-  redacts secrets over the first 8000 characters and only then keeps 600 characters of each
-  read message, in memory, until the turn or the session ends or the agent is archived. For
-  Slack it is the thread a `slack_send_message`, a draft, a schedule or an upload with
-  `thread_ts` answers, and a `conversations_add_message` with `thread_ts` of the user's own
-  Slack server whose destination resolves to one id: Seti looks the thread up in the agent's
-  own source ledger (SRC-1), reads the stored transcript text, and counts a read only when the
-  transcript shows it was made through the server the send goes to, or through one Seti knows as
-  Slack by its host or the user's mark; a server's name or its tools' names never count. A
-  detailed thread read that shows its replies gives the newest reply, `kind` `reply`; one that
-  shows only the first message, a concise read, or a message a channel read or a search kept
-  gives that first message, `kind` `start`. The author is a display name without address or user
-  id, `fromHint` carries the user id ("Slack user U0...", else the address) for its tooltip,
-  `at` is the time the read stated, else the thread's minute in UTC for `start`, and `where` is
-  the channel or person by the name Seti learned. Every field is plain text with hidden and
-  control characters removed and secrets redacted as other request text is: `where`, `from` and
-  `fromHint` at most 120 characters, `at` 40, and `excerpt` at most four lines and 300
-  characters, with blank lines and `>` quoted history dropped; hidden characters in any of them
-  add the hidden-characters fact and the warning tone, and the request is not `quick`. Without
-  such a read, `replying` is absent and nothing else says so. The block reads "Replying to" for
-  `reply` and "Thread started by" for `start`, with the place, the sender with `fromHint` in a
-  tooltip that a long press opens on a phone, the time, and the excerpt quoted and cut to three
-  lines, on the desktop card, in the agent's desk, on the phone's card and in notifications; it
-  is never a link and never Markdown. Beside it, an email's facts leave out the "In reply to"
-  fact they would otherwise open with. `replying` is the user's alone: every route that lists or
-  answers requests leaves it out for the EA, agents and mods, and no text, reason line or note
-  to an agent holds it. The stored-row sweep redacts it again as it redacts other request text.
-  Why: a request to reply came with no sign of what it answered, so the owner had to open the
-  mail or Slack app to find the thread before deciding.
+  `thread` holds it ("No subject" when it has none), `at` the date the read gave, and `excerpt`
+  the message's body by priority `plaintextBody`, `textBody`, `body`, read as its visible text
+  when it holds HTML tags, and the snippet only for a message with no body field. `from` is the
+  sender by address first as the facts name it; when the card's headline already names that
+  address, as the first recipient or as the sender of a reply that names no recipients, `from`
+  is the sender's display name alone with the address in `fromHint`, and null when the sender
+  has no display name. Seti removes hidden characters, redacts secrets over the first 12000 characters
+  and only then keeps 6000 characters of each read message, in memory, until the turn or the
+  session ends or the agent is archived; a task keeps at most 200 messages and 300000 characters
+  of message text a turn, dropping its oldest reads first. For Slack it is the thread a
+  `slack_send_message`, a draft, a schedule or an upload with `thread_ts` answers, and a
+  `conversations_add_message` with `thread_ts` of the user's own Slack server whose destination
+  resolves to one id: Seti looks the thread up in the agent's own source ledger (SRC-1), reads
+  the stored transcript text, and counts a read only when the transcript shows it was made
+  through the server the send goes to, or through one Seti knows as Slack by its host or the
+  user's mark; a server's name or its tools' names never count. A detailed thread read that shows
+  its replies gives the newest reply, `kind` `reply`; one that shows only the first message, a
+  concise read, or a message a channel read or a search kept gives that first message, `kind`
+  `start`. The author is a display name without address or user id, `fromHint` carries the user
+  id ("Slack user U0...", else the address) for its tooltip, `at` is the time the read stated,
+  else the thread's minute in UTC for `start`, and `where` is the channel or person by the name
+  Seti learned. Every field is plain text with hidden and control characters removed and secrets
+  redacted as other request text is, before any cut: `where`, `from` and `fromHint` at most 120
+  characters, `at` 40, and `excerpt` the whole message with its line breaks and one blank line
+  between paragraphs, `>` quoted history dropped, up to 4000 characters. A longer text is cut at
+  the end of a word there with no ellipsis, and `cut` is true, as it is when the Gmail read kept
+  only the message's first 6000 characters; a request stored before `cut` existed reads as not
+  cut. Hidden characters in any field add the hidden-characters fact and the warning tone, and
+  the request is not `quick`. Without such a read, `replying` is absent and nothing else says so.
+  The block opens with one line: "Replying to" for `reply` or "Thread started by" for `start`,
+  the sender with `fromHint` in a tooltip that a long press opens on a phone, the place only
+  where the card does not already show it, and the time. An email's place shows only when the
+  subject differs from the card's Subject line once "Re:", "Fwd:" and "Fw:" marks, spacing and
+  case are ignored, or where the card has no Subject line, as in the agent's desk; a Slack place
+  shows only when the card's headline does not name it. The text follows, quoted and cut to three
+  lines with the Show more fold chat messages use; Show more opens the whole text in place inside
+  an area at most 40% of the screen tall, 30% on a touch screen, that scrolls on its own, and the
+  view scrolls until the card's answer buttons show, as far as the block's first line stays in
+  view; Show less folds it again. When `cut` is true the opened text ends with
+  "The rest of its text is not shown here". The block shows on the desktop card, in the agent's
+  desk, on the phone's card and in notifications; it is never a link and never Markdown. Beside
+  it, an email's facts leave out the "In reply to" fact they would otherwise open with.
+  `replying` is the user's alone: every route that lists or answers requests leaves it out for
+  the EA, agents and mods, and no text, reason line, note to an agent, audit event, notification
+  or analytics event holds it. The stored-row sweep redacts it again as it redacts other request
+  text. Why: a request to reply came with no sign of what it answered, so the owner had to open
+  the mail or Slack app to find the thread before deciding, and once the block showed only the
+  start of the message, its end was out of reach.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an
