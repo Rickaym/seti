@@ -115,8 +115,10 @@ export interface PlainReplying {
   fromHint: string | null
   /** When it was written, as its source stated it; null when the read did not say. */
   at: string | null
-  /** The first lines of its text, secrets redacted; null when the read showed none. */
+  /** Its text with its line breaks, secrets redacted; null when the read showed none. */
   excerpt: string | null
+  /** Whether Seti cut the text short, so the page says the rest is not shown. */
+  cut: boolean
 }
 
 /**
@@ -206,6 +208,7 @@ const plainReplyingSchema = z.object({
   fromHint: orDefault('fromHint', z.string().nullable(), null),
   at: orDefault('at', z.string().nullable(), null),
   excerpt: orDefault('excerpt', z.string().nullable(), null),
+  cut: orDefault('cut', z.boolean(), false),
 }) satisfies ResponseSchema<PlainReplying>
 
 const plainStepSchema = z.object({

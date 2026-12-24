@@ -55,6 +55,7 @@ describe('the message a Slack reply answers', () => {
       fromHint: 'Slack user U0DANA0001',
       at: '2026-11-24 10:00:00 +03',
       excerpt: 'Can someone check the staging build?\nIt failed twice today',
+      cut: false,
     })
   })
 

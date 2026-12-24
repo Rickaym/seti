@@ -201,6 +201,7 @@ describe('replies, forwards and drafts', () => {
       fromHint: null,
       at: 'Mon, 1 Dec 2026',
       excerpt: 'Can you send the totals?',
+      cut: false,
     })
     expect(plain?.note).toBe('In reply to bo@example.com ("Bo Lin"), dated "Mon, 1 Dec 2026"')
     expect(plain === null ? 'none' : plainFacts(plain)).toBeNull()

@@ -223,6 +223,7 @@ describe('the message a reply answers', () => {
     fromHint: null,
     at: 'Mon, 1 Dec 2026',
     excerpt: 'Ready?',
+    cut: false,
   }
 
   async function replyRequest(task: Task) {

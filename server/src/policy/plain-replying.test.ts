@@ -34,6 +34,7 @@ describe('replyingOf', () => {
         fromHint: 'Slack user U0DANA0001',
         at: 'today',
         excerpt: 'Ready?',
+        cut: false,
       },
       hid: true,
     })

@@ -174,7 +174,7 @@ export function EmailView({ plain, email, tool, draft, clamp = false, onRead, on
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="email-view">
       <Header email={email} draft={draft} onSubmit={onSubmit} />
-      <ReplyingTo replying={plain.replying} />
+      <ReplyingTo replying={plain.replying} card={{ subject: email.subject }} />
       {body !== null && draft !== null && (
         <MessageEditor draft={draft} shown={body} tool={tool} clamp={clamp} {...read} onSubmit={onSubmit} />
       )}

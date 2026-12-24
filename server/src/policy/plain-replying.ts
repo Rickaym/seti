@@ -57,6 +57,7 @@ export function replyingOf(seen: SeenReply, fallback: string): { replying: Plain
     fromHint: from === null ? null : lineOf(seen.fromHint, FROM_CHARS),
     at: lineOf(seen.at, AT_CHARS),
     excerpt,
+    cut: false,
   }
   return { replying, hid: [seen.where, seen.from, seen.at, seen.text].some(hides) }
 }
