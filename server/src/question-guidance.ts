@@ -1,8 +1,12 @@
+import type { Question } from '@seti/shared'
+
 /** What an agent does while its ask_question waits, in the tool's result and the guidance alike. */
 export const WHILE_WAITING =
-  'The answers reach you later as a message from Seti. Until then, do only work the answers cannot ' +
-  'change: do not act on what you asked about, and take no step that depends on the answers and ' +
-  'cannot be undone or acts outward. If nothing else is left, end your turn saying what you wait for.'
+  'The answers reach you later as a message from Seti. Until then, do not act on what you asked ' +
+  'about and do not pick an option yourself, not even the one you recommend; work that depends on ' +
+  'the answers waits for them. Take no step that cannot be undone or acts outward (sends, pushes, ' +
+  'merges, deploys, deletes) if it could depend on the answers. If nothing else is left, end your ' +
+  'turn saying what you wait for.'
 
 const NO_POLL = 'Do not poll, sleep or ask again.'
 
@@ -16,19 +20,36 @@ export const askedResult = (groupId: string, away: string | null): string =>
     ...(away === null ? [] : [away]),
   ].join(' ')
 
-const quoted = (header: string) => JSON.stringify(header)
+/** Each open ask the repeated questions belong to: its id, and each question with its options. */
+function asksNamed(repeats: readonly Question[]): string {
+  const groups = new Map<string, Question[]>()
+  for (const question of repeats) {
+    groups.set(question.group_id, [...(groups.get(question.group_id) ?? []), question])
+  }
+  return [...groups]
+    .map(([groupId, asked]) => {
+      const named = asked.map((q) => `${JSON.stringify(q.header)} (${q.options.map((o) => o.label).join(', ')})`)
+      return `ask="${groupId}": ${named.join('; ')}`
+    })
+    .join('; ')
+}
 
 /** The result of an ask_question call whose every question is already open for the user. */
-export const alreadyAskedResult = (headers: readonly string[]): string =>
+export const alreadyAskedResult = (repeats: readonly Question[]): string =>
   [
-    `You already asked this, and it still waits for the user in Seti: ${headers.map(quoted).join(', ')}.`,
+    `You already asked this, and it still waits for the user in Seti, in ${asksNamed(repeats)}.`,
+    "Seti's answer comes in seti-answer frames with that ask.",
     WHILE_WAITING,
     NO_POLL,
   ].join(' ')
 
+/** What a call adds when some of its questions were open already. */
+export const partlyAskedNote = (repeats: readonly Question[]): string =>
+  `You had asked ${String(repeats.length)} of them already; those still wait, in ${asksNamed(repeats)}.`
+
 const ASKING =
   'Do not ask for a go-ahead on work that is reversible and inside what the user asked: do it and ' +
-  'say what you did. When one option is clearly the one you recommend, take it and name the choice ' +
+  'say what you did. When one option is clearly right, take it without asking and name the choice ' +
   'in your reply. Ask only when the choice cannot be undone, acts outward (sends, publishes, ' +
   'deletes, spends, deploys, merges or changes shared or production systems), changes the scope, ' +
   'or the options are genuinely balanced. ' +

@@ -1,4 +1,4 @@
-import { echoOf, type Script, type ScriptCall, type Step } from '../conformance/script.js'
+import { echoOf, outputOf, type Script, type ScriptCall, type Step } from '../conformance/script.js'
 import type { ScriptedCommand, Verdict } from './dialect.js'
 import { isGated } from './tools.js'
 
@@ -342,7 +342,7 @@ export class ScriptedRuntime {
     }
     const status = call.fails === true ? 'error' : 'ok'
     const exit = call.tool === 'sh' ? { exit: call.fails === true ? 1 : 0 } : {}
-    const output = call.tool === 'ask' ? JSON.stringify(verdict.args?.answers ?? {}) : (call.output ?? '')
+    const output = call.tool === 'ask' ? JSON.stringify(verdict.args?.answers ?? {}) : await outputOf(call)
     this.io.write({ t: 'done', id, status, output, ...exit, ...thread })
     return id
   }

@@ -33,6 +33,13 @@ export interface NewQuestion {
 }
 
 const TASK_LIMIT = 100
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/** Question `q` is an agent's ask_question, which no call waits on. */
+const ASYNC = sql`starts_with(q.tool_use_id, 'ask_question:') AND q.kind <> 'secret' AND q.server IS NULL`
+
+/** Row `m` is a `seti` update that carries the answers to an ask_question group. */
+const ANSWERS_UPDATE = sql`(m.payload::json ->> 'source') = 'seti' AND (m.payload::json ->> 'kind') = 'answered'`
 
 function parsed<T>(text: string | null, fallback: T): T {
   if (text === null) {
@@ -99,6 +106,36 @@ export const questions = {
       await sql<QuestionRecord[]>`${SELECT} WHERE q.status = 'open' AND q.task_id = ${taskId} AND ${QUESTION_REWOUND}
         ORDER BY q.created_at, q.group_id, q.position`,
     ),
+  /** The agent's runtime rows that name `needle`, among its newest `limit`, newest first. */
+  rowsNaming: async (taskId: string, needle: string, limit: number): Promise<string[]> =>
+    (
+      await sql<{ payload: string }[]>`SELECT payload FROM (SELECT id, payload FROM task_message
+          WHERE task_id = ${taskId} AND kind = 'sdk' ORDER BY id DESC LIMIT ${limit}) AS recent
+        WHERE strpos(payload, ${needle}) > 0 ORDER BY id DESC`
+    ).map((row) => row.payload),
+  /**
+   * ask_question groups settled in the last week with no update carrying their answers, counted
+   * only from the first such update on, since groups settled before Seti wrote any were answered
+   * into the call that asked.
+   */
+  settledAsksWithoutUpdate: async (): Promise<{ group_id: string; task_id: string }[]> => {
+    const since = new Date(Date.now() - WEEK_MS).toISOString()
+    return sql<{ group_id: string; task_id: string }[]>`WITH settled AS (
+        SELECT q.group_id, q.task_id, MAX(q.settled_at) AS settled_at FROM question q JOIN task t ON t.id = q.task_id
+        WHERE ${ASYNC} AND t.archived_at IS NULL AND q.created_at >= ${since}
+        GROUP BY q.group_id, q.task_id HAVING bool_and(q.status IN ('answered', 'dismissed'))
+      ), first AS (
+        SELECT MIN(m.created_at) AS at FROM task_message m
+        WHERE m.task_id IN (SELECT task_id FROM settled) AND m.kind = 'input' AND ${ANSWERS_UPDATE}
+      )
+      SELECT s.group_id, s.task_id FROM settled s, first f WHERE f.at IS NOT NULL AND s.settled_at >= f.at
+        AND NOT EXISTS (SELECT 1 FROM task_message m WHERE m.task_id = s.task_id AND m.kind = 'input'
+          AND ${ANSWERS_UPDATE} AND (m.payload::json ->> 'request_id') = s.group_id)`
+  },
+  /** Locks the rows of a question group for the rest of the transaction. */
+  lockGroup: async (groupId: string, db: Db): Promise<void> => {
+    await db`SELECT id FROM question WHERE group_id = ${groupId} FOR UPDATE`
+  },
   /** Whether the agent of a question runs a turn now, and when its last turn ended. */
   askerOf: async (taskId: string): Promise<{ status: string; turn_ended_at: string | null } | undefined> =>
     (
@@ -121,8 +158,8 @@ export const questions = {
     ),
   byIds: async (ids: readonly string[]): Promise<Question[]> =>
     list(await sql<QuestionRecord[]>`${SELECT} WHERE q.id = ANY(${[...ids]})`),
-  group: async (groupId: string): Promise<Question[]> =>
-    list(await sql<QuestionRecord[]>`${SELECT} WHERE q.group_id = ${groupId} ORDER BY q.position`),
+  group: async (groupId: string, db: Db = sql): Promise<Question[]> =>
+    list(await db<QuestionRecord[]>`${SELECT} WHERE q.group_id = ${groupId} ORDER BY q.position`),
   /** Answers an open question, in `db`'s transaction if given; undefined when it was not open. */
   answer: async (
     id: string,

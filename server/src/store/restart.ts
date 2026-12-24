@@ -110,6 +110,9 @@ export const restartCuts = {
   release: async (taskId: string): Promise<boolean> =>
     (await sql`UPDATE restart_cut SET held = NULL WHERE task_id = ${taskId} AND held IS NOT NULL RETURNING task_id`)
       .length > 0,
+  /** Whether startup queued the agent's cut turn to resume. */
+  queued: async (taskId: string): Promise<boolean> =>
+    (await sql`SELECT 1 FROM resume_queue WHERE task_id = ${taskId}`).length > 0,
   held: async (taskId: string): Promise<string | null> =>
     (await sql<{ held: string | null }[]>`SELECT held FROM restart_cut WHERE task_id = ${taskId}`).at(0)?.held ?? null,
 }

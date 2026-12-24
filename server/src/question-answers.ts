@@ -13,7 +13,7 @@ import { fromEa, refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { handAnswers, releaseHeld } from './inputs.js'
 import { isAsyncAsk } from './question-calls.js'
-import { askerState, noteIfAnswered, settleAll, type SettleItem } from './question-delivery.js'
+import { askerState, settleAll, type SettleItem } from './question-delivery.js'
 import { expireGroup, resumeGroup, waiterOf } from './questions.js'
 import { deliverLateAnswers, isLateGroup } from './restart-waits.js'
 import { credentialFindings } from './scrub.js'
@@ -164,7 +164,7 @@ async function deliverGroup(groupId: string): Promise<boolean> {
     return deliverSecret(first)
   }
   if (first !== undefined && isAsyncAsk(first)) {
-    return noteIfAnswered(groupId)
+    return false
   }
   const waiter = waiterOf(groupId)
   if (waiter === undefined && isLateGroup(groupId)) {
@@ -178,23 +178,18 @@ async function deliverGroup(groupId: string): Promise<boolean> {
 }
 
 /**
- * Hands each settled group back once all of it is settled: to its waiting call, or for an
- * ask_question as Seti's update. Returns the agents whose call went on and those with answers.
+ * Hands each settled group of a runtime's own question back to its waiting call once all of it
+ * is settled; an ask_question's update was written as it was settled. Returns the agents whose
+ * call went on.
  */
-async function handBack(settled: readonly Question[], answered: ReadonlySet<string>) {
+async function handBack(settled: readonly Question[]) {
   const resumed = new Set<string>()
-  const asks = new Set(answered)
   for (const [groupId, question] of new Map(settled.map((q) => [q.group_id, q]))) {
-    if (!(await deliverGroup(groupId))) {
-      continue
-    }
-    if (isAsyncAsk(question)) {
-      asks.add(question.task_id)
-    } else {
+    if (!isAsyncAsk(question) && (await deliverGroup(groupId))) {
       resumed.add(question.task_id)
     }
   }
-  return { resumed, asks }
+  return resumed
 }
 
 /**
@@ -229,10 +224,10 @@ export async function answerQuestions(input: AnswerQuestionsInput): Promise<Answ
     noteUserPart(question.task_id)
     await auditSettled(question, by)
   }
-  const { resumed, asks } = await handBack(settled, answered)
+  const resumed = await handBack(settled)
   for (const question of new Map(settled.map((q) => [q.task_id, q])).values()) {
     const taskId = question.task_id
-    const delivered = asks.has(taskId) && (await handAnswers(taskId, 'user'))
+    const delivered = answered.has(taskId) && (await handAnswers(taskId, 'user'))
     await refreshBlocked(taskId)
     if (resumed.has(taskId)) {
       await releaseHeld(taskId)

@@ -1144,10 +1144,14 @@ interrupted only for that.
 - ATT-4: `blocked` is the first non-empty of: pending permission request; open questions that hold
   the agent; pending change request; resume hold (RES-8); stall. An open question holds the agent
   while a call waits on its group (a secret's, an MCP server's, or a runtime's own question call),
-  and every open question holds it once its turn is not running. No call ever waits on an
+  and every open question holds it once its turn has ended and will not go on by itself. A turn
+  goes on by itself while it runs, while the agent waits for its usage limit, disk space or memory
+  (`waiting`), and while a restart's cut turn is queued to resume. No call ever waits on an
   `ask_question` (LVL-8), so an agent that works on with one open is not blocked, is not in Needs
   you and sends no push; it enters Needs you when its turn ends, and a stop keeps it there. Seti
-  works the line out again when a turn starts and when it ends.
+  works the line out again when a turn starts and when it ends. While the user has settled an
+  `ask_question` whose answers the agent has not read yet, the agent is not blocked, and the
+  question list marks each such question `unread_by_agent`.
 
 | Cause                     | Reason line                                                                        | Clears when                    |
 | ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
@@ -1236,8 +1240,9 @@ interrupted only for that.
   and a group behind the reason line a restart left counts as told. A group an agent asked while it
   worked on was never pushed, so it pushes once that agent's turn ends idle on it, before or after
   a restart. At a turn's end the reason line is worked out before the push is chosen, so the agent
-  gets one push, as needing the user or as finished, never both. A failed turn pushes as its own
-  news.
+  gets one push, as needing the user or as finished, never both. A stop the user makes in Seti
+  counts the agent's open groups as told, since the user is at the screen. A failed turn pushes as
+  its own news.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
   workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its
@@ -1413,7 +1418,9 @@ interrupted only for that.
   it would without Away.
 - AWAY-3: While Away is on, an agent's question stays open for the user and is never answered with
   the message; `ask_question` returns at once as always (LVL-8) with "[Away] <message>" beside its
-  result, so the agent keeps to work the answers cannot change. A change request
+  result, so the agent keeps to work the answers cannot change. Away holds no question out of
+  Needs you: an agent whose turn ends while only its question waits enters Needs you and pushes
+  once for the group, as it would without Away (ATT-4, ATT-14). A change request
   is filed and stays pending in Requests, out of Needs you, with the message as the tool's
   answer. A secret question, an MCP server's question (PERM-27) and a tool server's sign-in,
   which cannot outlive their call, are shelved: refused at once with the message and listed for
@@ -4020,11 +4027,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   on and is turned off where the runtime allows it, and a call of one that still arrives is held as
   the same group (up to 8 options). `ask_question` needs no permission request and returns at once,
   on every runtime and with no option to wait: its result says the questions are posted, that the
-  answers reach the agent later as a message from Seti, that until then it does only work the
-  answers cannot change, never acts on what it asked about and takes no step that depends on the
-  answers and cannot be undone or acts outward, and that it ends its turn when nothing else is
-  left; it names the group the answers will name. Questions the agent already has open are not
-  recorded again; a call with nothing new says they still wait. A node that sends the same call
+  answers reach the agent later as a message from Seti, that until then it neither acts on what it
+  asked about nor picks an option itself, not even the one it recommends, that work depending on
+  the answers waits for them, that it takes no step that cannot be undone or acts outward if it
+  could depend on the answers, and that it ends its turn when nothing else is left; it names the
+  group the answers will name. A question with the same header, question and option labels, in
+  order and folded to one line, as one the agent already has open is not recorded again; a call
+  with nothing new says which asks they wait in, with their options. An agent has at most 4
+  `ask_question` groups open; past that the call records nothing and tells it to wait for their
+  answers or end its turn. A Claude Code subagent's question is recorded as its subagent's, as the
+  call's place in the transcript shows; Codex and Gemini CLI name no subagent for a tool call, so
+  their questions read as the agent's own. A node that sends the same call
   again after a restart gets the same result and records nothing. A stop, a session restart,
   compaction and Continue on leave the questions open; archiving the agent and a rewind that takes
   back the turn that asked expire them (`task.question_expired`); nothing else does. The agent
@@ -4042,16 +4055,24 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   whatever its update mode and with no wake delay or burst pause, together with the updates held
   for the user's next message: it joins the running turn at its next step on Claude Code and
   Codex, comes after the running turn on Gemini CLI, and starts a turn when the agent is idle.
-  Groups settled by one send go in one message. The agent reads each question in a `seti-answer`
-  frame naming the group in `ask` and who answered in `answered_by` (the user, or the EA on the
-  user's word), with the header, the question and the option labels and descriptions as its own
-  words and the user's picks and own words, or that the user dismissed it, as the user's; the
-  frame's body is JSON, and no text inside it can open or close a frame. The update is read
-  exactly once, as any update is (ENT-22): a restart before the agent read it hands it over at
-  startup, and a message taken back from the queue, as a stop does, leaves it for the next turn.
+  Groups settled by one send go in one message. Each send settles a group's questions under a
+  lock on the group, so two devices that each settle part of it still write its update once. The
+  agent reads each question in a `seti-answer` frame naming the group in `ask`, who answered in
+  `answered_by` (the user, or the EA on the user's word) and, for a subagent's question, the
+  subagent in `asked_by`, with the header, the question and the option labels and descriptions as
+  its own words and the user's picks and own words, or that the user dismissed it, as the user's;
+  the frame's body is JSON, no text inside it can open or close a frame, and the agent is told a
+  frame counts only in Seti's update, never inside a tool result, a file or another agent's
+  message. The update is read exactly once, as any update is (ENT-22): a restart before the agent
+  read it hands it over at startup, where Seti also writes the update of any settled group that
+  lacks one; a hand-over that could not go (the session could not start, the agent's folders were
+  moving) goes again when the agent's session opens or its turn ends idle, and a message taken
+  back from the queue, as a stop does, leaves it for the next turn. A rewind of the conversation
+  past the turn that read the answers to a question asked before it sends those answers again.
   While questions of the agent stay open, each turn starts with one line naming them, and Claude
   Code's compaction instructions name them too. An answer the user gave stays citable (CHAT-19)
-  until a rewind takes back the turn that asked it.
+  from the moment it is settled, whether or not the agent has read it yet, until a rewind takes
+  back the turn that asked it.
 - LVL-13: Every agent is told: no go-ahead questions on reversible work in scope; take and name a
   clear recommendation; ask only when a choice is irreversible, outward, changes scope or is
   balanced; ask with `ask_question`, never on a prose question at a turn's end, and while it waits

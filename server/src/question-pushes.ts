@@ -40,6 +40,16 @@ export async function noteToldAtStart(): Promise<void> {
 }
 
 /**
+ * The user stopped the agent from Seti, so they are at the screen and know it waits: its open
+ * questions count as told, and the stop pushes nothing about them.
+ */
+export async function noteToldOnStop(taskId: string): Promise<void> {
+  for (const question of await questions.openList(taskId)) {
+    markPushed(question.group_id)
+  }
+}
+
+/**
  * Whether a needs-you push about the agent's reason line is news. A line from open questions is
  * news only while one of its groups was never pushed, so each group pushes once, when the agent
  * enters Needs you for it; marks its groups pushed. A failed turn is news of its own.

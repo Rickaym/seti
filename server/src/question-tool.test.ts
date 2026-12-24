@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { SETI_CONTROL_LEVELS, type Question, type Task } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { setAway } from './away.js'
-import { tasks } from './db.js'
+import { messages, tasks } from './db.js'
 import { nodeLink } from './node-link.js'
 import { WHILE_WAITING, questionsContext } from './question-guidance.js'
+import { openQuestionsPreface } from './question-reminders.js'
 import { stopForRestart } from './restart-state.js'
 import { toolsFor } from './seti-tools/levels.js'
 import { callSetiTool } from './seti-tools/server.js'
@@ -84,10 +86,10 @@ describe('ask_question', () => {
     expect(open.map((q) => q.tool_use_id)).toEqual(['ask_question:toolu_01AskCall', 'ask_question:toolu_01AskCall'])
     const text = textOf(done)
     expect(text).toContain('Asked: the user sees your questions in Seti now.')
-    expect(text).toContain('The answers reach you later as a message from Seti')
-    expect(text).toContain('do only work the answers cannot change')
-    expect(text).toContain('do not act on what you asked about')
-    expect(text).toContain('take no step that depends on the answers and cannot be undone')
+    expect(text).toContain(WHILE_WAITING)
+    expect(text).toContain('do not act on what you asked about and do not pick an option yourself')
+    expect(text).toContain('not even the one you recommend; work that depends on the answers waits for them')
+    expect(text).toContain('Take no step that cannot be undone or acts outward')
     expect(text).toContain('If nothing else is left, end your turn')
     expect(text).toContain(`ask="${open[0]?.group_id ?? ''}"`)
     await auditEvents.settled()
@@ -97,6 +99,8 @@ describe('ask_question', () => {
   it('says the same in the guidance every agent gets', () => {
     expect(questionsContext()).toContain(WHILE_WAITING)
     expect(questionsContext()).toContain('with any risk in the option description, then end your turn')
+    expect(questionsContext()).toContain('When one option is clearly right, take it without asking')
+    expect(questionsContext()).not.toContain('the one you recommend, take it')
     expect(questionsContext()).not.toContain('your call waits there')
   })
 
@@ -109,15 +113,71 @@ describe('ask_question', () => {
     expect(await blockedOf(task.id)).toBe(`Asks 2 questions: ${PUSH}`)
   })
 
-  it('records nothing for questions the agent already has open, and says they still wait', async () => {
+  it('records nothing for questions the agent already has open, and names the ask they wait in', async () => {
     const task = await newTask()
     await ask(task)
+    const [push] = await openOf(task.id)
     const again = textOf(await ask(task))
-    expect(again).toContain('You already asked this, and it still waits for the user in Seti: "Push", "Checks".')
-    expect(again).toContain('The answers reach you later as a message from Seti')
+    expect(again).toContain('You already asked this, and it still waits for the user in Seti')
+    expect(again).toContain(`ask="${push?.group_id ?? ''}": "Push" (Yes, No); "Checks" (Unit, Lint, E2E)`)
+    expect(again).toContain(WHILE_WAITING)
+    const folded = { questions: [{ ...INPUT.questions[0], question: `  ${PUSH.replace(' ', '\n  ')} ` }] }
+    expect(textOf(await ask(task, folded))).toContain('You already asked this')
     const partly = { questions: [INPUT.questions[0], { ...INPUT.questions[1], question: 'Which lint rules?' }] }
-    expect(textOf(await ask(task, partly))).toContain('1 of them you had asked already')
+    expect(textOf(await ask(task, partly))).toContain('You had asked 1 of them already')
     expect((await openOf(task.id)).map((q) => q.prompt)).toEqual([PUSH, CHECKS, 'Which lint rules?'])
+  })
+
+  it('records a question that only shares its words with an open one, about another step', async () => {
+    const task = await newTask()
+    const proceed = (header: string, labels: string[]) => ({
+      questions: [{ question: 'Proceed?', header, options: labels.map((label) => ({ label })) }],
+    })
+    await ask(task, proceed('Migrate', ['Yes', 'No']))
+    expect(textOf(await ask(task, proceed('Deploy', ['Yes', 'No'])))).toContain('Asked:')
+    expect(textOf(await ask(task, proceed('Migrate', ['Now', 'Later'])))).toContain('Asked:')
+    expect(textOf(await ask(task, proceed('Migrate', ['No', 'Yes'])))).toContain('Asked:')
+    expect(textOf(await ask(task, proceed('Migrate', ['Yes', 'No'])))).toContain('You already asked this')
+    expect(new Set((await openOf(task.id)).map((q) => q.group_id)).size).toBe(4)
+  })
+
+  it(`refuses a fifth open ask with a plain reason, and records nothing`, async () => {
+    const task = await newTask()
+    for (const n of [1, 2, 3, 4]) {
+      const one = {
+        questions: [
+          { question: `Step ${String(n)}?`, header: `Step ${String(n)}`, options: [{ label: 'Yes' }, { label: 'No' }] },
+        ],
+      }
+      expect(textOf(await ask(task, one))).toContain('Asked:')
+    }
+    const fifth = await ask(task, {
+      questions: [{ question: 'Step 5?', header: 'Step 5', options: [{ label: 'Yes' }, { label: 'No' }] }],
+    })
+    expect(fifth.isError).toBe(true)
+    expect(textOf(fifth)).toContain('You already have 4 asks waiting for the user in Seti, so Seti recorded nothing.')
+    expect(textOf(fifth)).toContain('Wait for their answers')
+    expect(await openOf(task.id)).toHaveLength(4)
+  })
+
+  it("records a Claude Code subagent's question as its subagent's, as the transcript shows", async () => {
+    const task = await newTask()
+    const assistant = (parent: string | null, content: unknown[]) =>
+      ({
+        type: 'assistant',
+        parent_tool_use_id: parent,
+        uuid: randomUUID(),
+        session_id: 'session-sub',
+        message: { id: randomUUID(), role: 'assistant', content },
+      }) as unknown as SDKMessage
+    const start = { type: 'tool_use', id: 'toolu_task1', name: 'Task', input: { description: 'Survey the docs' } }
+    const call = { type: 'tool_use', id: 'toolu_sub_ask', name: 'mcp__seti__ask_question', input: INPUT }
+    await messages.insert(task.id, { kind: 'sdk', payload: assistant(null, [start]) }, [])
+    await messages.insert(task.id, { kind: 'sdk', payload: assistant('toolu_task1', [call]) }, [])
+    await ask(task, INPUT, 'toolu_sub_ask')
+    expect((await openOf(task.id)).map((q) => q.subagent_id)).toEqual(['toolu_task1', 'toolu_task1'])
+    await tasks.setStatus(task.id, 'idle', null)
+    expect((await openQuestionsPreface(task.id))?.text).toContain('"Push" (asked by your subagent "Survey the docs")')
   })
 
   it('leaves the questions open while Away is on, with the away words beside the result', async () => {

@@ -7,11 +7,12 @@ import {
   type SetiInput,
 } from '@seti/shared'
 import type { AskerState } from './analytics/requests.js'
-import type { Db } from './db.js'
+import { messages, now, transaction, type Db } from './db.js'
 import { isAsyncAsk } from './question-calls.js'
-import { appendMessage } from './session-ingest.js'
 import { taskInputs } from './store/inputs.js'
+import { insertMessage } from './store/message-insert.js'
 import { questions } from './store/questions.js'
+import { publish } from './task-events.js'
 import { inLane } from './task-lane.js'
 
 const SOON_MS = 60_000
@@ -49,22 +50,18 @@ async function settleItem({ question, item }: SettleItem, by: QuestionAnswerer, 
     : questions.dismiss(question.id, by, db)
 }
 
-const TITLES: Record<QuestionAnswerer, (verb: string) => string> = {
-  user: (verb) => `The user ${verb} your questions`,
-  ea: (verb) => `The EA ${verb} your questions on the user's word`,
-  away: (verb) => `Away ${verb} your questions`,
-}
-
 /** What the transcript shows of the update: each question's header and how it was settled. */
-function answeredInput(groupId: string, settled: readonly Question[], by: QuestionAnswerer): SetiInput {
-  const dismissed = settled.every((question) => question.status === 'dismissed')
+function answeredInput(groupId: string, group: readonly Question[]): SetiInput {
+  const dismissed = group.every((question) => question.status === 'dismissed')
+  const verb = dismissed ? 'dismissed' : 'answered'
+  const byEa = group.some((question) => question.answered_by === 'ea')
   return {
     source: 'seti',
     kind: 'answered',
     request_id: groupId,
-    subject: settled.map((question) => question.header).join(', '),
-    title: TITLES[by](dismissed ? 'dismissed' : 'answered'),
-    body: settled
+    subject: group.map((question) => question.header).join(', '),
+    title: byEa ? `The EA ${verb} your questions on the user's word` : `The user ${verb} your questions`,
+    body: group
       .map((question) => {
         const answer = question.status === 'answered' && question.answer !== null ? answerText(question.answer) : null
         return `${question.header}: ${answer ?? 'dismissed'}`
@@ -74,119 +71,123 @@ function answeredInput(groupId: string, settled: readonly Question[], by: Questi
   }
 }
 
-/** Another send settled the questions first, so this one writes no update. */
-class NothingSettled extends Error {}
+const settledAll = (group: readonly Question[]) =>
+  group.length > 0 && group.every((question) => question.status === 'answered' || question.status === 'dismissed')
 
-/** A question as it reads once the item settles it, for the update written beside the settle. */
-function asSettled({ question, item }: SettleItem, by: QuestionAnswerer): Question {
-  const answer = item.action === 'answer' ? answerOf(item) : null
-  return { ...question, status: answer === null ? 'dismissed' : 'answered', answer, answered_by: by }
+/** What one locked pass over a group did: the questions it settled and the update it wrote. */
+interface GroupPass {
+  settled: Question[]
+  noted: number | null
 }
 
 /**
- * Settles the last open questions of an agent's ask_question group and records the update that
- * carries their answers in one transaction, so a restart can never leave the answers settled with
- * no update to take them to the agent. Returns the questions it settled.
+ * Settles items of one ask_question group under a lock on its rows and, once the whole group is
+ * settled, writes the update that takes its answers to the agent, all in one transaction: two
+ * sends that each settle part of the group, or a restart between, can never leave it settled
+ * with no update. `again` writes a fresh update even though one was written before.
  */
-async function settleAsk(groupId: string, items: readonly SettleItem[], by: QuestionAnswerer): Promise<Question[]> {
-  const [first] = items
-  if (first === undefined) {
-    return []
-  }
-  const taskId = first.question.task_id
-  const group = await questions.group(groupId)
-  const mine = new Map(items.map((each) => [each.question.id, each]))
-  const after = group.map((question) => {
-    const each = mine.get(question.id)
-    return each === undefined ? question : asSettled(each, by)
-  })
-  const settled: Question[] = []
-  const write = async () =>
-    appendMessage(taskId, { kind: 'input', payload: answeredInput(groupId, after, by) }, [], async (db) => {
+async function passGroup(
+  { groupId, taskId }: { groupId: string; taskId: string },
+  items: readonly SettleItem[],
+  by: QuestionAnswerer,
+  again = false,
+) {
+  const pass = await inLane(taskId, async () =>
+    transaction(async (tx): Promise<GroupPass> => {
+      await questions.lockGroup(groupId, tx)
+      const settled: Question[] = []
       for (const each of items) {
-        const done = await settleItem(each, by, db)
+        const done = await settleItem(each, by, tx)
         if (done !== undefined) {
           settled.push(done)
         }
       }
-      if (settled.length === 0) {
-        throw new NothingSettled()
-      }
-    })
-  try {
-    await inLane(taskId, write)
-  } catch (e) {
-    if (!(e instanceof NothingSettled)) {
-      throw e
-    }
+      const group = await questions.group(groupId, tx)
+      const due = settledAll(group) && (again || !(await taskInputs.answerNoted(taskId, groupId, tx)))
+      const body = { kind: 'input' as const, payload: answeredInput(groupId, group) }
+      const noted = due ? await insertMessage(tx, { taskId, body, outward: [], createdAt: now() }) : null
+      return { settled, noted }
+    }),
+  )
+  const row = pass.noted === null ? undefined : await messages.get(taskId, pass.noted)
+  if (row !== undefined) {
+    publish(taskId, { type: 'message', row })
   }
-  return settled
+  return pass
 }
 
 /**
- * Splits a send into the items that settle the last open questions of an ask_question group,
- * by group, and every other item.
+ * Settles every item: an ask_question group's items under its lock, together with the update its
+ * last answer brings, and the rest one by one. Returns the questions it settled and the agents
+ * that now have answers to read.
  */
-async function splitCompleting(open: readonly SettleItem[]) {
+export async function settleAll(open: readonly SettleItem[], by: QuestionAnswerer) {
   const byGroup = new Map<string, SettleItem[]>()
+  const settled: Question[] = []
   for (const each of open) {
     if (isAsyncAsk(each.question)) {
       byGroup.set(each.question.group_id, [...(byGroup.get(each.question.group_id) ?? []), each])
+      continue
     }
-  }
-  const completing = new Map<string, SettleItem[]>()
-  for (const [groupId, items] of byGroup) {
-    const ids = new Set(items.map((each) => each.question.id))
-    const group = await questions.group(groupId)
-    if (group.every((question) => question.status !== 'open' || ids.has(question.id))) {
-      completing.set(groupId, items)
-    }
-  }
-  const rest = open.filter((each) => !completing.has(each.question.group_id))
-  return { completing, rest }
-}
-
-/**
- * Settles every item: the ones that finish an ask_question group together with the update that
- * takes its answers to the agent, the rest one by one. Returns the questions it settled and the
- * agents that have answers to deliver.
- */
-export async function settleAll(open: readonly SettleItem[], by: QuestionAnswerer) {
-  const { completing, rest } = await splitCompleting(open)
-  const settled: Question[] = []
-  for (const each of rest) {
     const done = await settleItem(each, by)
     if (done !== undefined) {
       settled.push(done)
     }
   }
   const answered = new Set<string>()
-  for (const [groupId, items] of completing) {
-    const done = await settleAsk(groupId, items, by)
-    settled.push(...done)
-    for (const question of done) {
-      answered.add(question.task_id)
+  for (const [groupId, items] of byGroup) {
+    const taskId = items[0]?.question.task_id ?? ''
+    const pass = await passGroup({ groupId, taskId }, items, by)
+    settled.push(...pass.settled)
+    if (pass.noted !== null) {
+      answered.add(taskId)
     }
   }
   return { settled, answered }
 }
 
 /**
- * Records the update for an ask_question group settled some other way, once all of it is
- * settled and no update carries it yet; true when one now waits for the agent.
+ * Startup: writes the update of each ask_question group that is settled with none, as nothing
+ * can leave one so but a fault, and returns the agents that now have answers to read.
  */
-export async function noteIfAnswered(groupId: string): Promise<boolean> {
-  const group = await questions.group(groupId)
-  const [first] = group
-  if (first === undefined || group.some((question) => question.status === 'open' || question.status === 'expired')) {
-    return false
-  }
-  const by = first.answered_by ?? 'user'
-  return inLane(first.task_id, async () => {
-    if (await taskInputs.answerNoted(first.task_id, groupId)) {
-      return false
+export async function noteMissedAnswers(): Promise<Set<string>> {
+  const answered = new Set<string>()
+  for (const { group_id: groupId, task_id: taskId } of await questions.settledAsksWithoutUpdate()) {
+    if ((await passGroup({ groupId, taskId }, [], 'user')).noted !== null) {
+      answered.add(taskId)
     }
-    await appendMessage(first.task_id, { kind: 'input', payload: answeredInput(groupId, group, by) })
-    return true
-  })
+  }
+  return answered
+}
+
+/**
+ * After a rewind of the conversation: the answers to questions asked before the rewound part
+ * that the agent read inside it are gone from its conversation, so each goes again as a fresh
+ * update; true when one now waits for the agent.
+ */
+export async function resendRewoundAnswers(taskId: string, rewindId: number): Promise<boolean> {
+  let any = false
+  for (const groupId of await taskInputs.answersReadInRewind(taskId, rewindId)) {
+    any = (await passGroup({ groupId, taskId }, [], 'user', true)).noted !== null || any
+  }
+  return any
+}
+
+/**
+ * The questions, each settled ask_question marked while its agent has not read its answers yet:
+ * the user answered, and the agent will read it with its next step or turn.
+ */
+export async function withUnreadAnswers(listed: readonly Question[]): Promise<Question[]> {
+  const settled = listed.filter((question) => isAsyncAsk(question) && question.status !== 'open')
+  const unread = new Set<string>()
+  for (const taskId of new Set(settled.map((question) => question.task_id))) {
+    for (const groupId of await taskInputs.unreadAnswerGroups(taskId)) {
+      unread.add(groupId)
+    }
+  }
+  return listed.map((question) =>
+    settled.includes(question) && unread.has(question.group_id)
+      ? { ...question, unread_by_agent: true as const }
+      : question,
+  )
 }

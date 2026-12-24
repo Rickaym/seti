@@ -282,6 +282,29 @@ export async function handAnswers(taskId: string, actor: 'user' | 'system'): Pro
   }
 }
 
+/**
+ * Hands the agent answers that still wait for it unread, as after a hand-over that could not go,
+ * once it is idle and its session may start; a failed start waits for the user to try again.
+ */
+export async function retryAnswers(taskId: string): Promise<void> {
+  if (isRunning(taskId) || startFailed(taskId) || !(await taskInputs.answersWaiting(taskId))) {
+    return
+  }
+  await handAnswers(taskId, 'system')
+}
+
+/**
+ * A turn that failed before the runtime wrote anything did not read the updates its prompt handed
+ * over, so they wait again for the agent's next turn, as answers to its questions must.
+ */
+export async function takeBackUnreadHandOver(taskId: string): Promise<void> {
+  const id = await taskInputs.takeBackUnreadHandOver(taskId)
+  const row = id === null ? undefined : await messages.get(taskId, id)
+  if (row !== undefined) {
+    publish(taskId, { type: 'updated', row })
+  }
+}
+
 /** Wakes the agent for its updates once they stop coming closely, as WAKE_DEBOUNCE sets. */
 function wakeSoon(taskId: string): void {
   const now = Date.now()

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AskQuestionInput, Task } from '@seti/shared'
 import { refuseArchived } from './archive-guard.js'
 import { askAsync } from './question-asks.js'
@@ -23,5 +22,5 @@ const recorded = (input: AskQuestionInput) => ({
  */
 export async function askThroughSeti(task: Task, input: AskQuestionInput, callId?: string): Promise<string> {
   refuseArchived(task)
-  return askAsync(task, recorded(input), callId ?? randomUUID())
+  return askAsync(task, recorded(input), callId)
 }

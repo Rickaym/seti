@@ -3,7 +3,7 @@ import { audit } from './audit.js'
 import { refuseOnSelf } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { taskLauncher } from './launch-plan.js'
-import { expireRewound } from './question-lifecycle.js'
+import { afterRewind } from './question-lifecycle.js'
 import { rewindPoints, type RewindPoint } from './rewind.js'
 import { closeIdleSession, isRunning } from './runner.js'
 import { refuseOffClaude } from './runtime-features.js'
@@ -145,9 +145,6 @@ export async function rewindTask(taskId: string, messageId: number, restore: Rew
     drops_turn: conversation ? match.drops_turn : null,
     files_changed: files,
   })
-  if (conversation) {
-    await expireRewound(task.id)
-  }
   await audit.record({
     actor: 'user',
     kind: 'task.rewound',
@@ -162,5 +159,8 @@ export async function rewindTask(taskId: string, messageId: number, restore: Rew
       files_restored: files,
     },
   })
+  if (conversation) {
+    await afterRewind(task.id, rewind.id)
+  }
   return { task: await requireTask(task.id), rewind, prompt: point.text }
 }

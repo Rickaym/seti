@@ -100,12 +100,23 @@ const groupsOf = (asked: readonly Question[]): ReasonGroup[] =>
   [...new Set(asked.map((question) => question.group_id))].map((id) => ({ id }))
 
 /**
+ * Whether the agent's turn goes on by itself: it runs, waits for its usage limit, disk space or
+ * memory, or was cut off by a restart that resumes it.
+ */
+async function goesOn(taskId: string): Promise<boolean> {
+  const status = await tasks.status(taskId)
+  return (
+    status === 'running' || status === 'waiting' || (status === 'interrupted' && (await restartCuts.queued(taskId)))
+  )
+}
+
+/**
  * The open questions that hold the agent: those a call waits on, and every one once its turn has
- * ended, since it then cannot go on without the answers.
+ * ended and will not go on by itself, since it then cannot go on without the answers.
  */
 async function blockingQuestions(taskId: string): Promise<Question[]> {
   const open = await questions.openList(taskId)
-  if (open.length === 0 || (await tasks.status(taskId)) !== 'running') {
+  if (open.length === 0 || !(await goesOn(taskId))) {
     return open
   }
   return open.filter(callWaitsOn)

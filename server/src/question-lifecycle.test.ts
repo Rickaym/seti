@@ -3,15 +3,17 @@ import type { Question, Task, TaskStatus } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
+import { archiveTask } from './archive.js'
 import { messages, sql, tasks } from './db.js'
 import { answerQuestions } from './question-answers.js'
-import { compactWithQuestions, expireRewound, openQuestionsPreface } from './question-lifecycle.js'
+import { afterRewind } from './question-lifecycle.js'
+import { compactWithQuestions, openQuestionsPreface } from './question-reminders.js'
 import { auditEvents } from './store/audit.js'
 import { questions } from './store/questions.js'
+import { restartCuts } from './store/restart.js'
 import { rewinds } from './store/rewinds.js'
 import { userWords } from './store/user-words.js'
 import { refreshBlocked } from './task-blocked.js'
-import { publish } from './task-events.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
   const { FakeSdk, fakeResult } = await import('./fake-sdk.js')
@@ -73,10 +75,22 @@ describe("an ask_question's life", () => {
     expect(await statusOf(question)).toBe('open')
   })
 
+  it('holds nothing while the turn goes on by itself: waiting, or cut off and queued to resume', async () => {
+    const task = await newTask('waiting')
+    await asked(task.id, 'Ship')
+    expect(await refreshBlocked(task.id)).toBeNull()
+    await tasks.setStatus(task.id, 'interrupted', null)
+    await sql`INSERT INTO resume_queue (task_id, kind, background) VALUES (${task.id}, 'user', 0)`
+    expect(await restartCuts.queued(task.id)).toBe(true)
+    expect(await refreshBlocked(task.id)).toBeNull()
+    await sql`DELETE FROM resume_queue WHERE task_id = ${task.id}`
+    expect(await refreshBlocked(task.id)).toBe('Asks a question: Ship now?')
+  })
+
   it('expires when its agent is archived, with the expiry audited', async () => {
     const task = await newTask()
     const question = await asked(task.id, 'Ship')
-    publish(task.id, { type: 'archived', archived: true })
+    await archiveTask(task.id, { actor: 'user', removeWorktree: false })
     await vi.waitFor(async () => {
       expect(await statusOf(question)).toBe('expired')
     })
@@ -93,7 +107,7 @@ describe("an ask_question's life", () => {
     const first = await prompt(task.id, 'Write the notes')
     const rewound = await asked(task.id, 'Ship')
     const last = await prompt(task.id, 'And the changelog')
-    await rewinds.insert({
+    const rewind = await rewinds.insert({
       task_id: task.id,
       prompt_message_id: first.id,
       last_message_id: last.id,
@@ -105,7 +119,7 @@ describe("an ask_question's life", () => {
       drops_turn: null,
       files_changed: [],
     })
-    await expireRewound(task.id)
+    await afterRewind(task.id, rewind.id)
     expect([await statusOf(before), await statusOf(rewound)]).toEqual(['open', 'expired'])
   })
 

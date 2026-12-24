@@ -1,21 +1,42 @@
+import { randomUUID } from 'node:crypto'
+import { askQuestionInput, type Task } from '@seti/shared'
 import { expect } from 'vitest'
+import { tasks } from '../../db.js'
+import { inputPreface } from '../../input-preface.js'
+import { settleAll } from '../../question-delivery.js'
+import { askThroughSeti } from '../../question-tool.js'
+import { questions as openQuestions } from '../../store/questions.js'
 import { closed, ofType, turnEnd, type Case } from './case.js'
-import { echoOf } from './script.js'
 import type { NeutralHost, Questions } from './target.js'
 
 const ASK = {
   call: { tool: 'ask', args: { questions: [{ text: 'Which colour?', options: ['red', 'blue'] }] } },
 }
 
-/** Seti's ask_question as a tool server's call: it returns at once with Seti's own words. */
-const ASK_THROUGH_SETI = {
-  call: {
-    tool: 'seti.ask_question',
-    args: {
-      questions: [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'red' }, { label: 'blue' }] }],
-    },
-    output: 'Asked: the user sees your questions in Seti now.',
-  },
+const ASK_ARGS = {
+  questions: [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'red' }, { label: 'blue' }] }],
+}
+
+/** An agent in Seti for the ask, as Seti's own ask_question records it. */
+async function askingAgent(): Promise<Task> {
+  const id = `conformance-ask-${randomUUID()}`
+  await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  const task = await tasks.get(id)
+  if (task === undefined) {
+    throw new Error('the agent was not recorded')
+  }
+  return task
+}
+
+/** The user answers the agent's open question in Seti; returns the update Seti hands the agent. */
+async function answered(task: Task): Promise<{ groupId: string; text: string }> {
+  const [question] = await openQuestions.openList(task.id)
+  if (question === undefined) {
+    throw new Error('no open question')
+  }
+  const item = { action: 'answer' as const, id: question.id, selected: ['blue'], other: null }
+  await settleAll([{ question, item }], 'user')
+  return { groupId: question.group_id, text: (await inputPreface(task.id))?.text ?? '' }
 }
 
 /** Structured questions: they reach the user, the answers reach the runtime, interrupts end them. */
@@ -69,28 +90,34 @@ export const QUESTIONS: Case[] = [
   },
   {
     id: 'Q-3',
-    title: "an ask through Seti's tool returns at once, the turn goes on, and the answers sent later join it",
-    proves: 'LVL-24 answers join the running turn at its next step, or run next',
+    title: "an ask through Seti's tool returns at once, the turn goes on, and Seti's answers join it",
+    proves: 'LVL-8 ask_question returns at once; LVL-24 answers join the running turn, or run next',
     run: async (subject) => {
+      const task = await askingAgent()
+      const run = async (args: Record<string, unknown>) => askThroughSeti(task, askQuestionInput.parse(args))
+      const call = { tool: 'seti.ask_question', args: ASK_ARGS, run }
       const script = {
-        turns: [[ASK_THROUGH_SETI, { say: 'working' }, { awaitInput: true as const }, { recall: true as const }]],
+        turns: [[{ call }, { say: 'working' }, { awaitInput: true as const }, { recall: true as const }]],
       }
-      const run = await subject.open(subject.rig(script))
       const joins = subject.profile.input.steer === 'next_step'
-      run.send('one')
-      const ended = await run.until((event) => event.type === 'tool.ended', 'the ask')
-      expect(ended.type === 'tool.ended' ? ended.result.text : '').toContain('Asked')
+      const opened = await subject.open(subject.rig(script))
+      opened.send('one')
+      const ended = await opened.until((event) => event.type === 'tool.ended', 'the ask')
+      expect(ended.type === 'tool.ended' ? ended.result.text : '').toContain('Asked: the user sees your questions')
       if (joins) {
-        await run.until((event) => event.type === 'message' && event.text === 'working', 'working')
+        await opened.until((event) => event.type === 'message' && event.text === 'working', 'working')
       }
-      run.send('answers')
-      const first = await turnEnd(run, 1)
+      const update = await answered(task)
+      expect(update.text).toContain(`<seti-answer ask="${update.groupId}" answered_by="the user">`)
+      opened.send(update.text)
+      const first = await turnEnd(opened, 1)
+      const read = joins ? first.result : (await turnEnd(opened, 2)).result
+      expect(read).toContain(`ask="${update.groupId}"`)
+      expect(read).toContain('"user_picked"')
       if (joins) {
-        expect(first.result).toBe('one|answers')
-      } else {
-        expect((await turnEnd(run, 2)).result).toBe(echoOf(['answers']))
+        expect(read.startsWith('one|')).toBe(true)
       }
-      await closed(run)
+      await closed(opened)
     },
   },
 ]
