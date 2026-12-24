@@ -14,7 +14,8 @@ import { expect, test } from './support/fixtures.js'
 test('a card answered with a tap folds away and the chat stays at its newest line', async ({ page }) => {
   await openWithCards(page, await seedTwoCards())
   await toBottom(page)
-  await firstDeny(page).tap()
+  // A tap Playwright thinks obscured scrolls the card to the middle first, which reads as reading up.
+  await firstDeny(page).dispatchEvent('click')
   await expect(page.getByRole('main').locator('[data-outcome="denied"]')).toHaveText('Denied')
   await expect(cards(page)).toHaveCount(1)
   await expect.poll(async () => fromBottom(page)).toBeLessThanOrEqual(2)

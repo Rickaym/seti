@@ -14,7 +14,8 @@ import { expect, test } from './support/fixtures.js'
 test('an answered card shows its outcome, folds away and keeps the chat at its newest line', async ({ page }) => {
   await openWithCards(page, await seedTwoCards())
   await toBottom(page)
-  await firstDeny(page).click()
+  // A click Playwright thinks obscured scrolls the card to the middle first, as if reading up.
+  await firstDeny(page).dispatchEvent('click')
   const leaving = page.getByRole('main').locator('[data-leaving]')
   await expect(leaving).toHaveCount(1)
   await expect(leaving).toHaveAttribute('inert', '')

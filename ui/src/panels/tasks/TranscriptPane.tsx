@@ -216,7 +216,7 @@ export function TranscriptPane({
   const lastTop = useRef(0)
   const anchor = useRef<Anchor | null>(null)
   const newest = useRef(0)
-  const { pin, shown } = useBottomPin(scroller, stick)
+  const { pin, keep, shown } = useBottomPin(scroller, stick)
   const [unseenAfter, setUnseenAfter] = useState<number | null>(null)
   const unseen = useMemo(
     () => (unseenAfter === null ? 0 : countNewer(messages, unseenAfter, subagentRows)),
@@ -281,10 +281,12 @@ export function TranscriptPane({
     if (!el || !inner) {
       return undefined
     }
-    // A scroller that changed size lands at once; rows that grew glide into view.
+    // Growth follows a glide new rows started; a resized scroller or an opened fold lands at once.
     const observer = new ResizeObserver((entries) => {
-      if (stick.current) {
-        pin(entries.some((entry) => entry.target === el))
+      if (stick.current && entries.some((entry) => entry.target === el)) {
+        pin(true)
+      } else if (stick.current) {
+        keep()
       }
       fill()
     })
@@ -293,7 +295,7 @@ export function TranscriptPane({
     return () => {
       observer.disconnect()
     }
-  }, [pin])
+  }, [pin, keep])
 
   useLayoutEffect(() => {
     const el = scroller.current

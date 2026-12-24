@@ -82,6 +82,21 @@ describe('bottomGlide', () => {
     expect(el.scrollTop).toBe(1300)
   })
 
+  it('says whether a glide is under way, so growth can follow it or land at once', () => {
+    const el = scroller(2000, 1000)
+    const { frames, advance } = handFrames()
+    const glide = bottomGlide(
+      () => el,
+      () => true,
+      frames,
+    )
+    expect(glide.gliding()).toBe(false)
+    glide.toBottom()
+    expect(glide.gliding()).toBe(true)
+    advance(GLIDE_MS)
+    expect(glide.gliding()).toBe(false)
+  })
+
   it('moves at once past a screen and a half, and with reduced motion', () => {
     const far = scroller(5000, 0)
     bottomGlide(

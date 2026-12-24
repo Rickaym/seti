@@ -80,6 +80,8 @@ export function bottomGlide(scroller: () => GlideScroller | null, sticks: () => 
       }
     },
     stop,
+    /** Whether a glide is under way, which growth meanwhile should follow rather than cut short. */
+    gliding: () => frame !== 0,
   }
 }
 
@@ -88,7 +90,8 @@ const SETTLE_MS = 600
 
 /**
  * Pins a chat's scroller to its newest line: at once while it first settles, then by glides.
- * Returns `pin`, and `shown`, which the chat calls once its rows first show.
+ * Returns `pin`; `keep`, for growth that only follows a glide under way and else lands at once,
+ * as when the reader opens a fold; and `shown`, which the chat calls once its rows first show.
  */
 export function useBottomPin(scroller: RefObject<HTMLElement | null>, stick: RefObject<boolean>) {
   const glide = useRef<ReturnType<typeof bottomGlide> | null>(null)
@@ -120,5 +123,8 @@ export function useBottomPin(scroller: RefObject<HTMLElement | null>, stick: Ref
       el?.removeEventListener('touchstart', stop)
     }
   }, [scroller])
-  return { pin, shown }
+  const keep = useCallback(() => {
+    pin(glide.current?.gliding() !== true)
+  }, [pin])
+  return { pin, keep, shown }
 }
