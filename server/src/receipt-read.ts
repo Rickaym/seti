@@ -6,6 +6,7 @@ import { ageOf, attachedTo, laterOf, userPostsSince, VOUCHES, wordsOf } from './
 import { taskInputs } from './store/inputs.js'
 import { teamMessages } from './store/team.js'
 import { userWords } from './store/user-words.js'
+import { keepsReadsPrivate } from './user-receipts.js'
 
 /** How many times the recipient may read one receipt. */
 const READS_MAX = 5
@@ -18,6 +19,9 @@ const STATUS_NOTES = {
   agent_archived: 'The agent the user wrote to is archived, so this receipt does not count; ask the user.',
   agent_deleted: 'The agent the user wrote to is deleted, so this receipt does not count; ask the user.',
   read_out: `You have read this receipt ${String(READS_MAX)} times already; ask the user instead.`,
+  runtime_unsupported:
+    'You run on Gemini, where Seti cannot yet keep this receipt out of other readers of your transcript, ' +
+    'so it does not show it; ask the user.',
 } as const
 
 /** The receipt on a direct message to the caller; the same refusal for every other reader. */
@@ -99,6 +103,10 @@ export async function readReceipt(callerId: string, messageId: number, at = Date
     kind: receipt.kind,
     said_at: receipt.said_at,
     cited_at: message.created_at,
+  }
+  const caller = await tasks.get(callerId)
+  if (caller === undefined || !keepsReadsPrivate(caller)) {
+    return { ...base, status: 'runtime_unsupported', note: STATUS_NOTES.runtime_unsupported }
   }
   if (!(await countRead(callerId, messageId, receipt))) {
     return { ...base, status: 'read_out', note: STATUS_NOTES.read_out }

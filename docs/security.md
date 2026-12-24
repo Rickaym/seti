@@ -1499,7 +1499,8 @@ The guarantee is only as strong as the rule that a prompt without `from` is your
 write one: whoever holds your user token, since it acts as you, and the node that runs an agent's
 session, which writes the prompt rows it is told to send. Keep the token as you keep a password.
 Tool calls in Gemini transcripts that carry a direct message are not yet hidden from readers who
-are not party to it.
+are not party to it, so Seti sends no receipt to an agent on Gemini, and an agent moved to Gemini
+after a cite is told to ask you instead of reading the receipt.
 
 ## Settings in an agent's folders
 

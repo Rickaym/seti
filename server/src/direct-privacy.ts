@@ -64,21 +64,47 @@ const textOf = (value: unknown): string => {
   return Array.isArray(value) ? value.map((part) => (isObjectLike(part) ? textOf(part.text) : '')).join('\n') : ''
 }
 
-/** Whoever else a tool result shows a direct message of: an unknown party for chat reads. */
-function resultRecipient(text: string): Other {
-  if (!text.includes('"to_kind"')) {
-    return DIRECT_HEADING.test(text) || text.includes(DIRECT_MARK) ? UNKNOWN : null
-  }
+type Parsed = { ok: true; value: unknown } | { ok: false }
+
+function parsedJson(text: string): Parsed {
   try {
-    const parsed: unknown = JSON.parse(text)
-    const message = isObjectLike(parsed) && isObjectLike(parsed.message) ? parsed.message : null
-    if (message?.to_kind === 'ea') {
-      return { kind: 'ea' }
-    }
-    return message?.to_kind === 'task' ? { kind: 'task', taskId: textOrNull(message.to_task_id) } : null
+    return { ok: true, value: JSON.parse(text) as unknown }
   } catch {
+    return { ok: false }
+  }
+}
+
+const marksDirect = (item: unknown) => isObjectLike(item) && item.direct === true
+
+/**
+ * The other party of a tool result Seti's tools wrote, read from its JSON structure only: a
+ * sent direct message, or a result marked direct at the top, in a list or in a search's hits.
+ */
+function jsonRecipient(value: unknown): Other {
+  if (Array.isArray(value)) {
+    return value.some(marksDirect) ? UNKNOWN : null
+  }
+  if (!isObjectLike(value)) {
+    return null
+  }
+  if (value.direct === true || (Array.isArray(value.hits) && value.hits.some(marksDirect))) {
     return UNKNOWN
   }
+  const message = isObjectLike(value.message) ? value.message : null
+  if (message?.to_kind === 'ea') {
+    return { kind: 'ea' }
+  }
+  return message?.to_kind === 'task' ? { kind: 'task', taskId: textOrNull(message.to_task_id) } : null
+}
+
+/** Whoever else a tool result shows a direct message of: an unknown party for chat reads. */
+function resultRecipient(text: string): Other {
+  const parsed = parsedJson(text)
+  if (parsed.ok) {
+    return jsonRecipient(parsed.value)
+  }
+  const marked = DIRECT_HEADING.test(text) || text.includes(DIRECT_MARK) || text.includes('"to_kind"')
+  return marked ? UNKNOWN : null
 }
 
 const textOrNull = (value: unknown) => (typeof value === 'string' ? value : null)

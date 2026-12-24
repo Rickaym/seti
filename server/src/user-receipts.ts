@@ -9,6 +9,8 @@ import {
   receiptLength,
   USER_TEXT_CHARS,
   withoutHidden,
+  type StoredRuntime,
+  type Task,
   type TeamMessage,
   type UserWordsAck,
   type UserWordsReceipt,
@@ -32,6 +34,9 @@ export const CITE_REFUSALS = {
   agentsOnly: "Only an agent cites the user's words to another agent.",
   toEa: 'cite does not go to the EA, which speaks for the user already.',
   workspace: "That agent is in another workspace; the user's words do not cross workspaces.",
+  runtime:
+    'That agent runs on Gemini, where Seti cannot yet keep a receipt it reads out of other readers of its ' +
+    'transcript, so a receipt does not go to it. Nothing was sent.',
   short: 'Give at least 2 visible characters of the words to cite.',
   none:
     "No message or answer the user gave you contains those words. Quote the user's own words exactly; " +
@@ -48,6 +53,11 @@ const ambiguous = (count: number) =>
 type Candidate = { kind: 'message'; row: UserMessageRow } | { kind: 'answer'; row: UserAnswerRow }
 
 export const clean = (text: string) => redactSecrets(redactCredentials(text))
+
+/** Runtimes whose transcript rows Seti can hide a receipt read in; Gemini's it cannot yet. */
+const PRIVATE_READS: ReadonlySet<StoredRuntime> = new Set(['claude', 'codex'])
+
+export const keepsReadsPrivate = (task: Pick<Task, 'runtime'>) => PRIVATE_READS.has(task.runtime)
 
 /** The user's own part of a message; a brief Seti appended to a first message is never theirs. */
 export const ownPart = (text: string) => splitHandover(text)?.prompt ?? text
@@ -192,6 +202,9 @@ export async function citeFor(author: TeamAuthor, to: Recipient, excerpt: string
   }
   if (citing.workspace_id !== to.task.workspace_id) {
     throw new HttpError(409, CITE_REFUSALS.workspace)
+  }
+  if (!keepsReadsPrivate(to.task)) {
+    throw new HttpError(409, CITE_REFUSALS.runtime)
   }
   const found = pick(await candidates(citing.id, now()), excerpt, Date.now())
   const handle = (await teamMembers.get(citing.id))?.handle ?? citing.id

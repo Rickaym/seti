@@ -69,7 +69,9 @@ const receiptInput = z
   .number()
   .int()
   .positive()
-  .describe("The receipt's number, as Seti's line under the message names it.")
+  .describe(
+    "The receipt's number, as the receipt attribute on the message's own team-chat tag names it; it equals that message_id.",
+  )
 
 const readTeamChat = setiTool({
   name: 'read_team_chat',

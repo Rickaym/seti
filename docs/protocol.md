@@ -3759,7 +3759,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   question that is neither an MCP server's nor a secret. Under 4 characters the excerpt MUST equal
   a whole message or a whole picked option; from 4 it MAY be part of one. The match MUST be linear
   in the text scanned. Seti MUST refuse the post, store nothing and deliver nothing, with a plain
-  reason, when `to` is missing or is the EA, when the recipient is in another workspace, when
+  reason, when `to` is missing or is the EA, when the recipient is in another workspace or runs on
+  Gemini (whose transcript rows Seti cannot yet hide a read in), when
   nothing matches, when every match is older than 24 hours, when the matches within 24 hours carry
   different words, or when the user's words would be longer than 6000 characters. Matches with
   the same words resolve to the newest. The citing agent's tool result acknowledges the receipt
@@ -3773,9 +3774,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   and `receipt`, which every agent has at every Seti control level (below Full it reads only
   receipts), up to 5 times per receipt; after that it says to ask the user. Only the recipient of
   that direct message reads it; every other caller gets the same refusal. The result is plain JSON
-  read from Seti's rows at the moment of the call, marked `direct` so that wherever the
-  recipient's transcript is read it stays hidden from every reader but the recipient and the user
-  (CHAT-6). It holds `attached_to_message` (the id, time and first line of the message the receipt
+  read from Seti's rows at the moment of the call, marked `direct` at the top level of its JSON so
+  that wherever the recipient's transcript is read it stays hidden from every reader but the
+  recipient and the user (CHAT-6); readers detect the mark from the JSON's structure, never from
+  text inside a value, and hide unparseable text that holds it. It holds `attached_to_message` (the id, time and first line of the message the receipt
   belongs to), the citing agent, the kind, `said_at`, `cited_at` and the age; for a message
   `user_wrote` (the user's typed words whole, without the lines Seti writes in for attached files)
   and `user_attached_files` (names only) and `agent_text_before` (the citing agent's last text
@@ -3790,7 +3792,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   the citing agent, that only what the user wrote to the citing agent is checked, and that Seti
   does not vouch that the words cover what the agent now asks. When the cited message or answer no
   longer stands in the citing agent's conversation because a rewind dropped it, the result says
-  so and holds no words; when the citing agent is archived or deleted it says that instead; 24
+  so and holds no words; when the citing agent is archived or deleted, or the recipient now runs
+  on Gemini, it says that instead; 24
   hours after the cite it says the receipt expired. Every read is audited as
   `team.user_words_read` with ids only. Every agent's system context, which no agent can switch
   off, and the tool's description state that words of the user another agent passes on count

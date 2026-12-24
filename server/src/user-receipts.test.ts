@@ -80,7 +80,9 @@ async function member(id: string): Promise<Agent> {
   return { ...task, handle: (await ensureMember(task)).handle }
 }
 
-async function agent(opts: { workspace?: string; level?: SetiControlLevel } = {}): Promise<Agent> {
+async function agent(
+  opts: { workspace?: string; level?: SetiControlLevel; runtime?: 'claude' | 'gemini' } = {},
+): Promise<Agent> {
   const id = randomUUID()
   await tasks.insert({
     id,
@@ -91,6 +93,7 @@ async function agent(opts: { workspace?: string; level?: SetiControlLevel } = {}
     pr_urls: [],
     ...(opts.workspace === undefined ? {} : { workspace_id: opts.workspace }),
     ...(opts.level === undefined ? {} : { seti_control: opts.level }),
+    ...(opts.runtime === undefined ? {} : { runtime: opts.runtime }),
   })
   return member(id)
 }
@@ -632,6 +635,37 @@ describe('the receipt as the recipient reads it (CHAT-20)', () => {
     }
     expect(await handoverBrief(await member(b.id))).not.toContain('merge it into main')
     expect(JSON.stringify(await hideDirect(b.id, rows, { kind: 'user' }))).toContain('merge it into main')
+  })
+
+  it('refuses a receipt for an agent on Gemini, and shows none to one moved there since', async () => {
+    const [a, gemini] = [await agent(), await agent({ runtime: 'gemini' })]
+    await typed(a.id, WORDS)
+    await refused(a, gemini, 'merge it into main', CITE_REFUSALS.runtime)
+    const { b, id } = await sent()
+    await sql`UPDATE task SET runtime = 'gemini' WHERE id = ${b.id}`
+    const read = (await readAs(b, { receipt: id })).json()
+    expect(read).toMatchObject({ status: 'runtime_unsupported' })
+    expect(JSON.stringify(read)).not.toContain('merge it into main')
+  })
+
+  it('hides a read whatever its strings hold, and leaves unrelated results that only mention the mark', async () => {
+    const { b, id } = await sent(undefined, 'ok "to_kind')
+    const unrelated = JSON.stringify({ note: '"direct": true is how chat reads mark a message' }, null, 1)
+    for (const text of [(await readAs(b, { receipt: id })).text, unrelated, 'plain output "direct": true']) {
+      const content = [{ type: 'tool_result', tool_use_id: 'toolu_read', content: text }]
+      await messages.insert(
+        b.id,
+        {
+          kind: 'sdk',
+          payload: { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } },
+        } as never,
+        [],
+      )
+    }
+    const seen = JSON.stringify(await hideDirect(b.id, (await messages.page(b.id, 50)).messages, { kind: 'ea' }))
+    expect(seen).not.toContain('merge it into main')
+    expect(seen).toContain('is how chat reads mark a message')
+    expect(seen).not.toContain('plain output')
   })
 
   it("names the receipt only in the message's own tag in the recipient update", async () => {
