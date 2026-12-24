@@ -79,6 +79,8 @@ export interface UserWordsReceipt {
   question?: UserWordsQuestion
   /** How many messages and answers the user gave the agent after these words, when cited. */
   later: number
+  /** When the agent cited them: the direct message's time, set as Seti stores the receipt. */
+  cited_at?: string
   /** When the recipient first read it with read_team_chat, and how many times it has. */
   read_at?: string
   reads?: number

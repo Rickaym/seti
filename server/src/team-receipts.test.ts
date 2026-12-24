@@ -13,7 +13,7 @@ import { teamMessages } from './store/team.js'
 import { withReceipts } from './team-receipts.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { userApi } from './test-api.js'
-import { EA_AUTH } from './test-auth.js'
+import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -106,6 +106,42 @@ async function listedAs(url: string, auth?: Record<string, string>): Promise<Tea
 
 const find = (list: readonly TeamMessage[], id: number) => list.find((message) => message.id === id)
 
+/** Opens the group chat stream with `headers`, inside whatever source the caller runs as. */
+async function openStream(url = '/team/stream', headers: Record<string, string> = USER_AUTH) {
+  const res = await app.request(`/api${url}`, { headers: { host: 'localhost', ...headers } })
+  const body: ReadableStream<Uint8Array> | null = res.body
+  const reader = body?.getReader()
+  if (res.status !== 200 || reader === undefined) {
+    throw new Error(`no stream: ${String(res.status)}`)
+  }
+  return reader
+}
+
+/** Reads the stream until `needle` shows, then closes it. */
+async function until(reader: ReadableStreamDefaultReader<Uint8Array>, needle: string): Promise<string> {
+  const decoder = new TextDecoder()
+  let text = ''
+  while (!text.includes(needle)) {
+    const chunk = await reader.read()
+    if (chunk.done) {
+      break
+    }
+    text += decoder.decode(chunk.value)
+  }
+  await reader.cancel()
+  return text
+}
+
+/** The data of the first event named `name` in a stream's text. */
+function eventData(text: string, name: string): unknown {
+  const lines = text.split('\n')
+  const data = lines.slice(lines.indexOf(`event: ${name}`) + 1).find((line) => line.startsWith('data:'))
+  return JSON.parse(data?.replace(/^data: ?/, '') ?? 'null')
+}
+
+/** A request as an agent's or a mod's in-process call: no token, so the caller's source stands. */
+const asCaller = async (url: string) => app.request(`/api${url}`, { headers: { host: 'localhost' } })
+
 describe('receipts in the group chat (CHAT-22)', () => {
   it('gives the user the receipt and whether it counts, on every page of the messages', async () => {
     const { a, b, row, id } = await sent()
@@ -121,7 +157,10 @@ describe('receipts in the group chat (CHAT-22)', () => {
       })
     }
     expect(find(await listedAs(`/team/messages?before=${String(id + 1)}&limit=5`), id)?.receipt?.words).toBe(WORDS)
-    expect(find(await listedAs(`/team/messages?after=${String(id - 1)}&limit=5`), id)?.to_task_id).toBe(b.id)
+    const after = find(await listedAs(`/team/messages?after=${String(id - 1)}&limit=5`), id)
+    expect(after?.to_task_id).toBe(b.id)
+    expect(after?.receipt?.words).toBe(WORDS)
+    expect(after?.receipt?.cited_at).toBe(after?.created_at)
   })
 
   it('never gives the receipt to the EA, an agent or a mod', async () => {
@@ -133,12 +172,26 @@ describe('receipts in the group chat (CHAT-22)', () => {
     if (message === undefined) {
       throw new Error('message was not stored')
     }
-    for (const reader of [a, b]) {
-      const shown = await asAgent(reader, async () => withReceipts([message]))
-      expect(shown[0]).not.toHaveProperty('receipt')
+    const asNotes = async <T>(fn: () => Promise<T>) => asMod({ id: 'notes', grants: [] }, fn)
+    const callers = [
+      async <T>(fn: () => Promise<T>) => asAgent(a, fn),
+      async <T>(fn: () => Promise<T>) => asAgent(b, fn),
+      asNotes,
+    ]
+    for (const as of callers) {
+      expect((await as(async () => withReceipts([message])))[0]).not.toHaveProperty('receipt')
+      for (const url of ['/team/messages?limit=200', `/team/messages?around=${String(id)}&limit=1`]) {
+        const res = await as(async () => asCaller(url))
+        expect(res.status).toBe(200)
+        const body = JSON.stringify(await res.json())
+        expect(body).toContain('Please ship it.')
+        expect(body).not.toContain('"receipt"')
+        expect(body).not.toContain(WORDS)
+      }
+      const backlog = await as(async () => until(await openStream('/team/stream', {}), 'event: backlog'))
+      expect(backlog).toContain('Please ship it.')
+      expect(backlog).not.toContain(WORDS)
     }
-    const byMod = await asMod({ id: 'notes', grants: [] }, async () => withReceipts([message]))
-    expect(byMod[0]).not.toHaveProperty('receipt')
     expect(await withReceipts([message])).toEqual([message])
   })
 
@@ -174,39 +227,28 @@ describe('receipts in the group chat (CHAT-22)', () => {
   })
 
   it("sends the receipt down the user's stream once Seti stored it, and never down the EA's", async () => {
-    const open = async (auth?: Record<string, string>) => {
-      const res = await sendRaw('GET', '/team/stream', undefined, auth)
-      const body: ReadableStream<Uint8Array> | null = res.body
-      const reader = body?.getReader()
-      if (reader === undefined) {
-        throw new Error('no stream')
-      }
-      await reader.read()
-      return reader
-    }
-    const until = async (reader: ReadableStreamDefaultReader<Uint8Array>, needle: string) => {
-      const decoder = new TextDecoder()
-      let text = ''
-      while (!text.includes(needle)) {
-        const chunk = await reader.read()
-        if (chunk.done) {
-          break
-        }
-        text += decoder.decode(chunk.value)
-      }
-      await reader.cancel()
-      return text
-    }
-    const [user, ea] = [await open(), await open(EA_AUTH)]
+    const [user, ea] = [await openStream(), await openStream('/team/stream', EA_AUTH)]
     const { id } = await sent()
-    const lines = (await until(user, 'event: receipt')).split('\n')
-    const data = lines.slice(lines.indexOf('event: receipt') + 1).find((line) => line.startsWith('data:'))
-    const message = JSON.parse(data?.replace(/^data: ?/, '') ?? '{}') as TeamMessage
+    const message = eventData(await until(user, 'event: receipt'), 'receipt') as TeamMessage
     expect(message.id).toBe(id)
     expect(message.receipt?.words).toBe(WORDS)
     await postTeamMessage({ kind: 'user' }, 'a public line after it')
     const seen = await until(ea, 'a public line after it')
     expect(seen).not.toContain('event: receipt')
     expect(seen).not.toContain(WORDS)
+  })
+
+  it('opens a stream with receipts already stored, from the newest, after a catch-up and after a reset', async () => {
+    const anchor = await postTeamMessage({ kind: 'user' }, 'before the flood')
+    const flood = { author_kind: 'user' as const, author_task_id: null, author_handle: null, mentions: [] }
+    for (let i = 0; i < 501; i++) {
+      await teamMessages.insert({ ...flood, text: `flood ${String(i)}` })
+    }
+    const { id } = await sent()
+    const opening = async (url: string, name: string) =>
+      find(eventData(await until(await openStream(url), `event: ${name}`), name) as TeamMessage[], id)?.receipt
+    expect((await opening('/team/stream', 'backlog'))?.words).toBe(WORDS)
+    expect((await opening(`/team/stream?after=${String(id - 1)}`, 'backlog'))?.words).toBe(WORDS)
+    expect((await opening(`/team/stream?after=${String(anchor.message.id)}`, 'reset'))?.words).toBe(WORDS)
   })
 })

@@ -107,7 +107,11 @@ function TeamEntry({ input, queued, at }: { input: TeamInput; queued: boolean; a
           {input.kind === 'broadcast' && <span className="font-normal text-muted-foreground"> to every agent</span>}
         </span>
         {input.receipt !== undefined && (
-          <UserWordsChip messageId={input.message_id} known={{ receipt: input.receipt, citedAt: at }} to="this agent" />
+          <UserWordsChip
+            messageId={input.message_id}
+            known={{ receipt: input.receipt, citedAt: input.receipt.cited_at ?? at }}
+            to="this agent"
+          />
         )}
         <StateBadge input={input} queued={queued} />
       </div>

@@ -1,5 +1,5 @@
 import type { UserWordsAck, UserWordsReceipt } from '@seti/shared'
-import { Bot, CheckCheck, Clock, Quote, type LucideIcon } from 'lucide-react'
+import { Bot, CheckCheck, Clock, ListChecks, Quote, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { RelativeTime } from '@/components/RelativeTime'
 import { PlainMessage } from '@/components/requests/PlainWords'
@@ -22,24 +22,30 @@ function Section({ icon: Icon, label, children }: { icon: LucideIcon; label: Rea
   )
 }
 
-/** The user's own words: the message whole, or the options picked and what the user wrote. */
+/**
+ * What the user gave: the options picked, which the agent wrote, apart from the words the user
+ * typed, and the names of attached files.
+ */
 function UserPart({ receipt }: { receipt: UserWordsReceipt }) {
   const picked = receipt.picked ?? []
+  const said = <RelativeTime iso={receipt.said_at} />
+  const files = receipt.files ?? []
   return (
-    <Section
-      icon={Quote}
-      label={
-        <>
-          You wrote <RelativeTime iso={receipt.said_at} />
-        </>
-      }
-    >
-      {picked.length > 0 && <p className="break-words text-foreground">You picked: {picked.join(', ')}</p>}
-      {receipt.words !== '' && <PlainMessage text={receipt.words} clamp />}
-      {receipt.files !== undefined && receipt.files.length > 0 && (
-        <p className="break-words text-meta text-muted-foreground">Files: {receipt.files.join(', ')}</p>
+    <>
+      {picked.length > 0 && (
+        <Section icon={ListChecks} label={<>You picked (the agent&apos;s options) {said}</>}>
+          <p className="break-words text-foreground" data-testid="user-words-picked">
+            {picked.join(', ')}
+          </p>
+        </Section>
       )}
-    </Section>
+      {(receipt.words !== '' || picked.length === 0) && (
+        <Section icon={Quote} label={<>You wrote {said}</>}>
+          <PlainMessage text={receipt.words} clamp />
+          {files.length > 0 && <p className="break-words text-meta text-muted-foreground">Files: {files.join(', ')}</p>}
+        </Section>
+      )}
+    </>
   )
 }
 
