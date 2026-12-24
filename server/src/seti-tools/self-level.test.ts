@@ -67,7 +67,8 @@ describe('the Self level', () => {
     )
     const own = Object.keys(ON_ONE_AGENT).length + READS_SETI.length
     const asks = REQUEST_TOOLS.length + OPINION_TOOLS.length
-    expect(names).toHaveLength(EVERY_AGENT.length + asks + KNOWLEDGE_TOOLS.length + own + 1)
+    expect(names).toHaveLength(EVERY_AGENT.length + asks + KNOWLEDGE_TOOLS.length + own + 2)
+    expect(names).toContain('read_team_chat')
     expect(names).toContain('request_change')
     expect(names).toContain('propose_knowledge')
     expect(names).toContain('post_team_chat')

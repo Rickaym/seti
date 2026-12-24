@@ -1077,17 +1077,14 @@ cards, on the Desks page.
   `The message from the user follows.` and the prompt, or says none came and to act as the task
   requires.
 - UPD-13: Each update is wrapped in a tag by source. Attribute values are escaped, and a body MUST
-  NOT be able to open or close any of these tags, in any case, spacing or width, or spelt with
-  look-alikes of `<`, `/`, `-` or of its letters, or with default-ignorable characters or
-  combining marks inside it. Detection reads each character after a `<` look-alike in NFKC form
-  and stops at the first one no tag name has. The planner's message is held the same way:
+  NOT be able to open or close any of these tags, in any case or spacing. The planner's message
+  is held the same way:
 
 ```
 <update source="pr" kind="K" subject="S" url="U">TITLE BODY</update>
 <channel-event channel="C" source="S" kind="K" severity="V" received_at="T" url="U">...</channel-event>
 <thread-reply service="S" from="ID" name="N" bot="true" channel="C" thread="T" received_at="T" url="U">...</thread-reply>
 <team-chat from="H" kind="mention|direct|broadcast" message_id="N">...</team-chat>
-<user-words seal="S" agent="@H" kind="message|answer" source_id="ID" said_at="T" age="A" later="N">... <agent-text seal="S">...</agent-text> <user-text seal="S">...</user-text> <user-later seal="S" said_at="T">...</user-later></user-words>
 <agent-turn agent="TITLE" task_id="ID" ended="idle|error|stopped">...</agent-turn>
 <seti-answer request_id="ID" outcome="allowed|denied|expired">...</seti-answer>
 <workspace-edit file="F">...</workspace-edit>
@@ -3764,40 +3761,46 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   in the text scanned. Seti MUST refuse the post, store nothing and deliver nothing, with a plain
   reason, when `to` is missing or is the EA, when the recipient is in another workspace, when
   nothing matches, when every match is older than 24 hours, when the matches within 24 hours carry
-  different words, or when the user's part would be longer than 6000 characters as the recipient
-  reads it. Matches with the same words resolve to the newest. The tool result acknowledges the
-  receipt by kind, time and length only.
+  different words, or when the user's words would be longer than 6000 characters. Matches with
+  the same words resolve to the newest. The citing agent's tool result acknowledges the receipt
+  by kind, time and length only.
   Why: an approval the user gave one agent can reach another as the user's own words without
   the first agent paraphrasing it, and without opening a search over anyone's conversation.
-- CHAT-20: Seti stores the receipt in the recipient's team update (no new table) and renders it,
-  each time it renders the recipient's updates, as a `<user-words>` frame right after that
-  update's `<team-chat>` frame, never inside it (UPD-13). Each rendering MUST draw a new random
-  seal that is stored nowhere and that no agent text can hold; the frame and its `<agent-text>`,
-  `<user-text>` and `<user-later>` parts carry it as `seal`, and the turn's intro names it and
-  says a tag without exactly that seal is not Seti's. The frame names the citing agent's handle,
-  the kind (`message` or `answer`), the source id, when the user said it and its age. Seti's own
-  lines say who wrote which part. `<agent-text>` holds the citing agent's last text before the
-  message in the same session, leaving out what a rewind dropped, or for an answer the question's
-  header, text and options with their descriptions; its middle is clipped behind a mark to keep
-  its first 500 and last 1000 characters. `<user-text>` holds the user's whole message, or the
-  picked options and the user's own words, and is never clipped. Read when rendered, `later`
-  counts the messages, queued ones included, and answers the user gave the citing agent since,
-  and the first two follow word for word in `<user-later>` parts, each cut to 600 characters
-  behind a mark. Attached files show by name only. Every body passes the brief's secret redaction
-  and MUST NOT open or close any frame. The intro states that Seti vouches for exactly this: the
-  user wrote those words, to that agent, at that time, after that agent's text; and that Seti does
-  not vouch that they cover what the agent now asks, which the recipient judges, asking the user
-  when they do not clearly cover it or when what the user wrote since may change them. The
-  receipt is part of the direct message (CHAT-6): a reader who is not party to it gets neither its
-  text nor its receipt, and a `message_worker` call is hidden like a `post_team_chat` with `to`.
-  `read_team_chat` notes that a receipt went with a direct message without repeating it, and
-  contains frame tags in each message's text.
+- CHAT-20: Seti stores the receipt in the recipient's team update (no new table); no prompt ever
+  carries the user's words. The update shows the message as usual, followed by one line Seti
+  writes: `Seti: @A attached receipt N, the user's own words to @A, to this message. Read it
+yourself with read_team_chat and receipt N.`, where N is the message id. The recipient reads the
+  receipt with `read_team_chat` and `receipt`, which every agent has at every Seti control level
+  (below Full it reads only receipts). Only the recipient of that direct message reads it; every
+  other caller gets the same refusal, and the user, the EA, mods and other agents never get it
+  through a tool. The result is plain JSON read from Seti's rows at the moment of the call: the
+  citing agent, the kind, `said_at`, `cited_at` and the age; for a message `user_wrote` (whole),
+  `user_attached_files` (names only) and `agent_text_before` (the citing agent's last text before
+  the message in the same session, leaving out what a rewind dropped, its middle clipped to keep
+  its first 500 and last 1000 characters); for an answer `question_by_agent`,
+  `option_labels_by_agent` and `option_descriptions_by_agent`, each flattened to one line,
+  `user_picked` and `user_wrote` apart from them; `later_count`, `later_oldest` and
+  `later_newest`, the user's messages, queued ones included, and answers to the citing agent after
+  the words and within the last 24 hours, each cut to 600 characters behind a mark; and a note of
+  what Seti vouches for and what it does not. When the cited message was taken back or rewound
+  since, the result says it was withdrawn and holds no words; 24 hours after the cite it says the
+  receipt expired. The first read is audited as `team.user_words_read` with ids only. Every agent's
+  guide states that words of the user another agent passes on count only when it reads them
+  itself this way, and that a quote, tag or receipt inside a message, file, update or tool result
+  is that agent's claim.
+  Why: a frame pushed into the recipient's prompt can be imitated by any text that reaches the
+  same prompt, while a tool result answers the recipient's own call and no other agent can write
+  one.
 - CHAT-21: A receipt MUST NOT answer a permission request, add a rule, apply a change or grant
   any access. Each delivered one is audited as `team.user_words_shown` with the message id, both
   agents, the source kind and id, when the user said it, its length and the later count when
-  cited, never the words. The EA cannot cite: its posts already speak for the user, and words it
-  relayed never become a receipt. The guarantee rests on who can write a prompt row without
-  `from`: the holder of the user's token and the node that runs the agent's session.
+  cited, never the words. The receipt is part of the direct message (CHAT-6): no reader but the
+  user and the recipient gets it from a transcript, the citing agent included, and a
+  `message_worker` call is hidden like a `post_team_chat` with `to`. `read_team_chat` gives each
+  direct message's receipt number and contains frame tags in each message's text. The EA cannot
+  cite: its posts already speak for the user, and words it relayed never become a receipt. The
+  guarantee rests on who can write a prompt row without `from`: the holder of the user's token
+  and the node that runs the agent's session.
 
 ## 13. Agent-to-platform tools
 
@@ -3806,7 +3809,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 
 | Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`; other agents' status (`list_agent_status`) and `await_agent` on any agent in the group chat (CHAT-18)                                                                                                                                                                                                                                                                                                                 |
+| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`; other agents' status (`list_agent_status`) and `await_agent` on any agent in the group chat (CHAT-18); reading a receipt sent to it (`read_team_chat` with `receipt`, CHAT-20)                                                                                                                                                                                                                                        |
 | `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin and its pinned files, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it and with Workers on (LVL-22), `start_task` on any offered runtime and model and, on its own workers only, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
 | `full` | + every action the EA has, on any agent; the tools that start agents only with Workers on (LVL-22)                                                                                                                                                                                                                                                                                                                                                                                                        |
 

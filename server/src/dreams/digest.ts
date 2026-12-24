@@ -1,8 +1,8 @@
 import { rowEvents, type DigestKind, type MessageRow, type RuntimeEvent, type TaskInput } from '@seti/shared'
 import { messages } from '../db.js'
 import { digestByRow, toolName } from '../digest.js'
-import { tagAttribute } from '../frame-tags.js'
 import { redactCredentials, redactSecrets } from '../scrub.js'
+import { tagAttribute } from '../update-frames.js'
 
 /** The most characters a dream's digest holds (`dream_digest`). */
 const DIGEST_CHARS = 40_000

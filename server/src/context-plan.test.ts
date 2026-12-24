@@ -53,6 +53,7 @@ describe('an agent on a custom model with a 64k window', () => {
         'ask_question',
         'ask_secret',
         'get_task',
+        'read_team_chat',
         'request_change',
         'send_file',
         'set_status',

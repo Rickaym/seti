@@ -84,6 +84,14 @@ async function receipts(sent: readonly SentDirect[]): Promise<Map<number, UserWo
 
 export const taskInputs = {
   receipts,
+  /** Marks the receipt on team message `messageId` read by its recipient; false if it already was. */
+  markReceiptRead: async (taskId: string, messageId: number, at: string): Promise<boolean> =>
+    (
+      await sql`UPDATE task_message
+        SET payload = jsonb_set(payload::jsonb, '{receipt,read_at}', to_jsonb(${at}::text))::text
+        WHERE task_id = ${taskId} AND kind = 'input' AND ${TEAM_MESSAGE(messageId)}
+          AND (payload::json -> 'receipt') IS NOT NULL AND (payload::json -> 'receipt' ->> 'read_at') IS NULL`
+    ).count > 0,
   /** The newest `limit` waiting updates; without `held`, only those an automatic turn takes. */
   pending: async (taskId: string, limit: number, held = true): Promise<TaskInput[]> =>
     newest(taskId, limit, { held, readable: false }),

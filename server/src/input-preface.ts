@@ -1,9 +1,6 @@
-import type { TaskInput } from '@seti/shared'
-import { frameContext } from './receipt-later.js'
 import { taskInputs } from './store/inputs.js'
 import type { PrefacedTurn, TurnPreface } from './turn-prompt.js'
 import { describeInput } from './update-frames.js'
-import { userWordsIntro } from './user-words-frame.js'
 
 const PREFACE_INPUTS = 20
 
@@ -45,11 +42,6 @@ const AGENT_INTRO = [
 
 const SETI_INTRO = 'The user answered changes you asked for with request_change:'
 
-const teamIntro = (team: readonly TaskInput[], seal: string) =>
-  team.some((input) => input.source === 'team' && input.receipt !== undefined)
-    ? `${TEAM_INTRO}\n\n${userWordsIntro(seal)}`
-    : TEAM_INTRO
-
 /**
  * Updates the agent has not read yet, for the start of its next turn. The ones held for the
  * user's next message go only with a turn that takes them.
@@ -67,17 +59,15 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
   const agents = pending.filter((input) => input.source === 'agent')
   const answers = pending.filter((input) => input.source === 'seti' && input.kind !== 'back')
   const back = pending.filter((input) => input.source === 'seti' && input.kind === 'back')
-  const context = await frameContext(team)
-  const described = (inputs: readonly TaskInput[]) => inputs.map((input) => describeInput(input, context))
   const sections = [
-    ...(prs.length === 0 ? [] : [INTRO, ...described(prs)]),
-    ...(team.length === 0 ? [] : [teamIntro(team, context.seal), ...described(team)]),
-    ...(edits.length === 0 ? [] : [WORKSPACE_INTRO, ...described(edits)]),
-    ...(events.length === 0 ? [] : [CHANNEL_INTRO, ...described(events)]),
-    ...(replies.length === 0 ? [] : [THREAD_INTRO, ...described(replies)]),
-    ...(agents.length === 0 ? [] : [AGENT_INTRO, ...described(agents)]),
-    ...(answers.length === 0 ? [] : [SETI_INTRO, ...described(answers)]),
-    ...described(back),
+    ...(prs.length === 0 ? [] : [INTRO, ...prs.map(describeInput)]),
+    ...(team.length === 0 ? [] : [TEAM_INTRO, ...team.map(describeInput)]),
+    ...(edits.length === 0 ? [] : [WORKSPACE_INTRO, ...edits.map(describeInput)]),
+    ...(events.length === 0 ? [] : [CHANNEL_INTRO, ...events.map(describeInput)]),
+    ...(replies.length === 0 ? [] : [THREAD_INTRO, ...replies.map(describeInput)]),
+    ...(agents.length === 0 ? [] : [AGENT_INTRO, ...agents.map(describeInput)]),
+    ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
+    ...back.map(describeInput),
   ]
   return { text: sections.join('\n\n'), count: pending.length }
 }

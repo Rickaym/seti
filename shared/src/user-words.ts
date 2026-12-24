@@ -7,7 +7,7 @@ export const CITE_PART_MIN_CHARS = 4
 const CITE_MAX_CHARS = 300
 /** How old the user's words may be when an agent cites them. */
 export const CITE_MAX_AGE_MS = 24 * 60 * 60_000
-/** The longest the user's words may be as the recipient reads them; they are never cut. */
+/** The longest the user's words may be in a receipt; they are never cut. */
 export const USER_TEXT_CHARS = 6000
 /** How much of the start and of the end of the citing agent's own text a receipt shows. */
 const CITED_HEAD_CHARS = 500
@@ -23,10 +23,11 @@ export const userWordsCite = z
   .max(CITE_MAX_CHARS)
   .describe(
     "Exact words from one of the user's own messages to you, or from the user's answer to one of your " +
-      "questions, in the last 24 hours. Seti shows the other agent the user's whole message word for word, " +
-      'its time, your text just before it and what the user wrote to you since, copied from its own records, ' +
-      "so it reads the user's words and not yours. Use it when the other agent needs the approval the user " +
-      'already gave you. Under 4 characters it must be the whole message. Only with to, never to ea.',
+      'questions, in the last 24 hours. Seti keeps a receipt that the other agent reads itself with ' +
+      "read_team_chat: the user's whole message word for word, its time, your text just before it and what " +
+      "the user wrote to you since, from Seti's own records, so it reads the user's words and not yours. Use " +
+      'it when the other agent needs the approval the user already gave you. Under 4 characters it must be ' +
+      'the whole message. Only with to, never to ea.',
   )
 
 /** One option of a question, as the agent offered it. */
@@ -66,6 +67,8 @@ export interface UserWordsReceipt {
   question?: UserWordsQuestion
   /** How many messages and answers the user gave the agent after these words, when cited. */
   later: number
+  /** When the recipient first read it with read_team_chat. */
+  read_at?: string
 }
 
 /** What the citing agent learns of the receipt it attached: that it went, and which words. */
@@ -75,17 +78,9 @@ export interface UserWordsAck {
   characters: number
 }
 
-/** The user's part of a receipt as `<user-text>` holds it: the message, or the picks and words. */
-export function userTextOf(receipt: Pick<UserWordsReceipt, 'kind' | 'words' | 'picked'>): string {
-  if (receipt.kind === 'message') {
-    return receipt.words
-  }
-  const picked = receipt.picked ?? []
-  return [
-    ...(picked.length === 0 ? [] : [`picked: ${picked.join(' | ')}`]),
-    ...(receipt.words === '' ? [] : [`wrote: ${receipt.words}`]),
-  ].join('\n')
-}
+/** How many characters of the user's own words a receipt holds: the message, or picks and words. */
+export const receiptLength = (receipt: Pick<UserWordsReceipt, 'words' | 'picked'>): number =>
+  receipt.words.length + (receipt.picked ?? []).reduce((sum, label) => sum + label.length, 0)
 
 /** The citing agent's text, its middle clipped behind a mark; clipping twice changes nothing. */
 export function citedText(text: string): string {

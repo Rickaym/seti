@@ -124,6 +124,7 @@ describe('the Seti control level', () => {
       'ask_secret',
       'list_agent_status',
       'await_agent',
+      'read_team_chat',
     ])
     const before = await setupKey(task)
     await setTaskSetiControl(task, 'full')

@@ -1464,32 +1464,35 @@ per hour, until you write to them (CHAT-18).
 
 An agent can attach `cite` to a direct message to another agent of the same workspace to show it
 an approval you gave the first agent (CHAT-19). The agent names your words with a short excerpt;
-Seti copies the whole message from its own records and refuses when nothing, or more than one
+Seti finds the whole message in its own records and refuses when nothing, or more than one
 different message, matches. Only words you typed to that agent in this Seti, or an answer you gave
 one of its questions in Seti, in the last 24 hours, count: never messages from the EA, other
 agents, mods or desks, history an import copied in, retries, messages you took back or rewound,
 a handover brief, answers the EA relayed or Away gave, or an MCP server's questions.
 
-The recipient reads them in a `<user-words>` frame beside the message, with the agent's own text
-before them labelled as the agent's, and the first two messages you wrote to that agent since,
-word for word, so a later "stop" shows (CHAT-20). Those later messages reach the recipient even
-though the citing agent did not choose them. Each rendering of the frame carries a fresh random
-seal that only Seti knows, and the recipient is told that a frame without it is not Seti's, so an
-agent cannot forge one in its own text. The frame tells the recipient that Seti vouches only that
-you wrote those words to that agent at that time, and that whether they cover what it is now
-asked is for it to judge and to ask you about.
+The words never travel in the message. The recipient gets the message with one line from Seti
+naming the receipt, and reads the receipt itself with `read_team_chat`, which every agent has for
+this at every Seti control level (CHAT-20). The result comes from Seti's rows at the moment of
+that call: your words whole, when you said them, the citing agent's own text before them, the
+question and its options for an answer, and the oldest and newest of the messages you wrote to
+that agent since, so a later "stop" shows. Those later messages reach the recipient even though
+the citing agent did not choose them. Words you took back or rewound since read as withdrawn, and
+a receipt expires 24 hours after the cite. Only the recipient can read it; the citing agent, other
+agents, mods and the EA cannot, and every agent's guide says that words of yours passed on by
+another agent count only when it reads them this way. Seti first tried a frame pushed into the
+recipient's prompt and dropped it, because any text that reaches the same prompt can imitate a
+frame, while a tool result answers the recipient's own call.
 
 A receipt never answers a permission request, adds a rule or grants access; your rules and your
 own Allow still decide every call. The audit records each delivered receipt as
-`team.user_words_shown` with ids, times and the length, never the words, and a reader who is not
-party to the direct message sees neither the message nor its receipt (CHAT-21). The citing agent
-only gets an acknowledgement.
+`team.user_words_shown` and its first read as `team.user_words_read`, with ids, times and the
+length, never the words (CHAT-21).
 
 The guarantee is only as strong as the rule that a prompt without `from` is yours. Two things can
 write one: whoever holds your user token, since it acts as you, and the node that runs an agent's
 session, which writes the prompt rows it is told to send. Keep the token as you keep a password.
-Agent rows in Gemini transcripts are not yet covered by the hiding of direct messages from
-readers who are not party to them.
+Tool calls in Gemini transcripts that carry a direct message are not yet hidden from readers who
+are not party to it.
 
 ## Settings in an agent's folders
 

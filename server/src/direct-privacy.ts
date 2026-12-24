@@ -107,6 +107,13 @@ const directInput = (row: MessageRow): (TaskInput & { source: 'team'; message_id
 
 const withoutReceipt = ({ receipt: _receipt, ...input }: TeamInput): TeamInput => input
 
+/** A row a party to the message may see, without a receipt: only the recipient reads that. */
+function receiptless(row: MessageRow): MessageRow {
+  return row.kind === 'input' && row.payload.source === 'team' && row.payload.receipt !== undefined
+    ? { ...row, payload: withoutReceipt(row.payload) }
+    : row
+}
+
 /** An update with what a direct message said left out: its title, its body and any receipt. */
 const hiddenInput = (input: TaskInput): TaskInput => ({
   ...(input.source === 'team' ? withoutReceipt(input) : input),
@@ -198,7 +205,7 @@ async function inputOthers(rows: readonly MessageRow[]): Promise<Map<number, Exc
 /**
  * The rows of one task's transcript as the reader may see them: the user and the task itself
  * see them all; anyone else sees `[direct message hidden]` for a direct message it is not party
- * to.
+ * to, and no receipt on one it is party to.
  */
 export async function hideDirect(
   taskId: string,
@@ -218,7 +225,7 @@ export async function hideDirect(
       return row
     }
     const party = mark.kind === 'input' ? inputs.get(mark.id) : mark.other
-    return party !== undefined && sees(reader, party, handle) ? row : hidden(row)
+    return party !== undefined && sees(reader, party, handle) ? receiptless(row) : hidden(row)
   })
 }
 
@@ -240,5 +247,7 @@ export async function hiddenIds(
   reader: TranscriptReader = transcriptReader(),
 ): Promise<Set<number>> {
   const shown = await hideDirect(taskId, rows, reader)
-  return new Set(shown.filter((row, index) => row !== rows[index]).map((row) => row.id))
+  const isHidden = (row: MessageRow, index: number) =>
+    row !== rows[index] && (row.kind !== 'input' || row.payload.body === DIRECT_HIDDEN)
+  return new Set(shown.filter(isHidden).map((row) => row.id))
 }

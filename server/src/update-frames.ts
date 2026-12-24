@@ -40,6 +40,9 @@ export function containTags(text: string, tags: readonly string[]): string {
   return text.replace(new RegExp(`<([\\s/]*(?:${names}))(?![a-z-])`, 'gi'), '&lt;$1')
 }
 
+/** Text that can neither open nor close any frame. */
+export const containFrames = (text: string): string => containTags(text, FRAME_TAGS)
+
 /** A frame whose attributes are escaped and whose body cannot close it or fake another frame. */
 export function tagged(tag: string, attributes: Record<string, string | undefined>, body: string): string {
   const attrs = Object.entries(attributes).flatMap(([name, value]) =>
@@ -67,11 +70,20 @@ function directReply(from: string): string {
   return `\n\nOnly you, ${from} and the user see this. Answer privately: start a chat.md append with the line \`direct ${handle}\`, or post_team_chat with to.`
 }
 
+/** Seti's line under a direct message that carries a receipt: where to read the user's words. */
+function receiptLine(input: TeamInput): string {
+  if (input.receipt === undefined) {
+    return ''
+  }
+  const id = String(input.message_id)
+  return `\n\nSeti: @${input.receipt.handle} attached receipt ${id}, the user's own words to @${input.receipt.handle}, to this message. Read it yourself with read_team_chat and receipt ${id}.`
+}
+
 const describeTeam = (input: TeamInput) =>
   tagged(
     'team-chat',
     { from: input.subject, kind: input.kind, message_id: String(input.message_id) },
-    `${clip(input.body)}${input.kind === 'direct' ? directReply(input.subject) : ''}`,
+    `${clip(input.body)}${input.kind === 'direct' ? directReply(input.subject) : ''}${receiptLine(input)}`,
   )
 
 const describeWorkspace = (input: WorkspaceInput) => tagged('workspace-edit', { file: input.subject }, clip(input.body))

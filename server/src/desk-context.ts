@@ -1,7 +1,6 @@
 import type { DeskAuthor, DeskDefinition } from '@seti/shared'
 import { getDesk } from './desks.js'
-import { containTags } from './frame-tags.js'
-import { tagged } from './update-frames.js'
+import { containTags, tagged } from './update-frames.js'
 
 const BRIEF_TAG = 'desk-brief'
 

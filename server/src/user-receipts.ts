@@ -6,8 +6,8 @@ import {
   oneLine,
   rowEvents,
   splitHandover,
+  receiptLength,
   USER_TEXT_CHARS,
-  userTextOf,
   withoutHidden,
   type TeamMessage,
   type UserWordsAck,
@@ -15,7 +15,6 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
-import { containFrames } from './frame-tags.js'
 import { HttpError } from './http.js'
 import { redactCredentials, redactSecrets } from './scrub.js'
 import { teamMembers } from './store/team.js'
@@ -38,7 +37,7 @@ export const CITE_REFUSALS = {
     "No message or answer the user gave you contains those words. Quote the user's own words exactly; " +
     "words the EA relayed, other agents' messages, imported history and updates cannot be cited. Nothing was sent.",
   old: "The user's words that match are older than 24 hours, so they cannot be cited. Ask the user again; nothing was sent.",
-  long: `That message of the user is longer than ${String(USER_TEXT_CHARS)} characters as the other agent would read it, and a receipt carries all of it or nothing. Nothing was sent.`,
+  long: `That message of the user is longer than ${String(USER_TEXT_CHARS)} characters, and a receipt carries all of it or nothing. Nothing was sent.`,
 } as const
 
 const ambiguous = (count: number) =>
@@ -197,7 +196,7 @@ export async function citeFor(author: TeamAuthor, to: Recipient, excerpt: string
   const found = pick(await candidates(citing.id, now()), excerpt, Date.now())
   const handle = (await teamMembers.get(citing.id))?.handle ?? citing.id
   const receipt = await receiptOf(found, { taskId: citing.id, handle })
-  if (containFrames(userTextOf(receipt)).length > USER_TEXT_CHARS) {
+  if (receiptLength(receipt) > USER_TEXT_CHARS) {
     throw new HttpError(409, CITE_REFUSALS.long)
   }
   return receipt
@@ -210,18 +209,16 @@ export function refusePublicCite(cite: string | undefined): void {
   }
 }
 
-const lengthOf = (receipt: UserWordsReceipt) => userTextOf(receipt).length
-
 /** What the citing agent learns: that the receipt went, of which kind and time, and its length. */
 export const receiptAck = (receipt: UserWordsReceipt): UserWordsAck => ({
   kind: receipt.kind,
   said_at: receipt.said_at,
-  characters: lengthOf(receipt),
+  characters: receiptLength(receipt),
 })
 
 /** A receipt delivered is audited with ids, times and its length, never the user's words. */
 export async function auditReceipt(message: TeamMessage, to: TaskRecipient, receipt: UserWordsReceipt): Promise<void> {
-  const length = lengthOf(receipt)
+  const length = receiptLength(receipt)
   const what = receipt.kind === 'message' ? 'message' : 'answer'
   await audit.record({
     actor: 'agent',
