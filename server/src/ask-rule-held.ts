@@ -91,13 +91,16 @@ export async function askRuleHolds(
  */
 const usersOwnRule = (ref: string) => ref.startsWith('rule:') || ref.startsWith('inherited:user:')
 
+/** Whether a rule is one the user keeps in Seti, global or the agent's own. */
+const storedRule = (ref: string) => ref.startsWith('rule:')
+
 const claudeCall = (call: { tool: string; input: Record<string, unknown>; id: string }) =>
   policyCall(claudeToolCall(call.id, call.tool, call.input))
 
-/** How the agent's rules alone decide a call, no classifier; `own` keeps only the user's allows. */
-async function decidedByRules(task: Task, call: PolicyCall, own = false) {
+/** How the agent's rules alone decide a call, no classifier; `keeps` picks the allows it reads. */
+async function decidedByRules(task: Task, call: PolicyCall, keeps: (ref: string) => boolean = () => true) {
   const all = sourcedRules(await ruleSources(task))
-  const rules = own ? all.filter((rule) => rule.behavior !== 'allow' || usersOwnRule(rule.ref)) : all
+  const rules = all.filter((rule) => rule.behavior !== 'allow' || keeps(rule.ref))
   const ctx = {
     mode: 'ask' as const,
     rules,
@@ -111,8 +114,23 @@ async function decidedByRules(task: Task, call: PolicyCall, own = false) {
 
 /** Whether an allow rule of the user's own (`usersOwnRule`) lets the call, as Seti reads it, run. */
 export async function userRuleAllowsCall(task: Task, call: PolicyCall): Promise<boolean> {
-  const { decision } = await decidedByRules(task, call, true)
+  const { decision } = await decidedByRules(task, call, usersOwnRule)
   return decision.verdict === 'allow' && decision.step === 'allow-rule'
+}
+
+/**
+ * The text of the Allow rule the user keeps in Seti that lets a Claude Code tool call run, as
+ * Seti reads it, or null: deny, review and ask rules of every source still win, as for the call.
+ */
+export async function storedRuleAllowing(
+  task: Task,
+  call: { tool: string; input: Record<string, unknown>; id: string },
+): Promise<string | null> {
+  const { rules, decision } = await decidedByRules(task, claudeCall(call), storedRule)
+  if (decision.verdict !== 'allow' || decision.step !== 'allow-rule') {
+    return null
+  }
+  return rules.find((one) => one.ref === decision.rule && storedRule(one.ref))?.text ?? null
 }
 
 /** Whether an allow rule of the user's own lets a Claude Code tool call run unasked. */

@@ -57,3 +57,32 @@ export function takeUserAllowed(taskId: string, callId: string): boolean {
   userAllowed.delete(key)
   return at !== undefined && Date.now() - at <= KEEP_MS
 }
+
+/** Calls an Allow rule the user keeps in Seti let run, by task and call id, with that rule. */
+const ruleAllowed = new Map<string, { rule: string; at: number }>()
+
+/** Notes the user's Allow rule that lets this call run, so its server's confirmation can say yes. */
+export function noteRuleAllowed(taskId: string, callId: string, rule: string): void {
+  const now = Date.now()
+  for (const [key, entry] of ruleAllowed) {
+    if (now - entry.at > KEEP_MS) {
+      ruleAllowed.delete(key)
+    }
+  }
+  if (callId !== '') {
+    ruleAllowed.set(keyOf(taskId, callId), { rule, at: now })
+  }
+}
+
+/** Forgets the rule noted for a call the runtime asks about after all, as no rule of its ran it. */
+export function dropRuleAllowed(taskId: string, callId: string): void {
+  ruleAllowed.delete(keyOf(taskId, callId))
+}
+
+/** The user's Allow rule that let this call run, or null; it answers one confirmation only. */
+export function takeRuleAllowed(taskId: string, callId: string): string | null {
+  const key = keyOf(taskId, callId)
+  const entry = ruleAllowed.get(key)
+  ruleAllowed.delete(key)
+  return entry !== undefined && Date.now() - entry.at <= KEEP_MS ? entry.rule : null
+}

@@ -1,7 +1,7 @@
 import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 import type { NodeAnswer, NodeAsk, Task, ToolCall } from '@seti/shared'
 import { audit } from './audit.js'
-import { noteAllowedCall } from './call-allowed.js'
+import { dropRuleAllowed, noteAllowedCall } from './call-allowed.js'
 import { chatgptHostsFor } from './codex-chatgpt.js'
 import { decideRuledCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
@@ -113,6 +113,8 @@ export const turnAnswers = {
   ): Promise<NodeAnswer<'permission.ask'>> => {
     // The node handed on the runtime's own options, without their signal.
     const asked = { ...(options as Omit<AskOptions, 'signal'>), signal }
+    // The runtime asks, so no rule of its own ran the call and none answers its server's question.
+    dropRuleAllowed(taskId, asked.toolUseID)
     const review = await reviewAsked(await taskOf(taskId), { tool, id: asked.toolUseID, input }, signal)
     const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
     if (result.behavior === 'allow') {

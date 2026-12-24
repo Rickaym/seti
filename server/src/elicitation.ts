@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mcpElicitation, type ElicitAnswer, type McpElicitationAsk, type NodeAnswer } from '@seti/shared'
 import { audit } from './audit.js'
 import { answerIfAway, askKey } from './away-answers.js'
-import { takeUserAllowed } from './call-allowed.js'
+import { takeRuleAllowed, takeUserAllowed } from './call-allowed.js'
 import { elicitForm, questionsOf, contentOf, type ElicitForm } from './elicitation-form.js'
 import { askServerQuestions } from './questions.js'
 import { recordAck } from './request-acks.js'
@@ -41,22 +41,38 @@ async function refused(taskId: string, ask: McpElicitationAsk, reason: 'secret' 
   return { action: 'decline', note: NOTES[reason](ask.server) }
 }
 
+/** Why Seti said yes for the user: their Allow in a request, or an Allow rule they keep in Seti. */
+type Basis = { basis: 'user_allow' } | { basis: 'user_rule'; rule: string }
+
+const BECAUSE: Record<Basis['basis'], string> = {
+  user_allow: 'as the user allowed this call',
+  user_rule: "as the user's Allow rule allows this tool",
+}
+
 /** Accepts a plain confirmation of a call the user allowed in Seti, which was their yes to it. */
 async function confirmedByAllow(
   taskId: string,
-  ask: McpElicitationAsk,
-  form: ElicitForm,
-  call: { id: string; tool: string },
+  { ask, form, call }: { ask: McpElicitationAsk; form: ElicitForm; call: { id: string; tool: string } },
+  basis: Basis,
 ): Promise<ElicitAnswer> {
   await audit.record({
     actor: 'system',
     kind: 'mcp.confirmation_answered',
     subject_type: 'task',
     subject_id: taskId,
-    summary: `Confirmed ${call.tool} to the ${ask.server} MCP server, as the user allowed this call`,
-    detail: { server: ask.server, tool: call.tool, call_id: call.id, basis: 'user_allow' },
+    summary: `Confirmed ${call.tool} to the ${ask.server} MCP server, ${BECAUSE[basis.basis]}`,
+    detail: { server: ask.server, tool: call.tool, call_id: call.id, ...basis },
   })
   return { action: 'accept', content: form.kind === 'confirm' && form.field !== null ? { [form.field]: form.yes } : {} }
+}
+
+/** The user's yes to the one running call, from their Allow in a request or their own rule. */
+function basisOf(taskId: string, callId: string): Basis | null {
+  if (takeUserAllowed(taskId, callId)) {
+    return { basis: 'user_allow' }
+  }
+  const rule = takeRuleAllowed(taskId, callId)
+  return rule === null ? null : { basis: 'user_rule', rule }
 }
 
 /** Puts the server's question to the user, waiting at most the request timeout. */
@@ -110,9 +126,11 @@ async function askUser(
 
 /**
  * Seti's answer to a question an MCP server asks during one of the agent's calls. A plain
- * confirmation of the one running call the user allowed in a request is accepted on that Allow,
- * once; a secret or a form Seti cannot show is declined; anything else goes to the user, and
- * nothing that asks for input is ever accepted without them.
+ * confirmation of the one running call of that server is accepted once when the user allowed
+ * that call in a request, or when an Allow rule they keep in Seti (global or the agent's own)
+ * let it run unasked, as Seti noted when the call was decided; never on a built-in or inherited
+ * rule, a mode or Away alone. A secret or a form Seti cannot show is declined; anything else goes
+ * to the user, and nothing that asks for input is ever accepted without them.
  */
 export async function answerElicitation(taskId: string, raw: unknown, signal: AbortSignal): Promise<ElicitAnswer> {
   const ask = mcpElicitation.parse(raw)
@@ -121,8 +139,9 @@ export async function answerElicitation(taskId: string, raw: unknown, signal: Ab
     return refused(taskId, ask, form.kind)
   }
   const call = callOf(ask)
-  if (form.kind === 'confirm' && call !== null && takeUserAllowed(taskId, call.id)) {
-    return confirmedByAllow(taskId, ask, form, call)
+  const basis = form.kind === 'confirm' && call !== null ? basisOf(taskId, call.id) : null
+  if (call !== null && basis !== null) {
+    return confirmedByAllow(taskId, { ask, form, call }, basis)
   }
   return askUser(taskId, { ask, form, callId: call?.id ?? `elicit-${randomUUID()}` }, signal)
 }
