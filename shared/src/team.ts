@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { clientSendId } from './client-send.js'
 import type { TaskStatus } from './tasks.js'
+import type { UserWordsReceipt } from './user-words.js'
 
 export const TEAM_AUTHOR_KINDS = ['user', 'ea', 'task', 'mod'] as const
 export type TeamAuthorKind = (typeof TEAM_AUTHOR_KINDS)[number]
@@ -111,6 +112,8 @@ export interface TeamPosted {
   unknown: string[]
   /** Handles of archived agents, which get nothing until restored. */
   archived: string[]
+  /** The user's words Seti attached to a direct message, as the recipient got them. */
+  receipt?: UserWordsReceipt
 }
 
 export interface TeamMember {

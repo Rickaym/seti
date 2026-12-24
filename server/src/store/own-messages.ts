@@ -1,11 +1,13 @@
 import { TRANSCRIPT_PAGE_MAX, type OwnMessageStep } from '@seti/shared'
 import { sql } from '../db.js'
 
+/** Row `m` is in a span a rewind of the conversation dropped. */
+export const REWOUND_AWAY = sql`EXISTS (SELECT 1 FROM task_rewind r WHERE r.task_id = m.task_id
+  AND m.id BETWEEN r.prompt_message_id AND r.last_message_id AND r.restore <> 'code' AND r.state <> 'refused')`
+
 /** The user's own prompts as the transcript shows them: no automatic turns, resends or folds. */
 const OWN_MESSAGE = sql`m.kind = 'prompt' AND (m.payload::json ->> 'auto') IS DISTINCT FROM 'true'
-  AND (m.payload::json ->> 'retry') IS DISTINCT FROM 'true'
-  AND NOT EXISTS (SELECT 1 FROM task_rewind r WHERE r.task_id = m.task_id
-    AND m.id BETWEEN r.prompt_message_id AND r.last_message_id AND r.restore <> 'code' AND r.state <> 'refused')`
+  AND (m.payload::json ->> 'retry') IS DISTINCT FROM 'true' AND NOT ${REWOUND_AWAY}`
 
 export type OwnCursor = { before: number; after?: undefined } | { after: number; before?: undefined }
 

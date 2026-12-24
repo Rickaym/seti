@@ -15,6 +15,9 @@ import {
   teamFileInput,
   teamMemberInput,
   teamPostInput,
+  type TeamMessage,
+  userWordsCite,
+  type UserWordsReceipt,
 } from '@seti/shared'
 import { z } from 'zod'
 import { accountLimits } from '../account-limits-read.js'
@@ -34,6 +37,7 @@ import { resourceSampler } from '../resources.js'
 import { sessionService } from '../sessions.js'
 import { auditEvents } from '../store/audit.js'
 import { eaUsage } from '../store/ea-usage.js'
+import { taskInputs } from '../store/inputs.js'
 import { policyShadow } from '../store/policy-shadow.js'
 import { teamSearch } from '../store/search.js'
 import { teamMessages } from '../store/team.js'
@@ -48,19 +52,39 @@ const FIND_LIMIT = 20
 const SESSION_PAGE = 20
 const SESSION_SCAN = 200
 
+/** A receipt as a reader of the chat sees it: whose conversation it came from, without ids. */
+const receiptView = ({ task_id: _taskId, handle, ...receipt }: UserWordsReceipt) => ({
+  copied_by_seti_from: `@${handle}`,
+  ...receipt,
+})
+
+/** The receipt Seti attached to each of these direct messages, from the recipient's own update. */
+async function receiptsOf(list: readonly TeamMessage[]) {
+  const sent = list.flatMap(({ id, to_task_id: to }) => (to === null ? [] : [{ id, to_task_id: to }]))
+  return taskInputs.receipts(sent)
+}
+
 const readTeamChat = setiTool({
   name: 'read_team_chat',
   description:
-    'Read the Seti group chat, where the user, the EA and the agents talk; agents mention each other with @handles. Newest last. A message with `to` is a direct message only you, that member and the user see.',
+    'Read the Seti group chat, where the user, the EA and the agents talk; agents mention each other with @handles. Newest last. A message with `to` is a direct message only you, that member and the user see; ' +
+    "user_words on one is Seti's own copy of the user's words its author cited, read from Seti's records.",
   input: { limit: z.number().int().min(1).max(TEAM_LIMIT_MAX).default(30) },
-  run: async ({ limit }, ctx) =>
-    (await teamMessages.list({ kind: 'task', taskId: ctx.caller.id }, limit)).map((message) => ({
-      id: message.id,
-      author: authorLabel(message),
-      ...(isDirect(message) ? { to: recipientLabel(message), direct: true } : {}),
-      at: message.created_at,
-      text: message.text,
-    })),
+  run: async ({ limit }, ctx) => {
+    const list = await teamMessages.list({ kind: 'task', taskId: ctx.caller.id }, limit)
+    const receipts = await receiptsOf(list)
+    return list.map((message) => {
+      const receipt = receipts.get(message.id)
+      return {
+        id: message.id,
+        author: authorLabel(message),
+        ...(isDirect(message) ? { to: recipientLabel(message), direct: true } : {}),
+        at: message.created_at,
+        text: message.text,
+        ...(receipt === undefined ? {} : { user_words: receiptView(receipt) }),
+      }
+    })
+  },
 })
 
 const findInTeamChat = setiTool({
@@ -87,8 +111,9 @@ const postTeamChat = setiTool({
   input: {
     text: teamPostInput.shape.text,
     to: teamPostInput.shape.to.describe("One recipient's @handle, or @ea, for a direct message."),
+    cite: userWordsCite.optional(),
   },
-  run: async ({ text, to }, ctx) => postTeamMessage({ kind: 'task', taskId: ctx.caller.id }, text, { to }),
+  run: async ({ text, to, cite }, ctx) => postTeamMessage({ kind: 'task', taskId: ctx.caller.id }, text, { to, cite }),
 })
 
 const sendFile = setiTool({

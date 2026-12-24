@@ -1433,6 +1433,23 @@ and nothing of an agent you muted. An agent that started another gets that agent
 message and error even at Off. Agents that wait on each other stop at the cap on automatic turns
 per hour, until you write to them (CHAT-18).
 
+## The user's words passed between agents
+
+An agent can attach `cite` to a direct message to another agent of the same workspace to show it
+an approval you gave the first agent (CHAT-19). The agent names your words with a short excerpt;
+Seti copies the whole message from its own records and refuses when nothing, or more than one
+different message, matches. Only words you typed to that agent, or an answer you gave one of its
+questions in Seti, in the last 24 hours, count: never messages from the EA, other agents, mods or
+desks, retries, messages you took back or rewound, answers the EA relayed or Away gave, or an MCP
+server's questions. The recipient reads them in a `<user-words>` frame beside the message, with
+the agent's own text before them labelled as the agent's (CHAT-20). The frame tells the recipient
+that Seti vouches only that you wrote those words to that agent at that time, and that whether
+they cover what it is now asked is for it to judge and to ask you about. A receipt never answers
+a permission request, adds a rule or grants access; your rules and your own Allow still decide
+every call. The audit records each receipt as `team.user_words_shown` with ids, times and the
+length, never the words, and a reader who is not party to the direct message sees neither the
+message nor its receipt (CHAT-21).
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,

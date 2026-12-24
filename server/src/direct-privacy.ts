@@ -1,4 +1,4 @@
-import { isClaudeRow, type MessageRow, type TaskInput } from '@seti/shared'
+import { isClaudeRow, type MessageRow, type TaskInput, type TeamInput } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { codexBlocks, codexHidden, DIRECT_HIDDEN, type Block } from './direct-codex.js'
 import { HttpError } from './http.js'
@@ -104,10 +104,19 @@ function blockOther(block: Block): Other {
 const directInput = (row: MessageRow): (TaskInput & { source: 'team'; message_id: number }) | null =>
   row.kind === 'input' && row.payload.source === 'team' && row.payload.kind === 'direct' ? row.payload : null
 
+const withoutReceipt = ({ receipt: _receipt, ...input }: TeamInput): TeamInput => input
+
+/** An update with what a direct message said left out: its title, its body and any receipt. */
+const hiddenInput = (input: TaskInput): TaskInput => ({
+  ...(input.source === 'team' ? withoutReceipt(input) : input),
+  title: DIRECT_HIDDEN,
+  body: DIRECT_HIDDEN,
+})
+
 /** Hides what a direct message said: its text and every string in the tool calls carrying it. */
 function hidden(row: MessageRow): MessageRow {
   if (row.kind === 'input') {
-    return { ...row, payload: { ...row.payload, title: DIRECT_HIDDEN, body: DIRECT_HIDDEN } }
+    return { ...row, payload: hiddenInput(row.payload) }
   }
   if (!isClaudeRow(row)) {
     return codexHidden(row, { marked: (block) => blockOther(block) !== null, field: hideField })

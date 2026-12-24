@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { DeliveryTiming } from './channel-delivery.js'
 import type { EaNoticeSeverity } from './ea.js'
+import type { UserWordsReceipt } from './user-words.js'
 
 /** What a task does with updates from outside the conversation: wake, hold or drop them. */
 export const INPUT_MODES = ['wake', 'queue', 'off'] as const
@@ -58,6 +59,8 @@ export interface TeamInput extends InputBase {
   source: 'team'
   kind: 'mention' | 'direct' | 'broadcast'
   message_id: number
+  /** The user's own words to the sending agent, which Seti attached to a direct message. */
+  receipt?: UserWordsReceipt
 }
 
 /** An edit to a file of the task's Seti workspace that Seti did not apply; subject is the file. */
