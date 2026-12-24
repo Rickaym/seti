@@ -10,6 +10,7 @@ import {
 import { awayNow } from './away-answers.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
+import { callWaitsOn } from './question-calls.js'
 import { changeRequests } from './store/change-requests.js'
 import { permissionRequests } from './store/permissions.js'
 import { questions } from './store/questions.js'
@@ -79,16 +80,49 @@ function stallLine(taskId: string): string | null {
   return source === undefined ? null : (own?.get(source) ?? null)
 }
 
+/** A question group behind a reason line: its id and when the agent asked it. */
+interface ReasonGroup {
+  id: string
+  asked_at: string
+}
+
+/** The question groups behind each task's reason line at its last refresh, none for another cause. */
+const reasons = new Map<string, readonly ReasonGroup[]>()
+
+/** The question groups the task's reason line comes from; undefined before its first refresh here. */
+export const reasonGroupsOf = (taskId: string): readonly ReasonGroup[] | undefined => reasons.get(taskId)
+
+const groupsOf = (asked: readonly Question[]): ReasonGroup[] =>
+  [...new Map(asked.map((question) => [question.group_id, question.created_at]))].map(([id, at]) => ({
+    id,
+    asked_at: at,
+  }))
+
+/**
+ * The open questions that hold the agent: those a call waits on, and every one once its turn has
+ * ended, since it then cannot go on without the answers.
+ */
+async function blockingQuestions(taskId: string): Promise<Question[]> {
+  const open = await questions.openList(taskId)
+  if (open.length === 0 || (await tasks.status(taskId)) !== 'running') {
+    return open
+  }
+  return open.filter(callWaitsOn)
+}
+
 /** Each task's refreshes in order, so an older reason line never lands after a newer one. */
 const refreshing = new Map<string, Promise<string | null>>()
 
 async function refresh(taskId: string): Promise<string | null> {
+  const permission = permissionLine(await permissionRequests.pending(taskId))
+  const asked = permission === null ? await blockingQuestions(taskId) : []
   const blocked =
-    permissionLine(await permissionRequests.pending(taskId)) ??
-    questionLine(await questions.openList(taskId)) ??
+    permission ??
+    questionLine(asked) ??
     ((await awayNow()) === null ? changeLine(await changeRequests.pending(taskId)) : null) ??
     (await restartCuts.held(taskId)) ??
     stallLine(taskId)
+  reasons.set(taskId, groupsOf(asked))
   if (await tasks.setBlocked(taskId, blocked)) {
     publish(taskId, { type: 'blocked', blocked })
   }
@@ -96,9 +130,9 @@ async function refresh(taskId: string): Promise<string | null> {
 }
 
 /**
- * Sets the task's reason line from what it waits on: a permission request first, then its open
- * questions, then a change the agent asked for unless Away shelves it, then restarts that keep
- * cutting it off, else a stall.
+ * Sets the task's reason line from what it waits on: a permission request first, then the open
+ * questions that hold it, then a change the agent asked for unless Away shelves it, then restarts
+ * that keep cutting it off, else a stall.
  * A change tells the task's views, and a new reason pushes a needs-you notification.
  */
 export async function refreshBlocked(taskId: string): Promise<string | null> {
@@ -143,11 +177,16 @@ export async function clearStalls(source: StallSource): Promise<void> {
   }
 }
 
-/** A new turn tries again what an MCP sign-in held up, so its stall goes until it asks again. */
-export function clearStallsOnTurnStart(): void {
+/**
+ * A turn's start and end decide whether its open questions hold it, so both refresh the reason
+ * line. A new turn also tries again what an MCP sign-in held up, so that stall goes.
+ */
+export function refreshOnTurnChange(): void {
   onAnyTaskEvent((taskId, event) => {
-    if (event.type === 'status' && event.status === 'running' && stalls.get(taskId)?.has('mcp') === true) {
-      inBackground('stalls', async () => setStall(taskId, 'mcp', null))
+    if (event.type !== 'status') {
+      return
     }
+    const signIn = event.status === 'running' && stalls.get(taskId)?.has('mcp') === true
+    inBackground('stalls', async () => (signIn ? setStall(taskId, 'mcp', null) : refreshBlocked(taskId)))
   })
 }

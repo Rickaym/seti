@@ -1141,8 +1141,12 @@ interrupted only for that.
   turns, agents `waiting` for a usage limit (TURN-22) or for disk space (RES-35) and proposals that
   hold no agent MUST NOT enter it. Starting to wait and an automatic continue send no push and no
   EA notice.
-- ATT-4: `blocked` is the first non-empty of: pending permission request; open questions; pending
-  change request; resume hold (RES-8); stall.
+- ATT-4: `blocked` is the first non-empty of: pending permission request; open questions that hold
+  the agent; pending change request; resume hold (RES-8); stall. An open question holds the agent
+  while a call waits on its group (a secret's, an MCP server's, or an ask that waits for its
+  answers), and every open question holds it once its turn is not running. An agent that works on
+  while no call waits on its open questions is not blocked. Seti works the line out again when a
+  turn starts and when it ends.
 
 | Cause                     | Reason line                                                                        | Clears when                    |
 | ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
@@ -1158,8 +1162,9 @@ interrupted only for that.
 | Prose question (`asking`) | `Asked in its reply`                                                               | any turn starts                |
 
 - ATT-5: A turn with no runtime output for `stall_after` is a stall, checked every `stall_check`.
-  Time the agent waited on a request to the user MUST NOT count. Every stall MUST surface through Needs
-  you; there is no other place an agent waits.
+  Time the agent waited on a request to the user MUST NOT count; a question counts as waited on
+  only while a call waits on it. Every stall MUST surface through Needs you; there is no other
+  place an agent waits.
 - ATT-40: A resting agent's open PR is forgotten when no poll saw it change (a push, a review, a
   comment, a check result or its state) and the agent ended no turn for 3 days, or for 1 day while
   its checks fail or a review or comment from others came after the agent's last turn. A resting
@@ -1224,7 +1229,10 @@ interrupted only for that.
 - ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
   status that needs the user, a new reason line, or agents left interrupted at startup, only to
   known push service hosts over HTTPS. It MUST be skipped when the agent's notifications are muted or it is archived, the state was already
-  notified, the EA carries the agent, or the router did not return `push`.
+  notified, the EA carries the agent, or the router did not return `push`. A reason line from open
+  questions pushes once per question group, when the agent first enters Needs you for it: a
+  refresh, a restart, or leaving and entering Needs you again sends no second push for that group,
+  and a group asked before a restart counts as told. A failed turn pushes as its own news.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
   workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its

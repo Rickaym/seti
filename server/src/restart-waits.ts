@@ -5,6 +5,7 @@ import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { grantOnce } from './permission-grants.js'
+import { questionCalls } from './question-calls.js'
 import { expireGroup, expireCallBoundLeftovers } from './questions.js'
 import { BACKGROUND_NOTE } from './restart-resume.js'
 import { runTurn } from './runner.js'
@@ -29,6 +30,7 @@ export const isLateRequest = (requestId: string) => lateRequests.has(requestId)
  * separate node still waits on, stay with their call, which the node sends again.
  */
 export async function keepLeftoverRequests(asked: ReadonlySet<string> = new Set()): Promise<void> {
+  questionCalls.nodeWaits(asked)
   await expireCallBoundLeftovers(asked)
   for (const question of await questions.openList()) {
     if (!asked.has(question.group_id)) {

@@ -17,6 +17,7 @@ import { audit } from './audit.js'
 import { answerIfAway, askKey } from './away-answers.js'
 import { tasks } from './db.js'
 import { askBeingAnswered } from './node-link.js'
+import { questionCalls } from './question-calls.js'
 import { stoppingForRestart } from './restart-state.js'
 import { redactSecrets } from './scrub.js'
 import { questions, type NewQuestion } from './store/questions.js'
@@ -94,8 +95,21 @@ interface Waiter {
   resolve: (result: PermissionResult) => void
 }
 
-/** Calls waiting for the user, by question group. */
-const waiting = new Map<string, Waiter>()
+const calls = new Map<string, Waiter>()
+
+/** Calls waiting for the user, by question group, as the blocked rule reads them too. */
+const waiting = {
+  get: (groupId: string): Waiter | undefined => calls.get(groupId),
+  has: (groupId: string): boolean => calls.has(groupId),
+  set: (groupId: string, waiter: Waiter): void => {
+    calls.set(groupId, waiter)
+    questionCalls.wait(groupId)
+  },
+  delete: (groupId: string): void => {
+    calls.delete(groupId)
+    questionCalls.end(groupId)
+  },
+}
 
 /** The waiting call of the group, or undefined when no session waits on it any more. */
 export const waiterOf = (groupId: string): Waiter | undefined => waiting.get(groupId)

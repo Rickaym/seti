@@ -157,7 +157,7 @@ import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
 import { subdomainProxy } from './subdomain-proxy.js'
-import { clearStallsOnTurnStart } from './task-blocked.js'
+import { refreshOnTurnChange } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { startToolsReach } from './tools-reach.js'
 import { registerLinkPreface } from './turn-prompt.js'
@@ -398,7 +398,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   onAnyTaskEvent(notifyStatusEvent)
   onAnyTaskEvent(watchBlocked)
   onTurnEnd(statusLineTurnEnded)
-  clearStallsOnTurnStart()
+  refreshOnTurnChange()
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
   watchOpenSandboxIdle((taskId) => {
