@@ -1,6 +1,6 @@
 import type { TerminalRef } from '@seti/shared'
 import { House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -37,11 +37,17 @@ interface SubTabProps {
   onClose: () => void
 }
 
-/** A terminal's tab; the shown one carries its own Close, so it is clear which shell it ends. */
+/** A terminal's tab; the shown one scrolls into view and carries its own Close for its shell. */
 function SubTab({ terminal, selected, hint, onPick, onClose }: SubTabProps) {
   const home = terminal.task === null
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (selected) {
+      box.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [selected])
   return (
-    <span className="relative flex shrink-0">
+    <span ref={box} className="relative flex shrink-0">
       <Hint slow text={hint}>
         <button
           type="button"
@@ -129,6 +135,8 @@ interface AgentTerminalBarProps {
   where: ShellWhere | null
   /** A phone's bar, which folds more of the shown terminal's actions into its menu. */
   narrow: boolean
+  /** Inside a header that draws the row, so the bar adds no edge or padding of its own. */
+  inline?: boolean
   on: TerminalBarActions
 }
 
@@ -136,7 +144,8 @@ interface AgentTerminalBarProps {
  * The agent's terminals, then the home folder's, as sub-tabs, then one plus that starts either;
  * the shown terminal's actions sit at the end.
  */
-export function AgentTerminalBar({ agent, mine, homes, current, where, narrow, on }: AgentTerminalBarProps) {
+export function AgentTerminalBar(props: AgentTerminalBarProps) {
+  const { agent, mine, homes, current, where, narrow, inline = false, on } = props
   const [editing, setEditing] = useState<string | null>(null)
   const tab = (terminal: TerminalRef, hint: string) =>
     editing === terminal.id ? (
@@ -167,7 +176,12 @@ export function AgentTerminalBar({ agent, mine, homes, current, where, narrow, o
       />
     )
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1 typing:not-focus-within:hidden">
+    <div
+      className={cn(
+        'flex items-center gap-1',
+        inline ? 'min-w-0 flex-1' : 'shrink-0 border-b border-border px-2 py-1 typing:not-focus-within:hidden',
+      )}
+    >
       <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1 overflow-x-auto p-px">
         {mine.map((terminal) => tab(terminal, `In ${agent ?? 'the agent'}'s folder`))}
         {mine.length > 0 && homes.length > 0 && <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />}

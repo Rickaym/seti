@@ -1,7 +1,8 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { agentHeader } from './support/calm-header.js'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { runCommand } from './support/frame.js'
 import { expectHint } from './support/hint.js'
@@ -85,6 +86,91 @@ test('the Terminal button stays in a narrow header beside an open drawer', async
   expect(shown.x).toBeGreaterThanOrEqual(header.x)
   expect(shown.x + shown.width).toBeLessThanOrEqual(header.x + header.width)
   await expect(panelTab(page, 'Terminal')).toBeVisible()
+})
+
+/** The panel's one header: the row that holds its view switcher. */
+const panelHeader = (page: Page) => agentPanel(page).getByRole('tablist', { name: 'Panel tabs' }).locator('xpath=..')
+
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox()
+  if (box === null) {
+    throw new Error('the element is not laid out')
+  }
+  return box
+}
+
+test('with Terminal shown the panel keeps one header, where terminals are added, renamed and closed', async ({
+  page,
+}) => {
+  await page.goto(`/#agents/${await seedIdleAgent(unique('One header'))}`)
+  await button(page, 'Terminal').click()
+  await expectTab(page, 'Terminal')
+  const panel = agentPanel(page)
+  const row = panelHeader(page)
+  for (const view of ['Files', 'Terminal'] as const) {
+    await expect(panelTab(page, view)).toHaveText('')
+  }
+  await expectHint(page, panelTab(page, 'Terminal'), 'Terminal (Ctrl+`)')
+  const resting = await boxOf(row)
+  await expect(row.getByRole('button', { name: 'New terminal' })).toBeVisible()
+
+  for (const name of ['Home', 'Home 2', 'Home 3']) {
+    await newShell(page, row, 'Home')
+    await expect(terminalTabs(page).last()).toHaveText(name)
+  }
+  await expect(row.getByRole('tablist', { name: 'Terminals' }).getByRole('tab')).toHaveCount(3)
+  await run(panel, 'echo one-header-$((2+2))')
+  await expect(screenOf(panel)).toContainText('one-header-4')
+  const [shown, screen] = await Promise.all([boxOf(row), boxOf(panel.locator('.xterm'))])
+  expect(shown.height, 'the header keeps its height').toBeCloseTo(resting.height, 0)
+  expect(screen.y - (shown.y + shown.height), 'no second row stands under the header').toBeLessThan(24)
+
+  await row.getByRole('button', { name: 'More terminal actions' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const name = row.getByRole('textbox', { name: 'Terminal name' })
+  await expect(name).toBeVisible()
+  expect((await boxOf(row)).height, 'renaming keeps the row one line').toBeCloseTo(resting.height, 0)
+  await name.fill('build')
+  await name.press('Enter')
+  await expect(name).toHaveCount(0)
+  await expect(terminalTabs(page)).toHaveText(['Home', 'Home 2', 'build'])
+
+  await row.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(terminalTabs(page)).toHaveText(['Home', 'Home 2'])
+  await panelTab(page, 'Terminal').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(panelTab(page, 'Processes')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(panelTab(page, 'Files')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expectTab(page, 'Files')
+  await expect(row.getByText('Files', { exact: true })).toBeVisible()
+  await expect(row.getByRole('tablist', { name: 'Terminals' })).toHaveCount(0)
+})
+
+test("a narrow panel's header scrolls its many terminals and keeps New and the actions in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 })
+  await page.goto(`/#agents/${await seedIdleAgent(unique('Many terminals'))}`)
+  await button(page, 'Terminal').click()
+  await expectTab(page, 'Terminal')
+  const row = panelHeader(page)
+  const resting = await boxOf(row)
+  for (let shell = 0; shell < 6; shell += 1) {
+    await newShell(page, row, 'Home')
+  }
+  await expect(terminalTabs(page)).toHaveCount(6)
+  const strip = row.getByRole('tablist', { name: 'Terminals' })
+  expect(await strip.evaluate((node) => node.scrollWidth > node.clientWidth), 'the tabs scroll').toBe(true)
+  expect((await boxOf(row)).height).toBeCloseTo(resting.height, 0)
+  await expect(terminalTabs(page).last()).toHaveAttribute('aria-selected', 'true')
+  const [tabs, picked] = await Promise.all([boxOf(strip), boxOf(terminalTabs(page).last())])
+  expect(picked.x + picked.width, 'the shown terminal scrolls into view').toBeLessThanOrEqual(tabs.x + tabs.width + 0.5)
+  const panel = await boxOf(agentPanel(page))
+  for (const name of ['New terminal', 'More terminal actions', 'Close panel']) {
+    const shown = await boxOf(row.getByRole('button', { name }))
+    expect(shown.x + shown.width, name).toBeLessThanOrEqual(panel.x + panel.width + 0.5)
+  }
+  await page.screenshot({ path: test.info().outputPath('panel-header-overflow.png') })
 })
 
 test('the palette offers Terminal only on an open agent, and no New terminal', async ({ page }) => {

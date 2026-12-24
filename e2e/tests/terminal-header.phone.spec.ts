@@ -1,6 +1,6 @@
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { agentHeader } from './support/calm-header.js'
-import { agentPanel, expectTab, terminalTabs } from './support/calm-panel.js'
+import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
 import { newShell } from './support/drawer-terminal.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -30,6 +30,13 @@ test("on a phone Terminal leads the agent's actions and opens the Terminal tab w
 
   await newShell(page, panel, 'Home')
   await expect(terminalTabs(page)).toHaveText(['Home'])
+  const bar = panel.locator('[data-slot="page-bar"]')
+  await expect(bar.getByRole('tablist', { name: 'Panel tabs' })).toBeVisible()
+  await expectTouchTarget(panelTab(page, 'Files'))
+  const strip = panel.getByRole('tablist', { name: 'Terminals' })
+  const [head, tabs] = await Promise.all([bar.boundingBox(), strip.locator('xpath=../..').boundingBox()])
+  const headEnd = (head?.y ?? 0) + (head?.height ?? 0)
+  expect(Math.abs((tabs?.y ?? 0) - headEnd), 'the terminals take the one row under the bar').toBeLessThanOrEqual(1)
   await expectTouchTarget(panel.getByRole('button', { name: 'More terminal actions' }))
   await run(panel, 'echo phone-header-$((3+3))')
   await expect(screenOf(panel)).toContainText('phone-header-6')
