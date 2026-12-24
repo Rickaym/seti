@@ -1,3 +1,4 @@
+import { plainLine, withoutHidden } from '@seti/shared'
 import { isSlackTs, slackTime } from '../sources/refs.js'
 
 /** One Slack message as the agent gets it. */
@@ -12,12 +13,25 @@ export interface SlackMessage {
 /** The most of an answer Seti parses; a longer thread is cut to its first messages anyway. */
 const ANSWER_CHARS = 256 * 1024
 
+/** The most messages one read asks for and Seti parses, counted from the start of the thread. */
+export const MESSAGE_LIMIT = 100
+
 /** Reads CSV one character at a time, as RFC 4180 writes it. */
 class CsvReader {
   readonly rows: string[][] = []
   private row: string[] = []
   private field = ''
   private quoted = false
+
+  private readonly maxRows: number
+
+  constructor(maxRows: number) {
+    this.maxRows = maxRows
+  }
+
+  get full(): boolean {
+    return this.rows.length >= this.maxRows
+  }
 
   /** Takes the character at `at`; returns how many it took, two for a doubled quote. */
   take(text: string, at: number): number {
@@ -66,13 +80,13 @@ class CsvReader {
   }
 }
 
-/** The rows of a CSV text: quoted fields may hold commas, doubled quotes and line breaks. */
-export function csvRows(text: string): string[][] {
-  const reader = new CsvReader()
-  for (let at = 0; at < text.length;) {
+/** The first `maxRows` rows of a CSV text: quoted fields may hold commas, quotes and breaks. */
+export function csvRows(text: string, maxRows = Infinity): string[][] {
+  const reader = new CsvReader(maxRows)
+  for (let at = 0; at < text.length && !reader.full;) {
     at += reader.take(text, at)
   }
-  return reader.end()
+  return reader.full ? reader.rows : reader.end()
 }
 
 type Columns = Readonly<Record<string, number>>
@@ -86,7 +100,7 @@ const cell = (row: readonly string[], columns: Columns, name: string) => rawCell
 
 function authorOf(row: readonly string[], columns: Columns): string {
   const names = ['realname', 'username', 'botname', 'userid'].map((name) => cell(row, columns, name))
-  return names.find((name) => name !== '') ?? 'someone'
+  return plainLine(names.find((name) => name !== '') ?? 'someone')
 }
 
 function timeOf(row: readonly string[], columns: Columns, ts: string): string {
@@ -100,7 +114,7 @@ function timeOf(row: readonly string[], columns: Columns, ts: string): string {
  * out; an answer in any other shape gives none.
  */
 export function threadMessages(answer: string): SlackMessage[] {
-  const [header, ...rows] = csvRows(answer.slice(0, ANSWER_CHARS))
+  const [header, ...rows] = csvRows(answer.slice(0, ANSWER_CHARS), MESSAGE_LIMIT + 1)
   const columns: Columns = Object.fromEntries((header ?? []).map((name, at) => [name.trim().toLowerCase(), at]))
   if (columns.msgid === undefined || columns.text === undefined) {
     return []
@@ -110,6 +124,13 @@ export function threadMessages(answer: string): SlackMessage[] {
     if (!isSlackTs(ts)) {
       return []
     }
-    return [{ ts, author: authorOf(row, columns), at: timeOf(row, columns, ts), text: rawCell(row, columns, 'text') }]
+    return [
+      {
+        ts,
+        author: authorOf(row, columns),
+        at: timeOf(row, columns, ts),
+        text: withoutHidden(rawCell(row, columns, 'text')).text,
+      },
+    ]
   })
 }

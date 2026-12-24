@@ -13,7 +13,9 @@ export interface SlackLink {
 /** How many links of one message Seti reads; later ones are left as the user wrote them. */
 export const MAX_LINKS = 3
 
-const CANDIDATE = /https?:\/\/[^\s<>()[\]"'`|]+/gi
+const CANDIDATE = /https?:\/\/[^\s<>()[\]"'`|]{1,2000}/gi
+/** The longest conversation id Seti reads; Slack's are about eleven characters. */
+const CHANNEL_MAX = 21
 
 /** The link without punctuation that ends the sentence around it. */
 function withoutTrailing(href: string): string {
@@ -34,7 +36,13 @@ function linkOf(href: string): SlackLink | null {
   const host = slackHost(url.hostname)
   const [, archives, channel, message = ''] = url.pathname.split('/')
   const digits = /^p(\d{16})$/.exec(message)?.[1]
-  if (host === null || archives !== 'archives' || !isConversation(channel) || digits === undefined) {
+  if (
+    host === null ||
+    archives !== 'archives' ||
+    !isConversation(channel) ||
+    channel.length > CHANNEL_MAX ||
+    digits === undefined
+  ) {
     return null
   }
   const ts = `${digits.slice(0, 10)}.${digits.slice(10)}`

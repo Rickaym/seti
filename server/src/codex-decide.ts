@@ -87,12 +87,6 @@ async function readCall(call: ToolCall, ctx: PolicyContext): Promise<PolicyCall>
   return resolved.size === 0 ? given : { ...given, resolved }
 }
 
-/** Whether the user's rules for the task refuse this call outright, decided without asking anyone. */
-export async function rulesDeny(task: Task, call: ToolCall): Promise<boolean> {
-  const ctx = await contextOf(task, false)
-  return decideWithin(await readCall(call, ctx), ctx).verdict === 'deny'
-}
-
 /** A call's input as a permission request shows it: the command, the files and diff, or the input. */
 function shownInput(call: ToolCall): Record<string, unknown> {
   if (call.shell?.command !== undefined) {
@@ -128,6 +122,15 @@ function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
 /** Seti's safety checks ask even where nothing else would: a write to repository state or code. */
 const heldBySafety = (decision: Decision): Decision =>
   decision.step === 'safety' && decision.verdict === 'allow' ? { ...decision, verdict: 'ask' } : decision
+
+/**
+ * Whether a call of a server on the host would run with no one asked, as the relay decides it: a
+ * plain allow. A deny, review or ask, the host's own ask when no rule allows it included, is not.
+ */
+export async function hostCallRunsUnasked(task: Task, call: ToolCall): Promise<boolean> {
+  const ctx = await contextOf(task, false)
+  return heldBySafety(decideWithin(await readCall(call, ctx), ctx)).verdict === 'allow'
+}
 
 /** The reason line of a call that asks: its rule's, its own check's, else why nothing answered it. */
 function reasonLine(task: Task, decision: Decision, ctx: PolicyContext, rulesDecide: boolean | null): string {

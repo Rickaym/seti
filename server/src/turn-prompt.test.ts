@@ -1,6 +1,8 @@
+import { HANDOVER_TAG, handoverPreface, splitHandover } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { NextMessage } from './next-message.js'
 import { promptFor, registerLinkPreface } from './turn-prompt.js'
+import { tagged } from './update-frames.js'
 
 const scanned: string[] = []
 registerLinkPreface(async (_task, prompt) => {
@@ -32,6 +34,15 @@ describe('promptFor with a link preface', () => {
     const { text } = await promptFor('turn-prompt-task', message('slack queued'), true)
     expect(scanned).toEqual(['slack queued'])
     expect(text).toContain('<slack-message>read</slack-message>')
+  })
+
+  it('reads only what the user typed, never a brief Seti appended to a first message', async () => {
+    scanned.length = 0
+    const frame = tagged(HANDOVER_TAG, { from: 'Earlier agent', runtime: 'claude', task_id: 't1' }, 'see slack too')
+    const first = `carry on\n\n${handoverPreface('Earlier agent')}\n${frame}`
+    expect(splitHandover(first)?.prompt).toBe('carry on')
+    await promptFor('turn-prompt-task', message(first), false)
+    expect(scanned).toEqual(['carry on'])
   })
 
   it('sends the message as written when a reader fails', async () => {

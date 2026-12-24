@@ -1,4 +1,4 @@
-import type { PromptPayload } from '@seti/shared'
+import { splitHandover, type PromptPayload } from '@seti/shared'
 import type { NextMessage } from './next-message.js'
 
 /** Something that happened outside the conversation, written for the agent, and how many items. */
@@ -74,7 +74,8 @@ async function linkPrefaces(taskId: string, { prompt, from }: Pick<NextMessage, 
   if (prompt === null || from !== undefined || prompt.trimStart().startsWith('/')) {
     return []
   }
-  const found = await Promise.all(linkProviders.map(async (provider) => provider(taskId, prompt).catch(() => null)))
+  const typed = splitHandover(prompt)?.prompt ?? prompt
+  const found = await Promise.all(linkProviders.map(async (provider) => provider(taskId, typed).catch(() => null)))
   return found.filter((preface) => preface !== null)
 }
 

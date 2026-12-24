@@ -38,6 +38,7 @@ describe('slackLinksIn', () => {
       'https://acme.slack.com/archives/x/p1700000000000100',
       'https://acme.slack.com/files/C0123ABCDEF/p1700000000000100',
       'https://acme.slack.com/archives/C0123ABCDEF/p17000000000001',
+      `https://acme.slack.com/archives/C${'0'.repeat(30)}/p1700000000000100`,
     ].join(' ')
     expect(slackLinksIn(text)).toEqual([])
   })

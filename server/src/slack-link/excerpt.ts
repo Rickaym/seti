@@ -16,13 +16,22 @@ interface Kept {
   cut: boolean
 }
 
-/** The order messages are kept in: the linked one, the thread's first, then outward from the link. */
+/**
+ * The first messages to keep, up to the cap: the linked one, the thread's first, then outward
+ * from the link.
+ */
 function priority(count: number, anchor: number): number[] {
-  const order = [anchor, 0]
-  for (let step = 1; step < count; step++) {
-    order.push(anchor + step, anchor - step)
+  const order = new Set([anchor, 0])
+  for (let step = 1; step < count && order.size < EXCERPT_CAP.messages; step++) {
+    order.add(anchor + step).add(anchor - step)
   }
-  return order.filter((at, i) => at >= 0 && at < count && order.indexOf(at) === i)
+  return [...order].filter((at) => at >= 0 && at < count)
+}
+
+/** The first `max` characters of a text, never half of a surrogate pair. */
+function cutAt(text: string, max: number): string {
+  const end = max > 0 && /[\uD800-\uDBFF]/.test(text.charAt(max - 1)) ? max - 1 : max
+  return text.slice(0, end)
 }
 
 /** The messages kept within the cap, in thread order; the linked one is cut rather than left out. */
@@ -34,12 +43,14 @@ function keep(messages: readonly SlackMessage[], anchor: number): Kept[] {
     if (message === undefined || kept.length === EXCERPT_CAP.messages) {
       break
     }
-    if (message.text.length > left && kept.length > 0) {
+    const room = left - message.author.length
+    if (message.text.length > room && kept.length > 0) {
       break
     }
-    const cut = message.text.length > left
-    kept.push({ at, message: cut ? { ...message, text: message.text.slice(0, left) } : message, cut })
-    left -= Math.min(message.text.length, left)
+    const cut = message.text.length > room
+    const text = cut ? cutAt(message.text, Math.max(room, 0)) : message.text
+    kept.push({ at, message: { ...message, text }, cut })
+    left = Math.max(room - text.length, 0)
   }
   return kept.toSorted((a, b) => a.at - b.at)
 }
@@ -71,9 +82,9 @@ function frames(kept: readonly Kept[], total: number, linked: string): string[] 
  * it within the cap; null when the read found no messages.
  */
 export function excerpt(link: SlackLink, read: readonly SlackMessage[]): { text: string; count: number } | null {
-  const messages = read
-    .filter((message, i) => read.findIndex((one) => one.ts === message.ts) === i)
-    .toSorted((a, b) => a.ts.localeCompare(b.ts, 'en'))
+  const messages = [...new Map(read.map((message) => [message.ts, message])).values()].toSorted((a, b) =>
+    a.ts.localeCompare(b.ts, 'en'),
+  )
   if (messages.length === 0) {
     return null
   }

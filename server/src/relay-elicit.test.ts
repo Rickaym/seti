@@ -41,7 +41,7 @@ describe("the host relay as a server's client", () => {
   it("puts the server's confirmation to the user and returns their answer", async () => {
     const id = 'relay-elicit-task'
     await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
-    const client = await mailClient((fresh) => answerServerQuestions(fresh, id, 'mail'))
+    const client = await mailClient((fresh) => answerServerQuestions(fresh, id, 'mail', () => false))
     const sent = client.callTool({ name: 'send', arguments: {} })
     const question = await vi.waitFor(
       async () => {
@@ -54,5 +54,13 @@ describe("the host relay as a server's client", () => {
     expect(question).toMatchObject({ server: 'mail', prompt: 'Send this email?' })
     await answerQuestions({ items: [{ action: 'answer', id: question?.id ?? '', selected: ['Yes'], other: null }] })
     expect(textOf(await sent)).toContain('Server got: accept')
+  })
+
+  it('declines every question while Seti reads for itself, and asks the user nothing', async () => {
+    const id = 'relay-elicit-declined'
+    await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    const client = await mailClient((fresh) => answerServerQuestions(fresh, id, 'mail', () => true))
+    expect(textOf(await client.callTool({ name: 'send', arguments: {} }))).toContain('Server got: decline')
+    expect(await questions.openList(id)).toEqual([])
   })
 })

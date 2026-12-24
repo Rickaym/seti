@@ -45,8 +45,17 @@ describe('excerpt', () => {
     expect(long?.count).toBe(2)
     const huge = excerpt(linkTo(0), [message(0, 'y'.repeat(9000)), message(1)])
     expect(huge?.count).toBe(1)
-    expect(huge?.text).toContain(`${'y'.repeat(EXCERPT_CAP.chars)}\n${TRUNCATED}\n</slack-message>`)
-    expect(huge?.text).not.toContain('y'.repeat(EXCERPT_CAP.chars + 1))
+    const room = EXCERPT_CAP.chars - 'Person 0'.length
+    expect(huge?.text).toContain(`${'y'.repeat(room)}\n${TRUNCATED}\n</slack-message>`)
+    expect(huge?.text).not.toContain('y'.repeat(room + 1))
+  })
+
+  it('counts author names in the cap and never cuts a character in half', () => {
+    const named = excerpt(linkTo(0), [{ ...message(0, 'z'.repeat(10)), author: 'n'.repeat(EXCERPT_CAP.chars - 5) }])
+    expect(named?.text).toContain(`\n${'z'.repeat(5)}\n${TRUNCATED}`)
+    const emoji = '\u{1F600}'.repeat(EXCERPT_CAP.chars)
+    const cut = excerpt(linkTo(0), [{ ...message(0, emoji), author: 'abc' }])?.text ?? ''
+    expect(cut).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
   })
 
   it('says so when the linked message was not among those read, and gives none for an empty read', () => {

@@ -1,22 +1,20 @@
-import { idsIn, isRecord, readableSlack } from '@seti/shared'
+import { idsIn, isRecord, readableSlack, type ToolCall } from '@seti/shared'
 import { audit } from '../audit.js'
-import { rulesDeny } from '../codex-decide.js'
+import { hostCallRunsUnasked } from '../codex-decide.js'
 import { tasks } from '../db.js'
-import { callHostRead, isHostServer } from '../host-relay.js'
+import { callHostRead, hostServerPin } from '../host-relay.js'
 import { markedSlackClients } from '../mcp-marks.js'
 import { taskMcpServers } from '../mcp-selection.js'
 import { loadsUserServers } from '../runtimes/capabilities.js'
+import { mcpMarks } from '../store/mcp-host.js'
 import { slackNames } from '../store/slack-names.js'
 import type { TurnPreface } from '../turn-prompt.js'
 import { excerpt } from './excerpt.js'
 import { slackLinksIn, type SlackLink } from './links.js'
-import { threadMessages, type SlackMessage } from './messages.js'
+import { MESSAGE_LIMIT, threadMessages, type SlackMessage } from './messages.js'
 
 /** The one tool Seti calls: the Slack client's thread read, which also reads a lone message. */
 export const READ_TOOL = 'conversations_replies'
-
-/** The most messages one read asks for, counted from the start of the thread. */
-const READ_LIMIT = '100'
 
 /** How long the user's message may wait for every read together before it goes without them. */
 const DEADLINE_MS = 4000
@@ -38,18 +36,30 @@ export interface SlackLinkDeps {
   deadlineMs: number
 }
 
+/** Whether the running process started from the entry the mark pins. */
+const pinned = (mark: string | undefined, running: string | null) => mark !== undefined && mark === running
+
+/**
+ * The one server marked as the user's Slack whose mark still matches both its config entry and
+ * the entry its running process started from, enabled and open on the host for the task. With
+ * two such servers Seti cannot tell which workspace a link is in, so it reads with neither.
+ */
 async function openSlackServer(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
   if (task === undefined || !loadsUserServers(task.runtime)) {
     return null
   }
-  const marked = new Set(await markedSlackClients())
-  if (marked.size === 0) {
+  const current = new Set(await markedSlackClients())
+  if (current.size === 0) {
     return null
   }
-  const servers = await taskMcpServers(taskId, false)
-  const open = servers.find((one) => one.enabled && marked.has(one.name) && isHostServer(taskId, one.name))
-  return open?.name ?? null
+  const pins = new Map(
+    (await mcpMarks.all()).filter((row) => row.service === 'slack-client').map((row) => [row.name, row.fingerprint]),
+  )
+  const open = (await taskMcpServers(taskId, false)).filter(
+    (one) => one.enabled && current.has(one.name) && pinned(pins.get(one.name), hostServerPin(taskId, one.name)),
+  )
+  return open.length === 1 ? (open[0]?.name ?? null) : null
 }
 
 const answerText = (result: unknown): string | null => {
@@ -58,10 +68,19 @@ const answerText = (result: unknown): string | null => {
   return !failed && isRecord(first) && typeof first.text === 'string' ? first.text : null
 }
 
+/** The read as the agent's own call of the tool would be, for the user's rules to decide. */
+export const slackReadCall = (server: string, args: Record<string, unknown>): ToolCall => ({
+  callId: 'seti-slack-link',
+  kind: 'mcp',
+  name: `mcp__${server}__${READ_TOOL}`,
+  input: args,
+  mcp: { server, tool: READ_TOOL },
+})
+
+/** Reads only where the agent's own call would run unasked; otherwise the agent calls it itself. */
 async function readThread(taskId: string, server: string, args: Record<string, unknown>, signal: AbortSignal) {
   const task = await tasks.get(taskId)
-  const call = { callId: 'seti-slack-link', kind: 'mcp' as const, name: `mcp__${server}__${READ_TOOL}`, input: args }
-  if (task === undefined || (await rulesDeny(task, { ...call, mcp: { server, tool: READ_TOOL } }))) {
+  if (task === undefined || !(await hostCallRunsUnasked(task, slackReadCall(server, args)))) {
     return null
   }
   return answerText(await callHostRead(taskId, { server, tool: READ_TOOL, args }, signal))
@@ -105,9 +124,14 @@ interface Reading {
 }
 
 async function readLink({ taskId, server, signal }: Reading, link: SlackLink, deps: SlackLinkDeps) {
-  const args = { channel_id: link.channel, thread_ts: link.thread ?? link.ts, limit: READ_LIMIT }
+  const args = { channel_id: link.channel, thread_ts: link.thread ?? link.ts, limit: String(MESSAGE_LIMIT) }
   const answer = await deps.read(taskId, server, args, signal)
-  const part = answer === null ? null : excerpt(link, await readable(threadMessages(answer)))
+  const messages = answer === null ? [] : threadMessages(answer)
+  const part = excerpt(link, await readable(messages))
+  if (part !== null && signal.aborted) {
+    await auditRead(taskId, server, { link, count: messages.length, dropped: true })
+    return null
+  }
   return part === null ? null : { link, ...part }
 }
 
@@ -121,17 +145,31 @@ async function readAll(taskId: string, links: readonly SlackLink[], deps: SlackL
   return { server, parts: parts.filter((part): part is Part => part !== null) }
 }
 
+interface Read {
+  link: SlackLink
+  count: number
+  /** The server answered after the deadline, so the message went without it. */
+  dropped?: true
+}
+
 /** Records that Seti read Slack for the user's message: the server, channel and count, never text. */
-async function auditRead(taskId: string, server: string, part: Part): Promise<void> {
+async function auditRead(taskId: string, server: string, read: Read): Promise<void> {
   const title = (await tasks.get(taskId))?.title ?? taskId
-  const count = `${String(part.count)} Slack ${part.count === 1 ? 'message' : 'messages'}`
+  const count = `${String(read.count)} Slack ${read.count === 1 ? 'message' : 'messages'}`
+  const late = read.dropped === true ? ', too late to go with it' : ''
   await audit.record({
     actor: 'system',
     kind: 'task.slack_link_read',
     subject_type: 'task',
     subject_id: taskId,
-    summary: `Seti read ${count} in ${part.link.channel} with ${server} for a link in your message to "${title}"`,
-    detail: { title, server, channel: part.link.channel, messages: part.count },
+    summary: `Seti read ${count} in ${read.link.channel} with ${server} for a link in your message to "${title}"${late}`,
+    detail: {
+      title,
+      server,
+      channel: read.link.channel,
+      messages: read.count,
+      ...(read.dropped ? { dropped: true } : {}),
+    },
   })
 }
 
