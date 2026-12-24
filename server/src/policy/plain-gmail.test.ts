@@ -190,13 +190,15 @@ describe('replies, forwards and drafts', () => {
         from: 'Bo Lin <bo@example.com>',
         date: 'Mon, 1 Dec 2026',
         thread: 't1',
-        excerpt: 'Can you send the totals?\n\n> earlier text',
+        excerpt: { text: 'Can you send the totals?\n\n> earlier text', hid: false },
       }),
     }
     const plain = words('reply', { messageId: 'm1', body: 'Here they are.' }, read)
     expect(plain?.replying).toEqual({
+      kind: 'reply',
       where: 'Quarterly numbers',
       from: 'bo@example.com ("Bo Lin")',
+      fromHint: null,
       at: 'Mon, 1 Dec 2026',
       excerpt: 'Can you send the totals?',
     })
@@ -206,6 +208,26 @@ describe('replies, forwards and drafts', () => {
     expect(into?.replying).toMatchObject({ where: 'Quarterly numbers', excerpt: 'Can you send the totals?' })
     const draft = words('create_draft', { replyToMessageId: 'm1', to: ['bo@example.com'], body: 'Hi' }, read)
     expect(draft?.replying?.from).toBe('bo@example.com ("Bo Lin")')
+  })
+
+  it('answers a thread at its newest message the reads placed in it, and flags hidden text', () => {
+    const message = (from: string, text: string) => ({
+      subject: 'Re: Plan',
+      from,
+      date: null,
+      thread: 't1',
+      excerpt: { text, hid: text.includes('\u200B') },
+    })
+    const look = {
+      message: () => message('bo@example.com', 'first message'),
+      newest: () => message('cy@example.com', 'latest\u200B message'),
+    }
+    const into = words('send_message', { replyThreadId: 't1', to: ['cy@example.com'], body: 'Hi' }, look)
+    expect(into?.replying).toMatchObject({ from: 'cy@example.com', excerpt: 'latest message' })
+    expect(into?.note).toContain('Hidden characters removed here')
+    expect(into).toMatchObject({ warn: true, quick: false })
+    const named = words('send_message', { replyToMessageId: 'm1', to: ['bo@example.com'], body: 'Hi' }, look)
+    expect(named?.replying?.from).toBe('bo@example.com')
   })
 
   it('leaves the block out when no read named the message, and on a forward', () => {

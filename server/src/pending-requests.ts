@@ -7,12 +7,11 @@ import {
   type ListedChange,
   type PendingRequests,
   type PermissionRequest,
-  type RequestPlain,
   type TitledRequest,
 } from '@seti/shared'
 import { tasks } from './db.js'
 import { requestDigest } from './ea-authority.js'
-import { fromDelegate } from './ea-guard.js'
+import { forReader } from './request-reader.js'
 import { withReplacements } from './secret-again.js'
 import { heldShares } from './share-follow.js'
 import { changeRequests } from './store/change-requests.js'
@@ -30,16 +29,6 @@ const digested = async (
   rows: readonly TitledRequest<PermissionRequest>[],
 ): Promise<DigestedRequest<PermissionRequest>[]> =>
   Promise.all(rows.map(async (row) => ({ ...row, digest: await requestDigest(row) })))
-
-/**
- * A request as the EA, an agent or a mod reads it: without the message a reply answers, which
- * other people wrote and only the user's own views show.
- */
-function forDelegate<T extends PermissionRequest>(request: T): T {
-  return request.plain?.replying === undefined ? request : { ...request, plain: withoutReplying(request.plain) }
-}
-
-const withoutReplying = ({ replying: _replying, ...plain }: RequestPlain): RequestPlain => plain
 
 const listed = (rows: readonly TitledRequest<ChangeRequest>[]): ListedChange[] =>
   rows.map((row) => ({
@@ -64,9 +53,7 @@ export async function pendingRequests(taskId?: string): Promise<PendingRequests>
   return {
     questions: open,
     access: listed(await titled(access.filter((request) => mine(request.task_id)))),
-    permissions: (await digested(await titled(permissions.filter((request) => mine(request.task_id))))).map((row) =>
-      fromDelegate() ? forDelegate(row) : row,
-    ),
+    permissions: (await digested(await titled(permissions.filter((request) => mine(request.task_id))))).map(forReader),
     notes: notes.filter((note) => mine(note.proposer_task_id)).toReversed(),
     shares,
   }

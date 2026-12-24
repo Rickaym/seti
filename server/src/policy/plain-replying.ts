@@ -1,4 +1,4 @@
-import { clip, plainLine, withoutHidden, type PlainReplying } from '@seti/shared'
+import { clip, oneLine, plainLine, withoutHidden, type PlainReplying } from '@seti/shared'
 import { redactSecrets } from '../scrub.js'
 
 /** The most characters of the answered message's text a request shows. */
@@ -11,8 +11,10 @@ const AT_CHARS = 40
 
 /** What a read said of the answered message, before Seti cleans and caps it. */
 interface SeenReply {
+  kind: PlainReplying['kind']
   where: string | null
   from: string | null
+  fromHint: string | null
   at: string | null
   text: string | null
 }
@@ -24,7 +26,7 @@ interface SeenReply {
 export function excerptOf(text: string): string | null {
   const lines = redactSecrets(withoutHidden(text.replace(/\r\n?/g, '\n')).text)
     .split('\n')
-    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .map((line) => oneLine(line))
     .filter((line) => line !== '' && !line.startsWith('>'))
     .slice(0, EXCERPT_LINES)
   const excerpt = clip(lines.join('\n'), EXCERPT_CHARS)
@@ -32,16 +34,29 @@ export function excerptOf(text: string): string | null {
 }
 
 const lineOf = (text: string | null, max: number) => {
-  const line = text === null ? '' : plainLine(redactSecrets(text), max)
+  const line = text === null ? '' : plainLine(redactSecrets(withoutHidden(text).text), max)
   return line === '' ? null : line
 }
 
-/** The block a reply's request shows; null when the read named neither a sender nor any text. */
-export function replyingOf(seen: SeenReply, fallback: string): PlainReplying | null {
+const hides = (text: string | null) => text !== null && withoutHidden(text).hid
+
+/**
+ * The block a reply's request shows, and whether Seti removed hidden characters from what the
+ * read said; null when the read named neither a sender nor any text.
+ */
+export function replyingOf(seen: SeenReply, fallback: string): { replying: PlainReplying; hid: boolean } | null {
   const from = lineOf(seen.from, FROM_CHARS)
   const excerpt = seen.text === null ? null : excerptOf(seen.text)
   if (from === null && excerpt === null) {
     return null
   }
-  return { where: lineOf(seen.where, WHERE_CHARS) ?? fallback, from, at: lineOf(seen.at, AT_CHARS), excerpt }
+  const replying: PlainReplying = {
+    kind: seen.kind,
+    where: lineOf(seen.where, WHERE_CHARS) ?? fallback,
+    from,
+    fromHint: from === null ? null : lineOf(seen.fromHint, FROM_CHARS),
+    at: lineOf(seen.at, AT_CHARS),
+    excerpt,
+  }
+  return { replying, hid: [seen.where, seen.from, seen.at, seen.text].some(hides) }
 }

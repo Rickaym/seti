@@ -1,6 +1,6 @@
 import type { RuntimeEvent } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { noteGmailReads, seenMessage } from './reads.js'
+import { forgetGmailReads, newestInThread, noteGmailReads, seenMessage } from './reads.js'
 
 const started = (callId: string, tool: string, server = 'gmail'): RuntimeEvent =>
   ({
@@ -46,19 +46,43 @@ describe('noteGmailReads', () => {
     expect(seenMessage('t1', 'gmail', 'm1')).toBeNull()
   })
 
-  it("keeps the start of each message's plain text, else its snippet, and never its HTML", () => {
+  it("keeps the start of each message's text, redacted and cut, by body priority over the snippet", () => {
+    const secret = `password: ${'k'.repeat(590)}horse-battery-staple`
     const thread = {
       messages: [
         { id: 'm1', subject: 'Plan', sender: 'bo@example.com', plaintextBody: `Line one\n${'x'.repeat(900)}` },
         { id: 'm2', subject: 'Plan', sender: 'cy@example.com', snippet: 'Tom &amp; Ann&#39;s list' },
-        { id: 'm3', subject: 'Plan', sender: 'di@example.com', body: '<p>Hi</p>', snippet: 'Hi there' },
+        { id: 'm3', subject: 'Plan', sender: 'di@example.com', body: 'Intro <b>bold</b> text', snippet: 'Preheader' },
+        { id: 'm4', subject: 'Plan', sender: 'ed@example.com', body: 'Body wins', plaintextBody: 'Plain wins' },
+        { id: 'm5', subject: 'Plan', sender: 'fa@example.com', plaintextBody: secret },
+        { id: 'm6', subject: 'Plan', sender: 'gu@example.com', plaintextBody: 'Hi\u200B there' },
       ],
     }
     noteGmailReads('t4', [started('e', 'get_thread'), ended('e', JSON.stringify(thread))])
-    expect(seenMessage('t4', 'gmail', 'm1')?.excerpt).toHaveLength(600)
-    expect(seenMessage('t4', 'gmail', 'm1')?.excerpt?.startsWith('Line one\n')).toBe(true)
-    expect(seenMessage('t4', 'gmail', 'm2')?.excerpt).toBe("Tom & Ann's list")
-    expect(seenMessage('t4', 'gmail', 'm3')?.excerpt).toBe('Hi there')
+    const excerpt = (id: string) => seenMessage('t4', 'gmail', id)?.excerpt
+    expect(excerpt('m1')?.text).toHaveLength(600)
+    expect(excerpt('m1')?.text.startsWith('Line one\n')).toBe(true)
+    expect(excerpt('m2')).toEqual({ text: "Tom & Ann's list", hid: false })
+    expect(excerpt('m3')?.text).toBe('Intro bold text')
+    expect(excerpt('m4')?.text).toBe('Plain wins')
+    expect(excerpt('m5')?.text).not.toContain('kkkk')
+    expect(excerpt('m6')).toEqual({ text: 'Hi there', hid: true })
+  })
+
+  it("finds a thread's newest message by date, and forgets a task's reads on demand", () => {
+    const thread = {
+      id: 'th1',
+      messages: [
+        { id: 'th1', subject: 'Plan', from: 'bo@example.com', date: 'Mon, 1 Dec 2026 09:00:00 +0000' },
+        { id: 'm3', subject: 'Re: Plan', from: 'di@example.com', date: 'Wed, 3 Dec 2026 09:00:00 +0000' },
+        { id: 'm2', subject: 'Re: Plan', from: 'cy@example.com', date: 'Tue, 2 Dec 2026 09:00:00 +0000' },
+      ],
+    }
+    noteGmailReads('t5', [started('f', 'get_thread'), ended('f', JSON.stringify(thread))])
+    expect(newestInThread('t5', 'gmail', 'th1')?.from).toBe('di@example.com')
+    expect(newestInThread('t5', 'other', 'th1')).toBeNull()
+    forgetGmailReads('t5')
+    expect(newestInThread('t5', 'gmail', 'th1')).toBeNull()
   })
 
   it('ignores answers of calls that do not read mail', () => {

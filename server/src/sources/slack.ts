@@ -219,9 +219,15 @@ function searchMessages(text: string): FoundItem[] {
   return starts.flatMap((start, n) => searchHit(doc, start, starts[n + 1] ?? end))
 }
 
-/** The first message of a thread read as the ledger keeps it: who wrote it, when, and its lines. */
-export interface ThreadParent {
+/**
+ * The message of a thread read a reply answers, as the ledger keeps the read: `reply` for the
+ * newest reply the read showed, `start` when it showed only the thread's first message.
+ */
+export interface ThreadMessage {
+  kind: 'reply' | 'start'
   from: string | null
+  /** The writer's Slack user id, or address when the read gave no id, to tell names apart. */
+  fromHint: string | null
   at: string | null
   lines: string[]
 }
@@ -229,52 +235,66 @@ export interface ThreadParent {
 const QUOTE = /^> ?/
 const QUOTED_TWICE = /^> > ?/
 const unquoted = (line: string, mark: RegExp) => line.replace(mark, '')
-const USER_ID = /\s\([UWB][A-Z0-9]{6,20}\)$/
-const ADDRESS = /\s<[^<>\s]{1,320}>$/
+const USER_ID = /\s\(([UWB][A-Z0-9]{6,20})\)$/
+const ADDRESS = /\s<([^<>\s]{1,320})>$/
 
-/** An author as a read names it, without the address and user id that follow the name. */
-function authorOf(named: string): string | null {
-  const name = named.trim().replace(USER_ID, '').replace(ADDRESS, '').trim()
-  return name === '' ? null : name
+/** An author as a read names it: the name, and the user id or address that follows it. */
+function authorOf(named: string): { from: string | null; fromHint: string | null } {
+  const trimmed = named.trim()
+  const id = USER_ID.exec(trimmed)?.[1] ?? null
+  const rest = trimmed.replace(USER_ID, '')
+  const address = ADDRESS.exec(rest)?.[1] ?? null
+  const name = rest.replace(ADDRESS, '').trim()
+  return { from: name === '' ? null : name, fromHint: id === null ? address : `Slack user ${id}` }
 }
 
-/** The parent of a detailed thread read: `From`, `Time` and `Message TS` lines, then `>` lines. */
-function detailedParent(lines: readonly string[], start: number): ThreadParent {
-  const fromLine = lines[start + 1] ?? ''
-  const timeLine = lines[start + 2] ?? ''
-  const from = fromLine.startsWith('From: ') ? authorOf(fromLine.slice(6)) : null
+/** A detailed message whose `From` and `Time` lines stand `head` and `head + 1`, `>` lines after. */
+function detailedMessage(lines: readonly string[], head: number, body: number): Omit<ThreadMessage, 'kind'> {
+  const fromLine = lines[head] ?? ''
+  const timeLine = lines[head + 1] ?? ''
+  const author = fromLine.startsWith('From: ') ? authorOf(fromLine.slice(6)) : { from: null, fromHint: null }
   const time = timeLine.startsWith('Time: ') ? timeLine.slice(6) : null
-  const body = lines.slice(start + 4, quotedEnd(lines, start + 4)).map((line) => unquoted(line, QUOTE))
-  return { from, at: time, lines: body }
+  const text = lines.slice(body, quotedEnd(lines, body)).map((line) => unquoted(line, QUOTE))
+  return { ...author, at: time, lines: text }
+}
+
+/** A detailed thread read's newest reply when it shows them all, else its parent message. */
+function detailedAnswered(lines: readonly string[], start: number): ThreadMessage {
+  const newest = threadReplies(lines).at(-1)
+  if (newest !== undefined) {
+    return { kind: 'reply', ...detailedMessage(lines, newest.from - 3, newest.from) }
+  }
+  return { kind: 'start', ...detailedMessage(lines, start + 1, start + 4) }
 }
 
 /** The parent of a concise thread read: its author in brackets, then its `> > ` lines. */
-function conciseParent(lines: readonly string[], start: number): ThreadParent {
+function conciseParent(lines: readonly string[], start: number): ThreadMessage {
   const head = lines[start] ?? ''
-  const from = head.endsWith(']') ? authorOf(head.slice('THREAD: ['.length, -1)) : null
+  const author = head.endsWith(']') ? authorOf(head.slice('THREAD: ['.length, -1)) : { from: null, fromHint: null }
   let end = start + 1
   while (lines[end]?.startsWith('> >') === true) {
     end++
   }
   const body = lines.slice(start + 1, end).map((line) => unquoted(line, QUOTED_TWICE))
-  return { from, at: null, lines: body }
+  return { kind: 'start', ...author, at: null, lines: body }
 }
 
 /**
- * The parent message in the text of a Slack item: a whole thread read in either form, or one
- * message alone, as a channel read or a search hit keeps it, with no author or time.
+ * The message a reply answers in the text of a Slack item: a whole thread read in either form,
+ * or the thread's first message alone, as a channel read or a search keeps it, with no author.
  */
-export function threadParentIn(text: string): ThreadParent {
+export function threadMessageIn(text: string): ThreadMessage {
   const lines = text.split('\n')
   const first = lines.findIndex((line) => line !== '')
   if (lines[first] === PARENT) {
-    return detailedParent(lines, first)
+    return detailedAnswered(lines, first)
   }
   if (lines[first]?.startsWith('THREAD: [') === true) {
     return conciseParent(lines, first)
   }
   const quoted = lines.every((line) => line.startsWith('>') || line === '')
-  return { from: null, at: null, lines: quoted ? lines.map((line) => unquoted(line, QUOTE)) : lines }
+  const body = quoted ? lines.map((line) => unquoted(line, QUOTE)) : lines
+  return { kind: 'start', from: null, fromHint: null, at: null, lines: body }
 }
 
 const toolOf = (call: ToolCall): string | null =>

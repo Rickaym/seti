@@ -102,10 +102,17 @@ export interface PlainEmail {
  * cleans and caps every field on the server; the page shows it as plain text.
  */
 export interface PlainReplying {
+  /**
+   * `reply` when the read showed the message being answered, `start` when it showed only the
+   * thread's first message, which the page names as who started the thread, no more.
+   */
+  kind: 'reply' | 'start'
   /** The email thread's subject, or the Slack channel or person the thread is in. */
   where: string
   /** Who wrote the message being answered; null when the read did not say. */
   from: string | null
+  /** What tells that writer apart from another of the same name, such as a Slack user id. */
+  fromHint: string | null
   /** When it was written, as its source stated it; null when the read did not say. */
   at: string | null
   /** The first lines of its text, secrets redacted; null when the read showed none. */
@@ -193,8 +200,10 @@ const plainEmailSchema = z.object({
 }) satisfies ResponseSchema<PlainEmail>
 
 const plainReplyingSchema = z.object({
+  kind: orDefault('kind', z.enum(['reply', 'start']), 'reply'),
   where: z.string(),
   from: orDefault('from', z.string().nullable(), null),
+  fromHint: orDefault('fromHint', z.string().nullable(), null),
   at: orDefault('at', z.string().nullable(), null),
   excerpt: orDefault('excerpt', z.string().nullable(), null),
 }) satisfies ResponseSchema<PlainReplying>

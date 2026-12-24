@@ -23,37 +23,49 @@ export const MAIL_REPLY = {
   },
 }
 
-/** The thread as Slack's server answers a detailed read: the parent message, then one reply. */
-const threadAnswer = {
+const PARENT_LINES = [
+  '',
+  '=== THREAD PARENT MESSAGE ===',
+  'From: Dana Reyes <dana@example.com> (U0E2EDANA1)',
+  'Time: 2026-11-24 10:00:00 +03',
+  `Message TS: ${THREAD_TS}`,
+  '> Is the staging deploy safe to promote?',
+  '> Two checks were flaky this morning.',
+]
+
+/** A thread as Slack's server answers a detailed read: the parent message, then its replies. */
+const threadAnswer = (replies: readonly string[][]) => ({
   messages: [
+    ...PARENT_LINES,
     '',
-    '=== THREAD PARENT MESSAGE ===',
-    'From: Dana Reyes <dana@example.com> (U0E2EDANA1)',
-    'Time: 2026-11-24 10:00:00 +03',
-    `Message TS: ${THREAD_TS}`,
-    '> Is the staging deploy safe to promote?',
-    '> Two checks were flaky this morning.',
-    '',
-    '=== THREAD REPLIES (1 total) ===',
-    '',
-    '--- Reply 1 of 1 ---',
-    'From: Lee Park <lee@example.com> (U0E2ELEE01)',
-    'Time: 2026-11-24 10:05:00 +03',
-    'Message TS: 1764000300.000100',
-    '> looking now',
+    `=== THREAD REPLIES (${String(replies.length)} total) ===`,
+    ...replies.flatMap((reply, i) => ['', `--- Reply ${String(i + 1)} of ${String(replies.length)} ---`, ...reply]),
   ].join('\n'),
   pagination_info: 'There are no more messages in this thread.',
-}
+})
 
-/** A reply in a Slack thread, after the agent read the thread with Slack's own server. */
+const LEE_REPLY = [
+  'From: Lee Park <lee@example.com> (U0E2ELEE01)',
+  'Time: 2026-11-24 10:05:00 +03',
+  'Message TS: 1764000300.000100',
+  '> Both checks pass on a rerun.',
+]
+
+/** A reply in a Slack thread, after the agent read the thread and its replies with Slack's server. */
 export const SLACK_THREAD_REPLY = {
   tool: SLACK_SEND,
   input: { channel_id: SLACK_CHANNEL, message: 'Yes, promote it.', thread_ts: THREAD_TS },
   read: {
     tool: 'mcp__plugin_slack_slack__slack_read_thread',
     input: { channel_id: SLACK_CHANNEL, message_ts: THREAD_TS },
-    result: threadAnswer,
+    result: threadAnswer([LEE_REPLY]),
   },
+}
+
+/** The same reply when the thread the agent read has no replies yet. */
+export const SLACK_NEW_THREAD_REPLY = {
+  ...SLACK_THREAD_REPLY,
+  read: { ...SLACK_THREAD_REPLY.read, result: threadAnswer([]) },
 }
 
 /** The same reply when the agent read nothing of the thread first. */
@@ -72,12 +84,21 @@ export async function expectMailBlock(card: Locator): Promise<void> {
   await expect(card).not.toContainText('an older message')
 }
 
-/** The Slack block: the channel by name, the parent's author and time, and its first lines. */
+/** The Slack block: the newest reply the read showed, its author with their user id behind a hint. */
 export async function expectSlackBlock(card: Locator): Promise<void> {
   const block = card.getByTestId('replying-to')
   await expect(block).toContainText('Replying to')
   await expect(block.getByTestId('replying-where')).toHaveText('#deploys')
+  await expect(block.getByTestId('replying-from')).toHaveText('Lee Park, 2026-11-24 10:05:00 +03')
+  await expect(block.getByTestId('replying-sender')).toHaveText('Lee Park')
+  await expect(block.getByTestId('replying-excerpt')).toHaveText('Both checks pass on a rerun.')
+}
+
+/** When the read showed only the thread's first message, the block says who started the thread. */
+export async function expectThreadStartBlock(card: Locator): Promise<void> {
+  const block = card.getByTestId('replying-to')
+  await expect(block).toContainText('Thread started by')
+  await expect(block).not.toContainText('Replying to')
   await expect(block.getByTestId('replying-from')).toHaveText('Dana Reyes, 2026-11-24 10:00:00 +03')
   await expect(block.getByTestId('replying-excerpt')).toContainText('Is the staging deploy safe to promote?')
-  await expect(block).not.toContainText('looking now')
 }

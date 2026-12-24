@@ -22,17 +22,25 @@ describe('excerptOf', () => {
 })
 
 describe('replyingOf', () => {
-  it('cleans each line and falls back for a missing place', () => {
-    const seen = { where: null, from: 'Dana\u202E Reyes\n', at: 'Mon, 1 Dec 2026', text: 'Ready?' }
-    expect(replyingOf(seen, 'No subject')).toEqual({
-      where: 'No subject',
-      from: 'Dana Reyes',
-      at: 'Mon, 1 Dec 2026',
-      excerpt: 'Ready?',
+  const seen = { kind: 'reply' as const, where: null, from: null, fromHint: null, at: null, text: null }
+
+  it('cleans each line, falls back for a missing place and says when it removed hidden text', () => {
+    const read = { ...seen, from: 'Dana\u202E Reyes\n', fromHint: 'Slack user U0DANA0001', at: 'today', text: 'Ready?' }
+    expect(replyingOf(read, 'No subject')).toEqual({
+      replying: {
+        kind: 'reply',
+        where: 'No subject',
+        from: 'Dana Reyes',
+        fromHint: 'Slack user U0DANA0001',
+        at: 'today',
+        excerpt: 'Ready?',
+      },
+      hid: true,
     })
+    expect(replyingOf({ ...read, from: 'Dana' }, 'x')?.hid).toBe(false)
   })
 
   it('is absent when the read named neither a sender nor any text', () => {
-    expect(replyingOf({ where: 'Plan', from: null, at: 'today', text: ' ' }, 'x')).toBeNull()
+    expect(replyingOf({ ...seen, where: 'Plan', at: 'today', text: ' ' }, 'x')).toBeNull()
   })
 })

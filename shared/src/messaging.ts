@@ -89,6 +89,8 @@ export interface MessagingCall {
   taskId: string
   tool: string
   input: Record<string, unknown>
+  /** The service Seti knows a server as, by its identity or the user's mark; absent, it knows none. */
+  identify?: (server: string) => Promise<MessagingService | null>
 }
 
 /**

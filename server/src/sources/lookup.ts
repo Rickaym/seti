@@ -2,11 +2,11 @@ import { rowEvents, slackPlace, type SourceLookup, type SourceLookupItem, type S
 import { messages } from '../db.js'
 import { redactCredentials } from '../scrub.js'
 import { slackNames } from '../store/slack-names.js'
-import { sourceItems, type SourceItem } from '../store/sources.js'
+import { sourceItems, transcriptText, type SourceItem } from '../store/sources.js'
 import { itemText, linesOfSpans } from './item.js'
 import { normalise } from './quote.js'
 import { filePathOf, slackMessageRef } from './refs.js'
-import { threadParentIn, type ThreadParent } from './slack.js'
+import { threadMessageIn, type ThreadMessage } from './slack.js'
 
 /** How a lookup's items present themselves to the agent that reads them. */
 export const SOURCE_NOTE =
@@ -17,6 +17,8 @@ export const SOURCE_NOTE =
 /** Newest items a lookup reads before it filters by text and place. */
 const CANDIDATES = 400
 const TEXT_CHARS = 2000
+/** Rows a call's id may appear in up to its result: the call's own, the result's and a few more. */
+const CALL_ROWS = 6
 
 type Candidate = SourceItem & { read_at: string }
 
@@ -109,18 +111,37 @@ export async function lookupSources(taskId: string, query: SourceLookupQuery): P
   return { note: SOURCE_NOTE, items: found.slice(0, query.limit), more: found.length > query.limit }
 }
 
+/** The server whose tool the agent called for an item's read, from the row that started the call. */
+async function readServer(item: SourceItem): Promise<string | null> {
+  const ids = await transcriptText.holding(item.task_id, item.call_id, item.message_id, CALL_ROWS)
+  const started = (await messages.byIds(item.task_id, ids))
+    .flatMap((row) => rowEvents(row))
+    .find((event) => event.type === 'tool.started' && event.call.callId === item.call_id)
+  return started?.type === 'tool.started' ? (started.call.mcp?.server ?? null) : null
+}
+
 /**
- * The first message of a Slack thread the agent read, from its own ledger and transcript: the
- * newest read that names its author, else the newest that holds its text; null when none does.
- * Seti asks Slack nothing for it.
+ * The message of a Slack thread a reply answers, from the agent's own ledger and transcript,
+ * counting only reads made through a server `trusted` accepts: the newest read that shows the
+ * thread's replies, else the newest that names the first message's author, else the newest that
+ * holds its text; null when none does. Seti asks Slack nothing for it.
  */
-export async function threadParent(taskId: string, channel: string, ts: string): Promise<ThreadParent | null> {
+export async function threadAnswered(
+  taskId: string,
+  { channel, ts }: { channel: string; ts: string },
+  trusted: (server: string) => Promise<boolean>,
+): Promise<ThreadMessage | null> {
   const items = await sourceItems.find(taskId, slackMessageRef(channel, ts))
   const byId = await texts(taskId, items)
-  const parents = items.flatMap((item) => {
-    const text = byId.get(item.id)
-    const parent = text === undefined ? undefined : threadParentIn(text)
-    return parent === undefined || parent.lines.every((line) => line.trim() === '') ? [] : [parent]
-  })
-  return parents.find((parent) => parent.from !== null) ?? parents[0] ?? null
+  const read = await Promise.all(
+    items.map(async (item) => {
+      const text = byId.get(item.id)
+      const server = text === undefined ? null : await readServer(item)
+      const accepted = text !== undefined && server !== null && (await trusted(server))
+      const message = accepted ? threadMessageIn(text) : null
+      return message?.lines.some((line) => line.trim() !== '') === true ? [message] : []
+    }),
+  )
+  const found = read.flat()
+  return found.find((one) => one.kind === 'reply') ?? found.find((one) => one.from !== null) ?? found[0] ?? null
 }

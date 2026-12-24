@@ -32,6 +32,7 @@ import { changedFields, withFields } from './permission-edits.js'
 import { builtInRules, GUARDS } from './permission-policy.js'
 import { allowed, denied, inputText, resolveRequest, waitingInput, waitsFor } from './permission-requests.js'
 import { answerFields, editAdds } from './permission-text.js'
+import { forReader } from './request-reader.js'
 import { heldDenial } from './request-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { reviewCoverage, reviewGaps } from './review-coverage.js'
@@ -182,10 +183,11 @@ export async function removePermissionRule(task: Task | null, ruleId: number): P
   await refreshPermissions(task?.id)
 }
 
-export const pendingRequests = async (): Promise<PermissionRequest[]> => permissionRequests.allPending()
+export const pendingRequests = async (): Promise<PermissionRequest[]> =>
+  (await permissionRequests.allPending()).map(forReader)
 
 export const taskRequests = async (taskId: string): Promise<PermissionRequest[]> =>
-  (await permissionRequests.recent(taskId, RECENT_REQUESTS)).toReversed()
+  (await permissionRequests.recent(taskId, RECENT_REQUESTS)).toReversed().map(forReader)
 
 /** The rules an Always answer keeps: the narrow rule when asked for, else the suggestions. */
 const keptRules = (request: PermissionRequest, input: AnswerPermissionInput): string[] =>

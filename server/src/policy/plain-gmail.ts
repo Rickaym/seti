@@ -165,7 +165,9 @@ function replyingTo(answers: boolean, seen: SeenMessage | null, thread: string |
     return null
   }
   const from = seen.from === null ? null : senderOf(seen.from).shown
-  return replyingOf({ where: thread, from, at: seen.date, text: seen.excerpt }, 'No subject')
+  const text = seen.excerpt?.text ?? null
+  const shown = replyingOf({ kind: 'reply', where: thread, from, fromHint: null, at: seen.date, text }, 'No subject')
+  return shown === null ? null : { ...shown, hid: shown.hid || seen.excerpt?.hid === true }
 }
 
 /** The facts under the headline. */
@@ -207,7 +209,8 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
   const subject = withoutHidden(textOf(input, 'subject') ?? '')
-  const hid = hidAddress || message?.hid === true || subject.hid || hidThread
+  const shown = replyingTo(answers, seen, thread)
+  const hid = [hidAddress, message?.hid === true, subject.hid, hidThread, shown?.hid === true].some(Boolean)
   const leftOut = answers && leavesOutSender(seen, all, input.replyAll === true)
   const problems = [...problemsOf(body, all, hid, message?.cut === true), ...(leftOut ? [LEFT_OUT] : [])]
   const answered = answeredFact(verb, answers, seen, thread)
@@ -221,8 +224,7 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }
-  const replying = replyingTo(answers, seen, thread)
-  return { all, seen, body, message, problems, email, answered, replying }
+  return { all, seen, body, message, problems, email, answered, replying: shown?.replying ?? null }
 }
 
 const isMail = (verb: GmailVerb): verb is MailVerb => verb in BODY_FIELD

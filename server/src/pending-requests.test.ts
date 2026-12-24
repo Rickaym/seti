@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import { auditQuery, type PendingRequests, type SetiControlLevel, type Task } from '@seti/shared'
+import {
+  auditQuery,
+  type PendingRequests,
+  type PermissionRequest,
+  type SetiControlLevel,
+  type Task,
+} from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
@@ -210,13 +216,19 @@ describe("agents' search_seti with requests", () => {
 })
 
 describe('the message a reply answers', () => {
-  it("reaches only the user's views, never the EA or an agent", async () => {
-    const task = await newTask()
-    const caller = await newTask('full')
-    const replying = { where: 'Launch plan', from: 'dana@example.com', at: 'Mon, 1 Dec 2026', excerpt: 'Ready?' }
+  const replying = {
+    kind: 'reply' as const,
+    where: 'Launch plan',
+    from: 'dana@example.com',
+    fromHint: null,
+    at: 'Mon, 1 Dec 2026',
+    excerpt: 'Ready?',
+  }
+
+  async function replyRequest(task: Task) {
     const action = { text: 'Reply to dana@example.com', title: null, quoted: false }
     const plain = { actions: [action], note: null, warn: false, quick: true, message: 'Yes', sends: true }
-    const request = await permissionRequests.open({
+    return permissionRequests.open({
       id: randomUUID(),
       task_id: task.id,
       tool_name: 'mcp__gmail__reply',
@@ -229,14 +241,38 @@ describe('the message a reply answers', () => {
       timeout_minutes: 0,
       plain: { ...plain, edit: null, email: null, others: 0, steps: null, accounted: true, replying },
     })
-    const shown = async (auth: Record<string, string>) =>
-      (await listed(await sendRaw('GET', `/requests?task_id=${task.id}`, undefined, auth))).permissions.find(
-        (one) => one.id === request.id,
-      )?.plain
-    expect((await shown(USER_AUTH))?.replying).toEqual(replying)
-    expect(await shown(EA_AUTH)).toMatchObject({ message: 'Yes' })
-    expect((await shown(EA_AUTH))?.replying).toBeUndefined()
-    const listedForAgent = await callSetiTool(searchSeti(), caller.id, { requests: true, task: task.id })
-    expect(listedForAgent.content[0]?.text).not.toContain('Ready?')
+  }
+
+  const plainIn = async (res: Response, id: string) => {
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { data: PendingRequests | PermissionRequest[] }
+    const rows = Array.isArray(body.data) ? body.data : body.data.permissions
+    const found = rows.find((one) => one.id === id)
+    expect(found, 'the request is listed').toBeDefined()
+    return found?.plain
+  }
+
+  it("reaches only the user's views on every route that lists requests, never the EA", async () => {
+    const task = await newTask()
+    const request = await replyRequest(task)
+    const routes = ['/requests', '/permissions/requests', `/tasks/${task.id}/permission-requests`]
+    for (const route of routes) {
+      expect((await plainIn(await sendRaw('GET', route, undefined, USER_AUTH), request.id))?.replying).toEqual(replying)
+      const ea = await plainIn(await sendRaw('GET', route, undefined, EA_AUTH), request.id)
+      expect(ea).toMatchObject({ message: 'Yes' })
+      expect(ea?.replying, route).toBeUndefined()
+    }
+  })
+
+  it('never reaches an agent through search_seti', async () => {
+    const task = await newTask()
+    const caller = await newTask('full')
+    const request = await replyRequest(task)
+    const result = await callSetiTool(searchSeti(), caller.id, { requests: true, task: task.id })
+    expect(result.isError).toBeUndefined()
+    const forAgent = JSON.parse(result.content[0]?.text ?? '') as PendingRequests
+    const found = forAgent.permissions.find((one) => one.id === request.id)
+    expect(found?.plain).toMatchObject({ message: 'Yes' })
+    expect(found?.plain?.replying).toBeUndefined()
   })
 })

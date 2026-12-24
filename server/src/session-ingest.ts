@@ -21,7 +21,7 @@ import { linkCreatedPrs } from './created-prs.js'
 import { messages, tasks } from './db.js'
 import { followCallGrants, forgetCallGrants } from './egress-grants.js'
 import { withGeminiCost } from './gemini-spend.js'
-import { noteGmailReads } from './gmail/reads.js'
+import { forgetGmailReads, noteGmailReads } from './gmail/reads.js'
 import { forgetLimitSignals, noteLimitSignals } from './limit-signals.js'
 import { settleLimitEnd, turnStarted } from './limit-wait.js'
 import { reportMemoryEvent } from './memory-scope.js'
@@ -184,6 +184,7 @@ async function sessionClosed(taskId: string, since: number | null): Promise<void
   forgetCallGrants(taskId)
   forgetRuleNotes(taskId)
   forgetSessionTools(taskId)
+  forgetGmailReads(taskId)
   if (since !== null && (await hadRunningSubtask(taskId, since))) {
     await publishSubtasks(taskId, openQuerySince(taskId))
   }
