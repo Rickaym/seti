@@ -1,4 +1,5 @@
 import type { AgentPermissions } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { PERMISSION_DONE } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -38,7 +39,8 @@ test('after three allows of one command, Just this adds only that command for th
   const id = await agentAllowedThrice(request, 'Narrow agent')
   await page.goto(`/#agents/${id}`)
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
-  await expect(card).toContainText(`Always allows only ${NARROW_RULE}`)
+  await expect(await openCardInfo(card)).toContainText(`Just this always allows only ${NARROW_RULE}`)
+  await closeCardInfo(card)
   await card.getByRole('button', { name: 'Just this' }).click()
   await expect(page.getByRole('main').getByText(PERMISSION_DONE, { exact: true })).toBeVisible()
   const own = (await apiData<AgentPermissions>(request, `/tasks/${id}/permissions`)).own

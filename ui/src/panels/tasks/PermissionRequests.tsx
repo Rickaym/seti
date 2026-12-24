@@ -12,6 +12,7 @@ import { Check, CheckCheck, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { CardInfo } from '@/components/requests/CardInfo'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
@@ -43,9 +44,8 @@ import { RequestMark } from '@/panels/tasks/RequestMark'
 import { RequestPrs, type PrFacts } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
 import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_QUIET } from '@/panels/tasks/calm-classes'
+import { REPEAT_ALWAYS, reasonShown, usePermissionInfo } from '@/panels/tasks/request-info'
 import { useCardEdits } from '@/panels/tasks/use-card-edits'
-
-const REPEAT_ALWAYS = "Always stops asking about this exact call while the agent's process runs"
 
 function titleOf(request: PermissionRequest): string {
   if (isPlan(request)) {
@@ -86,6 +86,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
           plain={restOf(plain, request)}
           headline={headlineOf(plain)}
           bare={draft !== null}
+          quiet
           className="text-sm"
         />
       )}
@@ -136,13 +137,11 @@ function prFacts(request: PermissionRequest): PrFacts | undefined {
   return note === null || request.prs.length !== 1 ? undefined : { text: note, warn: request.plain?.warn === true }
 }
 
-/** Why Seti asks, never a repeat of the agent's description, then the PRs its command names. */
+/** Why Seti asks when that is not routine, then the PRs its command names. */
 function Reason({ request }: { request: PermissionRequest }) {
   return (
     <>
-      {request.reason !== null && request.reason !== request.description && (
-        <p className="text-muted-foreground">{request.reason}</p>
-      )}
+      {reasonShown(request) && <p className="text-muted-foreground">{request.reason}</p>}
       <RequestPrs prs={request.prs} facts={prFacts(request)} />
     </>
   )
@@ -239,6 +238,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
   const reworded = useReworded(tapKey(request))
+  const info = usePermissionInfo(request)
 
   const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
     reworded.guard(async () =>
@@ -278,6 +278,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
             </p>
             <RewordedMark updated={reworded.updated} />
           </div>
+          <CardInfo lines={info} className="mt-0.5" />
         </div>
         <CallLines
           request={request}
@@ -327,6 +328,12 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               </Button>
             </Hint>
           )}
+          <NarrowOffer
+            rule={request.narrow}
+            busy={busy}
+            stopped={stopped}
+            onKeep={() => void answer('always', { narrow: true })}
+          />
           <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
           <SlackLookUp
             request={request}
@@ -350,21 +357,6 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           )}
           <PermissionCountdown request={request} />
         </div>
-        {rules && (
-          <p className="text-muted-foreground text-meta">
-            Always adds{' '}
-            <span className="font-mono break-all rounded-chip border border-border bg-code px-1.5 py-0.5">
-              {request.suggestions.join(', ')}
-            </span>
-          </p>
-        )}
-        <NarrowOffer
-          rule={request.narrow}
-          busy={busy}
-          stopped={stopped}
-          onKeep={() => void answer('always', { narrow: true })}
-        />
-        {repeat && <p className="text-meta text-muted-foreground">{REPEAT_ALWAYS}.</p>}
         <EditedNote edited={edited} />
       </div>
     </section>

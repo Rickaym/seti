@@ -1,4 +1,5 @@
 import type { AuditPage, ChangeRequest, TaskMemoryCap } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { seedChangeRequest } from './support/change-requests.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { needsYouList } from './support/frame.js'
@@ -51,6 +52,9 @@ test('a host request card also shows the Seti command it is', async ({ page }) =
   const { taskId } = await seedChangeRequest(change, 'Asks for access to docs.fixtures.example.com:443')
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
-  await expect(card.getByLabel('As a Seti command')).toHaveText('/seti:access host docs.fixtures.example.com add')
+  await expect(await openCardInfo(card)).toContainText(
+    'As a Seti command: /seti:access host docs.fixtures.example.com add',
+  )
+  await closeCardInfo(card)
   await shot('host-card', await card.screenshot())
 })

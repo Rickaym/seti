@@ -1,4 +1,6 @@
 import {
+  everyCallReason,
+  REQUEST_REASONS,
   RUNTIME_NAMES,
   type NodeAnswer,
   type PermissionCaution,
@@ -59,8 +61,6 @@ function shownOf(pushes: readonly OutsidePush[], decision: Decision, ruled: stri
   const pushed = pushReason(pushes)
   return askRule ? { reason: `${pushed}. ${ruled}`, caution: ASK_RULE } : { reason: pushed, caution: OUTWARD }
 }
-
-const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
 
 /** The context Seti's evaluator reads a Codex agent's call in; Codex runs only sandboxed. */
 /**
@@ -135,15 +135,13 @@ export async function hostCallRunsUnasked(task: Task, call: ToolCall): Promise<b
 /** The reason line of a call that asks: its rule's, its own check's, else why nothing answered it. */
 function reasonLine(task: Task, decision: Decision, ctx: PolicyContext, rulesDecide: boolean | null): string {
   const own = decision.verdict === 'review' || decision.step === 'safety'
-  const unruled = rulesDecide === null ? HOST_ASKS : userAnswers(task, rulesDecide)
+  const unruled = rulesDecide === null ? REQUEST_REASONS.hostAsks.text : userAnswers(task, rulesDecide)
   return ruleReason(decision, ctx) ?? (own ? decision.reason : unruled)
 }
 
 /** The reason line of a call that goes to the user because nothing else answers it. */
 const userAnswers = (task: Task, rulesDecide: boolean) =>
-  rulesDecide
-    ? "No allow rule and nothing on Seti's read-only list covers this call"
-    : `${RUNTIME_NAMES[task.runtime]} agents ask before every command, edit and tool call`
+  rulesDecide ? REQUEST_REASONS.noAllowRule.text : everyCallReason(RUNTIME_NAMES[task.runtime])
 
 /** A Codex call waiting for the user, by request id, which the rules decide once turned on. */
 interface WaitingCall {

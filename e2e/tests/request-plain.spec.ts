@@ -1,3 +1,4 @@
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -81,7 +82,8 @@ test('a merge behind a timeout that an Ask rule holds takes Yes and No on its no
 
     await page.goto(`/#agents/${task.id}`)
     const chat = requestCard(page)
-    await expect(chat).toContainText('Your Ask rule holds this: Bash(gh pr merge:*)')
+    await expect(await openCardInfo(chat)).toContainText('Your Ask rule holds this: Bash(gh pr merge:*)')
+    await closeCardInfo(chat)
     await expect(chat.getByRole('button', { name: 'Always' })).toHaveCount(0)
     await chat.getByText('Command', { exact: true }).click()
     await flipsToJson(chat, WRAPPED)

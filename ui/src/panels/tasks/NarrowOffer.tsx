@@ -3,7 +3,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { CALM_BUTTON } from '@/panels/tasks/calm-classes'
 
-const HINT = 'You allowed this exact call several times. This rule allows it from now on, and nothing broader.'
+const HINT = 'You allowed this exact call several times. This rule allows it from now on, and nothing broader'
 
 interface Props {
   /** The request's narrow rule; null shows nothing. */
@@ -20,17 +20,11 @@ export function NarrowOffer({ rule, busy, stopped, onKeep }: Props) {
     return null
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-meta">
-      <Hint text={HINT}>
-        <Button size="sm" variant="outline" className={CALM_BUTTON} disabled={busy || stopped} onClick={onKeep}>
-          <CopyCheck />
-          Just this
-        </Button>
-      </Hint>
-      <span className="min-w-0">
-        Always allows only{' '}
-        <span className="font-mono break-all rounded-chip border border-border bg-code px-1.5 py-0.5">{rule}</span>
-      </span>
-    </div>
+    <Hint text={`${HINT}: ${rule}`}>
+      <Button size="sm" variant="outline" className={CALM_BUTTON} disabled={busy || stopped} onClick={onKeep}>
+        <CopyCheck />
+        Just this
+      </Button>
+    </Hint>
   )
 }
