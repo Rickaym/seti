@@ -7,6 +7,8 @@ export interface SeenMessage {
   date: string | null
   /** The id of the thread the read placed the message in; null when it named none. */
   thread: string | null
+  /** The start of the message's plain text as the read showed it; null when it showed none. */
+  excerpt: string | null
 }
 
 /** The messages the agent's reads of this turn named, through the server the call goes to. */

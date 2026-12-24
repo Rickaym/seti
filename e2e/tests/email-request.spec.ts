@@ -111,7 +111,8 @@ test('a reply names its thread by subject on its notification, its cards and its
   const { task, card } = await askedAfter(page, request, THREAD_REPLY)
   await expect(card.getByText('Reply to ana@example.com and 4 more')).toBeVisible()
   await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(card.getByText(/^In reply to bo@example\.com, dated "Mon, 1 Dec 2026"\. /)).toBeVisible()
+  await expect(card.getByTestId('replying-from')).toHaveText('bo@example.com, Mon, 1 Dec 2026')
+  await expect(card).not.toContainText('In reply to')
   expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBe(
     'Asks to reply to ana@example.com and 4 more in "Quarterly numbers"',
   )
@@ -122,7 +123,7 @@ test('a reply names its thread by subject on its notification, its cards and its
   await page.goto(`/#agents/${task.id}`)
   const chat = sendCard(page)
   await expect(chat.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(chat.getByText(/In reply to bo@example\.com, dated "Mon, 1 Dec 2026"/)).toBeVisible()
+  await expect(chat.getByTestId('replying-where')).toHaveText('Quarterly numbers')
   await chat.screenshot({ path: test.info().outputPath('reply-card.png') })
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat).toHaveCount(0)

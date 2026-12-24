@@ -6,6 +6,7 @@ import { plainSlack, slackDisplay, slackTool } from '../policy/plain-slack.js'
 import { misfitPlain } from '../policy/slack-client-misfit.js'
 import { NAME_STALE_MS, slackSendSummary } from '../slack/destination.js'
 import { slackClientNamesIn, slackClientSendFields, slackNamesIn, slackSendFields } from '../slack/fields.js'
+import { withReplying } from '../slack/replying.js'
 import { slackClientSentIn, slackSentIn } from '../slack/sent.js'
 import { uploadName } from '../slack/uploads.js'
 import { slackNames } from '../store/slack-names.js'
@@ -29,7 +30,7 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
     staleSince: await staleSince(target),
     fileName: (fileId: string) => uploadName(taskId, fileId),
   }
-  return plainSlack(tool, input, look)
+  return withReplying(plainSlack(tool, input, look), taskId, { channel: target, thread: input.thread_ts })
 }
 
 /**
@@ -37,7 +38,11 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
  * against the names Seti holds: one id, or none when it knows none or several. A call with an
  * argument the tool does not define gets the generic form led by a caution that names it.
  */
-async function slackClientWords(tool: string, input: Record<string, unknown>): Promise<RequestPlain | null> {
+async function slackClientWords(
+  taskId: string,
+  tool: string,
+  input: Record<string, unknown>,
+): Promise<RequestPlain | null> {
   const misfit = misfitPlain(tool, input)
   if (misfit !== null) {
     return misfit
@@ -48,7 +53,8 @@ async function slackClientWords(tool: string, input: Record<string, unknown>): P
   const id = target !== null && 'id' in target ? target.id : resolved
   const text = typeof input.text === 'string' ? input.text : ''
   const names = await slackNames.of([...(id === null ? [] : [id]), ...idsIn(text)])
-  return plainSlackClient(tool, input, { names, resolved, staleSince: await staleSince(id) })
+  const plain = plainSlackClient(tool, input, { names, resolved, staleSince: await staleSince(id) })
+  return withReplying(plain, taskId, { channel: id, thread: input.thread_ts })
 }
 
 /** Slack's own server behind the messaging seam: channels and people by the names Seti learned. */
@@ -68,10 +74,10 @@ export const SLACK_CLIENT_ADAPTER: MessagingAdapter = {
   sendFields: slackClientSendFields,
   namesIn: slackClientNamesIn,
   display: slackDisplay,
-  words: async ({ tool, input }) =>
+  words: async ({ taskId, tool, input }) =>
     slackClientTool(tool) === undefined
       ? plainMcp(tool, input)
-      : ((await slackClientWords(tool, input)) ?? plainMcp(tool, input)),
+      : ((await slackClientWords(taskId, tool, input)) ?? plainMcp(tool, input)),
   sentIn: slackClientSentIn,
   summary: async (tool, input) => Promise.resolve(slackClientSummary(tool, input)),
 }

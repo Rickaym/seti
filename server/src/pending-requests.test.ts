@@ -174,13 +174,17 @@ describe('answering what the Requests panel lists stays the user', () => {
   })
 })
 
+const searchSeti = () => {
+  const found = SETI_TOOLS.find((tool) => tool.name === 'search_seti')
+  if (found === undefined) {
+    throw new Error('there is no search_seti seti tool')
+  }
+  return found
+}
+
 describe("agents' search_seti with requests", () => {
-  const searchSeti = SETI_TOOLS.find((tool) => tool.name === 'search_seti')
   const asAgentLists = async (callerId: string, args: object) => {
-    if (searchSeti === undefined) {
-      throw new Error('there is no search_seti seti tool')
-    }
-    const result = await callSetiTool(searchSeti, callerId, args)
+    const result = await callSetiTool(searchSeti(), callerId, args)
     expect(result.isError).toBeUndefined()
     return JSON.parse(result.content[0]?.text ?? '') as PendingRequests
   }
@@ -202,5 +206,37 @@ describe("agents' search_seti with requests", () => {
     expect(mine.permissions.map((r) => r.id)).toEqual([seeded.plan.id])
     expect(mine.questions.map((q) => q.id)).toEqual([seeded.question.id])
     expect(toolsFor('self').map((tool) => tool.name)).not.toContain('search_seti')
+  })
+})
+
+describe('the message a reply answers', () => {
+  it("reaches only the user's views, never the EA or an agent", async () => {
+    const task = await newTask()
+    const caller = await newTask('full')
+    const replying = { where: 'Launch plan', from: 'dana@example.com', at: 'Mon, 1 Dec 2026', excerpt: 'Ready?' }
+    const action = { text: 'Reply to dana@example.com', title: null, quoted: false }
+    const plain = { actions: [action], note: null, warn: false, quick: true, message: 'Yes', sends: true }
+    const request = await permissionRequests.open({
+      id: randomUUID(),
+      task_id: task.id,
+      tool_name: 'mcp__gmail__reply',
+      kind: 'tool',
+      summary: 'reply',
+      input: '{}',
+      reason: null,
+      suggestions: [],
+      editable: false,
+      timeout_minutes: 0,
+      plain: { ...plain, edit: null, email: null, others: 0, steps: null, accounted: true, replying },
+    })
+    const shown = async (auth: Record<string, string>) =>
+      (await listed(await sendRaw('GET', `/requests?task_id=${task.id}`, undefined, auth))).permissions.find(
+        (one) => one.id === request.id,
+      )?.plain
+    expect((await shown(USER_AUTH))?.replying).toEqual(replying)
+    expect(await shown(EA_AUTH)).toMatchObject({ message: 'Yes' })
+    expect((await shown(EA_AUTH))?.replying).toBeUndefined()
+    const listedForAgent = await callSetiTool(searchSeti(), caller.id, { requests: true, task: task.id })
+    expect(listedForAgent.content[0]?.text).not.toContain('Ready?')
   })
 })

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { plainFacts } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { plainGmail } from './plain-gmail-manage.js'
 import { GMAIL_TOOLS, type GmailField } from './plain-gmail-table.js'
@@ -157,7 +158,13 @@ describe('an email in plain words', () => {
 
 describe('replies, forwards and drafts', () => {
   const seen = {
-    message: () => ({ subject: 'Quarterly numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026', thread: null }),
+    message: () => ({
+      subject: 'Quarterly numbers',
+      from: 'bo@example.com',
+      date: 'Mon, 1 Dec 2026',
+      thread: null,
+      excerpt: null,
+    }),
   }
 
   it('names a reply by its recipient, or by the sender an earlier read gave', () => {
@@ -174,6 +181,37 @@ describe('replies, forwards and drafts', () => {
       actions: [{ text: 'Reply to everyone on the thread' }],
       quick: false,
     })
+  })
+
+  it('shows the message a reply answers in its own block, and does not repeat it in the note', () => {
+    const read = {
+      message: () => ({
+        subject: 'Re: Quarterly numbers',
+        from: 'Bo Lin <bo@example.com>',
+        date: 'Mon, 1 Dec 2026',
+        thread: 't1',
+        excerpt: 'Can you send the totals?\n\n> earlier text',
+      }),
+    }
+    const plain = words('reply', { messageId: 'm1', body: 'Here they are.' }, read)
+    expect(plain?.replying).toEqual({
+      where: 'Quarterly numbers',
+      from: 'bo@example.com ("Bo Lin")',
+      at: 'Mon, 1 Dec 2026',
+      excerpt: 'Can you send the totals?',
+    })
+    expect(plain?.note).toBe('In reply to bo@example.com ("Bo Lin"), dated "Mon, 1 Dec 2026"')
+    expect(plain === null ? 'none' : plainFacts(plain)).toBeNull()
+    const into = words('send_message', { replyThreadId: 't1', to: ['bo@example.com'], body: 'Hi' }, read)
+    expect(into?.replying).toMatchObject({ where: 'Quarterly numbers', excerpt: 'Can you send the totals?' })
+    const draft = words('create_draft', { replyToMessageId: 'm1', to: ['bo@example.com'], body: 'Hi' }, read)
+    expect(draft?.replying?.from).toBe('bo@example.com ("Bo Lin")')
+  })
+
+  it('leaves the block out when no read named the message, and on a forward', () => {
+    expect(words('reply', { messageId: 'm1', body: 'Thanks!' })?.replying).toBeUndefined()
+    const forward = words('forward', { messageId: 'm1', to: ['cy@example.com'], forwardText: 'FYI' }, seen)
+    expect(forward?.replying).toBeUndefined()
   })
 
   it('shows what a forward carries from an earlier read and never takes a quick answer', () => {
@@ -222,7 +260,9 @@ describe('filters, trash, spam and labels', () => {
 
   it('names moves to trash and spam, with the subject an earlier read gave', () => {
     expect(words('trash_thread', { threadId: 't1' })?.actions[0]?.text).toBe('Move a thread to trash')
-    const seen = { message: () => ({ subject: 'Hello', from: 'bo@example.com', date: null, thread: null }) }
+    const seen = {
+      message: () => ({ subject: 'Hello', from: 'bo@example.com', date: null, thread: null, excerpt: null }),
+    }
     expect(words('mark_message_spam', { messageId: 'm1' }, seen)).toMatchObject({
       actions: [{ text: 'Mark a message as spam' }],
       note: '"Hello" from bo@example.com',

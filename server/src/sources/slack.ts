@@ -219,6 +219,64 @@ function searchMessages(text: string): FoundItem[] {
   return starts.flatMap((start, n) => searchHit(doc, start, starts[n + 1] ?? end))
 }
 
+/** The first message of a thread read as the ledger keeps it: who wrote it, when, and its lines. */
+export interface ThreadParent {
+  from: string | null
+  at: string | null
+  lines: string[]
+}
+
+const QUOTE = /^> ?/
+const QUOTED_TWICE = /^> > ?/
+const unquoted = (line: string, mark: RegExp) => line.replace(mark, '')
+const USER_ID = /\s\([UWB][A-Z0-9]{6,20}\)$/
+const ADDRESS = /\s<[^<>\s]{1,320}>$/
+
+/** An author as a read names it, without the address and user id that follow the name. */
+function authorOf(named: string): string | null {
+  const name = named.trim().replace(USER_ID, '').replace(ADDRESS, '').trim()
+  return name === '' ? null : name
+}
+
+/** The parent of a detailed thread read: `From`, `Time` and `Message TS` lines, then `>` lines. */
+function detailedParent(lines: readonly string[], start: number): ThreadParent {
+  const fromLine = lines[start + 1] ?? ''
+  const timeLine = lines[start + 2] ?? ''
+  const from = fromLine.startsWith('From: ') ? authorOf(fromLine.slice(6)) : null
+  const time = timeLine.startsWith('Time: ') ? timeLine.slice(6) : null
+  const body = lines.slice(start + 4, quotedEnd(lines, start + 4)).map((line) => unquoted(line, QUOTE))
+  return { from, at: time, lines: body }
+}
+
+/** The parent of a concise thread read: its author in brackets, then its `> > ` lines. */
+function conciseParent(lines: readonly string[], start: number): ThreadParent {
+  const head = lines[start] ?? ''
+  const from = head.endsWith(']') ? authorOf(head.slice('THREAD: ['.length, -1)) : null
+  let end = start + 1
+  while (lines[end]?.startsWith('> >') === true) {
+    end++
+  }
+  const body = lines.slice(start + 1, end).map((line) => unquoted(line, QUOTED_TWICE))
+  return { from, at: null, lines: body }
+}
+
+/**
+ * The parent message in the text of a Slack item: a whole thread read in either form, or one
+ * message alone, as a channel read or a search hit keeps it, with no author or time.
+ */
+export function threadParentIn(text: string): ThreadParent {
+  const lines = text.split('\n')
+  const first = lines.findIndex((line) => line !== '')
+  if (lines[first] === PARENT) {
+    return detailedParent(lines, first)
+  }
+  if (lines[first]?.startsWith('THREAD: [') === true) {
+    return conciseParent(lines, first)
+  }
+  const quoted = lines.every((line) => line.startsWith('>') || line === '')
+  return { from: null, at: null, lines: quoted ? lines.map((line) => unquoted(line, QUOTE)) : lines }
+}
+
 const toolOf = (call: ToolCall): string | null =>
   call.mcp !== undefined && SLACK.test(`${call.mcp.server} ${call.mcp.tool}`)
     ? (call.mcp.tool.split('__').at(-1) ?? call.mcp.tool)

@@ -19,6 +19,29 @@ const pick = (record: Record<string, unknown>, names: readonly string[]): string
   return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
+/** The most of a message's text a read keeps, enough for its excerpt once cleaned. */
+const TEXT_KEPT = 600
+const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+
+/** Gmail's snippet with the HTML entities it carries turned back into characters. */
+const unescaped = (snippet: string) =>
+  snippet.replace(/&(?:#(\d{1,6})|([a-z]{2,4}));/gi, (whole, code: string | undefined, name: string | undefined) => {
+    if (code !== undefined) {
+      const point = Number(code)
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : whole
+    }
+    return ENTITIES[(name ?? '').toLowerCase()] ?? whole
+  })
+
+/** The start of a message's plain text: its plain body, else its snippet; never its HTML. */
+function excerptOf(record: Record<string, unknown>): string | null {
+  const found = pick(record, ['plaintextbody', 'textbody', 'body'])
+  const body = found === null || found.trimStart().startsWith('<') ? null : found
+  const snippet = pick(record, ['snippet'])
+  const text = body ?? (snippet === null ? null : unescaped(snippet))
+  return text === null ? null : text.slice(0, TEXT_KEPT)
+}
+
 /** A message's facts from its own fields, or from a `headers` list of names and values. */
 function factsOf(record: Record<string, unknown>, thread: string | null): SeenMessage {
   const lists: unknown[] = [record.headers, isRecord(record.payload) ? record.payload.headers : undefined]
@@ -31,6 +54,7 @@ function factsOf(record: Record<string, unknown>, thread: string | null): SeenMe
     from: pick(record, ['from', 'sender']) ?? text(header('from')),
     date: pick(record, ['date']) ?? text(header('date')),
     thread: pick(record, ['threadid']) ?? thread,
+    excerpt: excerptOf(record),
   }
 }
 

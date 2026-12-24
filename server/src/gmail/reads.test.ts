@@ -33,15 +33,32 @@ describe('noteGmailReads', () => {
       from: 'bo@example.com',
       date: 'Mon, 1 Dec 2026',
       thread: 't9',
+      excerpt: null,
     })
     expect(seenMessage('t1', 'gmail', 'm2')).toEqual({
       subject: 'Re: Numbers',
       from: 'cy@example.com',
       date: null,
       thread: 't9',
+      excerpt: null,
     })
     noteGmailReads('t1', [{ type: 'turn.ended' } as RuntimeEvent])
     expect(seenMessage('t1', 'gmail', 'm1')).toBeNull()
+  })
+
+  it("keeps the start of each message's plain text, else its snippet, and never its HTML", () => {
+    const thread = {
+      messages: [
+        { id: 'm1', subject: 'Plan', sender: 'bo@example.com', plaintextBody: `Line one\n${'x'.repeat(900)}` },
+        { id: 'm2', subject: 'Plan', sender: 'cy@example.com', snippet: 'Tom &amp; Ann&#39;s list' },
+        { id: 'm3', subject: 'Plan', sender: 'di@example.com', body: '<p>Hi</p>', snippet: 'Hi there' },
+      ],
+    }
+    noteGmailReads('t4', [started('e', 'get_thread'), ended('e', JSON.stringify(thread))])
+    expect(seenMessage('t4', 'gmail', 'm1')?.excerpt).toHaveLength(600)
+    expect(seenMessage('t4', 'gmail', 'm1')?.excerpt?.startsWith('Line one\n')).toBe(true)
+    expect(seenMessage('t4', 'gmail', 'm2')?.excerpt).toBe("Tom & Ann's list")
+    expect(seenMessage('t4', 'gmail', 'm3')?.excerpt).toBe('Hi there')
   })
 
   it('ignores answers of calls that do not read mail', () => {

@@ -2475,6 +2475,31 @@ text/plain`), the message quoted as written and the format then; the card offers
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email; a reply's card then named no subject, which is how the owner
   tells threads apart and searches for them.
+- PERM-37: A reply's request carries `replying`, the message it answers, when the agent read that
+  message earlier and Seti can name its sender or show its text; Seti makes no outside call for
+  it. For Gmail it is the message a `reply`, or a `send_message` or `create_draft` into a thread,
+  names (PERM-25): `where` is the thread's subject as `thread` holds it ("No subject" when it has
+  none), `from` the sender by address first as the facts name it, `at` the date the read gave,
+  and `excerpt` the start of the message's plain body, else its snippet, never its HTML; Seti
+  keeps at most 600 characters of each read message in memory until the turn ends. For Slack it
+  is the thread a `slack_send_message`, a draft, a schedule or an upload with `thread_ts` answers,
+  and a `conversations_add_message` with `thread_ts` of the user's own Slack server whose
+  destination resolves to one id: Seti looks the thread up in the agent's own source ledger
+  (SRC-1) and reads the first message from the stored transcript, its author by display name
+  without address or user id, its time as the read stated it (else the thread's minute in UTC)
+  and its lines; `where` is the channel or person by the name Seti learned. A read the ledger
+  keeps only as a message's text, from a channel read or a search, gives the text without an
+  author. Every field is plain text with hidden and control characters removed and secrets
+  redacted as other request text is: `where` at most 120 characters, `from` 120, `at` 40, and
+  `excerpt` at most four lines and 300 characters, with blank lines and `>` quoted history
+  dropped. Without such a read, `replying` is absent and nothing else says so. The block reads
+  "Replying to" with the place, the sender and time, and the excerpt quoted and cut to three
+  lines, on the desktop card, in the agent's desk, on the phone's card and in notifications;
+  it is never a link and never Markdown. Beside it, an email's facts leave out the "In reply to"
+  fact they would otherwise open with. `replying` is the user's alone: the request list the EA,
+  agents and mods read leaves it out, and no text, reason line or note to an agent holds it.
+  Why: a request to reply came with no sign of what it answered, so the owner had to open the
+  mail or Slack app to find the thread before deciding.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an

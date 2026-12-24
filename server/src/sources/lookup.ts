@@ -5,7 +5,8 @@ import { slackNames } from '../store/slack-names.js'
 import { sourceItems, type SourceItem } from '../store/sources.js'
 import { itemText, linesOfSpans } from './item.js'
 import { normalise } from './quote.js'
-import { filePathOf } from './refs.js'
+import { filePathOf, slackMessageRef } from './refs.js'
+import { threadParentIn, type ThreadParent } from './slack.js'
 
 /** How a lookup's items present themselves to the agent that reads them. */
 export const SOURCE_NOTE =
@@ -36,7 +37,7 @@ function bound(value: string | undefined, end: boolean): number | null {
 const plainPlace = (place: string) => place.replace(/^#/, '').toLowerCase()
 
 /** The texts of the candidates, read from the transcript rows they point at, by item id. */
-async function texts(taskId: string, candidates: readonly Candidate[]): Promise<Map<number, string>> {
+async function texts(taskId: string, candidates: readonly SourceItem[]): Promise<Map<number, string>> {
   const rows = await messages.byIds(taskId, [...new Set(candidates.map((item) => item.message_id))])
   const ended = new Map(
     rows.flatMap((row) => rowEvents(row).flatMap((e) => (e.type === 'tool.ended' ? [[e.callId, e.result.text]] : []))),
@@ -106,4 +107,20 @@ export async function lookupSources(taskId: string, query: SourceLookupQuery): P
     return [shown(item, placeOf(item), text)]
   })
   return { note: SOURCE_NOTE, items: found.slice(0, query.limit), more: found.length > query.limit }
+}
+
+/**
+ * The first message of a Slack thread the agent read, from its own ledger and transcript: the
+ * newest read that names its author, else the newest that holds its text; null when none does.
+ * Seti asks Slack nothing for it.
+ */
+export async function threadParent(taskId: string, channel: string, ts: string): Promise<ThreadParent | null> {
+  const items = await sourceItems.find(taskId, slackMessageRef(channel, ts))
+  const byId = await texts(taskId, items)
+  const parents = items.flatMap((item) => {
+    const text = byId.get(item.id)
+    const parent = text === undefined ? undefined : threadParentIn(text)
+    return parent === undefined || parent.lines.every((line) => line.trim() === '') ? [] : [parent]
+  })
+  return parents.find((parent) => parent.from !== null) ?? parents[0] ?? null
 }

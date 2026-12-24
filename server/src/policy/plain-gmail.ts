@@ -14,6 +14,7 @@ import {
   type SeenMessage,
 } from './plain-gmail-thread.js'
 import { shownMessage } from './plain-message.js'
+import { replyingOf } from './plain-replying.js'
 
 /** The most recipients a notification may send to: three lines fit its card with no More. */
 const QUICK_RECIPIENTS = 3
@@ -158,6 +159,15 @@ function answeredFact(verb: MailVerb, answers: boolean, seen: SeenMessage | null
   return answers ? threadFact(verb, seen, thread) : null
 }
 
+/** The message a reply answers as the request's own block, when a read named it. */
+function replyingTo(answers: boolean, seen: SeenMessage | null, thread: string | null) {
+  if (!answers || seen === null) {
+    return null
+  }
+  const from = seen.from === null ? null : senderOf(seen.from).shown
+  return replyingOf({ where: thread, from, at: seen.date, text: seen.excerpt }, 'No subject')
+}
+
 /** The facts under the headline. */
 function factsOf(verb: MailVerb, input: Record<string, unknown>, content: ReturnType<typeof contentOf>) {
   const { answered, problems } = content
@@ -211,7 +221,8 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }
-  return { all, seen, body, message, problems, email, answered }
+  const replying = replyingTo(answers, seen, thread)
+  return { all, seen, body, message, problems, email, answered, replying }
 }
 
 const isMail = (verb: GmailVerb): verb is MailVerb => verb in BODY_FIELD
@@ -251,9 +262,10 @@ export function plainEmail(spec: Spec, input: Record<string, unknown>, look: Gma
     return null
   }
   const content = contentOf(spec, verb, input, look)
-  const { all, seen, body, message, problems, email } = content
+  const { all, seen, body, message, problems, email, replying } = content
   const notes = [...factsOf(verb, input, content), ...wideFacts(verb, content)]
   return {
+    ...(replying === null ? {} : { replying }),
     actions: [{ text: headline(verb, all, { input, seen }), title: null, quoted: false }],
     note: notes.length === 0 ? null : notes.join('. '),
     warn: problems.length > 0,
