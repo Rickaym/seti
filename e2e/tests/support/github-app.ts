@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import type { CredentialProfile, CredentialsOverview, GitHubAppInput, ProfileGitHubApp } from '@seti/shared'
+import { expect } from './fixtures.js'
 
 export const APP_CLIENT_ID = 'Iv23liE2eFakeApp01'
 export const BAD_CLIENT_ID = 'Iv23liE2eRefused01'
@@ -17,7 +18,7 @@ export const FAKE_KEY = [
   .concat('\n')
 
 /** A line of the fake key's body, which must never show on the page. */
-export const KEY_BODY = 'E2eFakeKeyBody9E2eFakeKeyBody9'
+const KEY_BODY = 'E2eFakeKeyBody9E2eFakeKeyBody9'
 
 const NOW = new Date().toISOString()
 
@@ -96,4 +97,17 @@ export async function fakeGitHubApp(page: Page) {
     await answer(route)
   })
   return fake
+}
+
+/** No field holds the key and no text shows it, whatever the page's markup. */
+export async function expectNoKey(page: Page): Promise<void> {
+  const held = await page.evaluate(
+    (body) =>
+      [...document.querySelectorAll('input, textarea')].some((field) =>
+        field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value.includes(body) : false,
+      ) || document.body.innerText.includes(body),
+    KEY_BODY,
+  )
+  expect(held).toBe(false)
+  expect(await page.content()).not.toContain(KEY_BODY)
 }

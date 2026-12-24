@@ -1,5 +1,5 @@
 import { expect, test, toasts } from './support/fixtures.js'
-import { APP_CLIENT_ID, CHECKING, fakeGitHubApp, FAKE_KEY, KEY_BODY, SHOWN } from './support/github-app.js'
+import { APP_CLIENT_ID, CHECKING, expectNoKey, fakeGitHubApp, FAKE_KEY, SHOWN } from './support/github-app.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ failureToasts: true })
@@ -16,12 +16,14 @@ test("a credential's GitHub App is set, checked, tested and removed on a phone",
   await expectTouchTarget(dialog.getByRole('button', { name: 'Key file' }))
   await dialog.getByLabel('Client id').fill(APP_CLIENT_ID)
   await dialog.getByLabel('Private key').fill(FAKE_KEY)
+  await expect(dialog.getByRole('status')).toHaveText('Key loaded, 8 lines')
+  await expectTouchTarget(dialog.getByRole('button', { name: 'Clear' }))
   await expectFitsPhone(page, 'set GitHub App')
   await dialog.getByRole('button', { name: 'Save' }).tap()
   await expect(toasts(page).filter({ hasText: 'GitHub App saved: e2e-helper[bot]' })).toBeVisible()
   await expect(dialog).toHaveCount(0)
   expect(fake.sent).toEqual([{ client_id: APP_CLIENT_ID, private_key: FAKE_KEY.trim() }])
-  expect(await page.content()).not.toContain(KEY_BODY)
+  await expectNoKey(page)
 
   fake.app = CHECKING
   await page.reload()

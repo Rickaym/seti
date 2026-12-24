@@ -1,5 +1,5 @@
 import { githubAppInput, type CredentialProfile } from '@seti/shared'
-import { FileKey, KeyRound } from 'lucide-react'
+import { FileCheck, FileKey, KeyRound, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
@@ -47,6 +47,62 @@ function KeyFilePick({ onPicked }: { onPicked: (text: string) => void }) {
         Key file
       </Button>
     </>
+  )
+}
+
+/** Fields password managers and phone keyboards leave alone. */
+const NO_ASSIST = {
+  autoComplete: 'off',
+  autoCorrect: 'off',
+  autoCapitalize: 'off',
+  spellCheck: false,
+  'data-1p-ignore': true,
+  'data-lpignore': 'true',
+  'data-bwignore': true,
+  'data-form-type': 'other',
+} as const
+
+/** Takes the key once, pasted or picked, then shows only that it is loaded, never the key itself. */
+function KeyEntry({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  if (value === '') {
+    return (
+      <>
+        <PlainTextarea
+          aria-label="Private key"
+          {...NO_ASSIST}
+          className="min-h-20 font-mono"
+          rows={3}
+          placeholder="Paste the .pem file, or pick it"
+          value=""
+          onChange={(event) => {
+            onChange(event.target.value)
+          }}
+        />
+        <div>
+          <KeyFilePick onPicked={onChange} />
+        </div>
+      </>
+    )
+  }
+  const lines = value.trim().split('\n').length
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span role="status" className="flex items-center gap-1 text-sm">
+        <FileCheck className="size-3.5" />
+        Key loaded, {lines} {lines === 1 ? 'line' : 'lines'}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          onChange('')
+        }}
+      >
+        <X />
+        Clear
+      </Button>
+    </div>
   )
 }
 
@@ -117,21 +173,7 @@ export function GitHubAppDialog({
         />
       </Field>
       <Field label="Private key" full>
-        <PlainTextarea
-          aria-label="Private key"
-          autoComplete="off"
-          spellCheck={false}
-          className="min-h-20 font-mono [-webkit-text-security:disc]"
-          rows={3}
-          placeholder={key === '' ? 'Paste the .pem file, or pick it' : undefined}
-          value={key}
-          onChange={(event) => {
-            setKey(event.target.value)
-          }}
-        />
-        <div>
-          <KeyFilePick onPicked={setKey} />
-        </div>
+        <KeyEntry value={key} onChange={setKey} />
       </Field>
       <p className="col-span-full text-xs text-muted-foreground">
         Seti signs in as the App before it saves, then keeps the key sealed and never shows it again. Agents using{' '}

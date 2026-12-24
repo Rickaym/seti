@@ -149,6 +149,9 @@ def _pick_item(items: list[dict[str, Any]], ref: str, kind: str) -> dict[str, An
     return only(found, ref, KIND_WORDS[kind].removesuffix("s"), name_of, "Call agent_access to see them.")
 
 
+OWNERS_SHOWN = 5
+
+
 def app_line(profile: Mapping[str, Any]) -> str:
     """Which GitHub App a credential signs agents in as, where, and its last error; "" without one."""
     app = profile.get("github_app")
@@ -159,12 +162,15 @@ def app_line(profile: Mapping[str, Any]) -> str:
     owners = [str(owner) for owner in app.get("owners") or []]
     error = app.get("error")
     if who:
-        where = f"installed on {and_list(owners)}" if owners else "not installed on any account yet"
-        line = f"{name} signs agents in to GitHub as the App {who}, {where}."
+        shown = owners[:OWNERS_SHOWN] + (
+            [f"{len(owners) - OWNERS_SHOWN} more"] if len(owners) > OWNERS_SHOWN else []
+        )
+        where = f"installed on {and_list(shown)}" if owners else "not installed on any account yet"
+        line = f"{name} signs agents in to GitHub as the App {data(who, 'GitHub', 100)}, {where}."
     elif error:
         line = f"{name} has a GitHub App."
     else:
-        line = f"{name} has a GitHub App that Seti is still checking with GitHub."
+        line = f"{name} has a GitHub App that Seti has not checked with GitHub since it started."
     if error:
         line += f" Its last sign-in failed: {data(error, 'GitHub', 300)}"
     return line

@@ -3207,15 +3207,17 @@ connections to one; NET-5 says how its reach shows that.
   the client id and permissions in a tooltip, and offers Test, Replace and Remove. While the App
   has neither been checked nor failed since a restart it reads "Checking with GitHub" and reloads
   every few seconds, at most twenty times, until GitHub answers. Set and Replace take the client
-  id and the private key, pasted into a masked field or picked as a `.pem` file; the key field is
-  emptied once it is sent, whatever the answer, and the key is never shown again. A refusal and a
-  failed Test raise a failure toast with GitHub's reason. Remove first confirms, naming the bot
-  and what the credential's agents fall back to (the default token, else no sign-in). The
-  credential list counts the App among its GitHub sign-ins, and the Sandbox page and status bar
-  describe GitHub access as the Default credential's token or App. The EA's credential list
-  (`GET /api/credential-profiles`) gives each credential's App as its name, bot, owners, last
-  error and when it was checked, never the client id, permissions or key; the settings document
-  gives only whether an App is set.
+  id and the private key, pasted or picked as a `.pem` file; once a key is in, the field shows
+  only that a key is loaded, with its line count and Clear, never the key. The key is dropped once
+  it is sent, whatever the answer, and never shown again. A refusal and a failed Test raise a
+  failure toast with GitHub's reason. GitHub's text (name, bot, owners, errors) is shown as one
+  line without hidden or direction characters. Remove first confirms, naming the bot and what the
+  credential's agents fall back to (the default token, else no sign-in). The credential list
+  counts the App among its GitHub sign-ins, and the Sandbox page and status bar describe GitHub
+  access as the Default credential's token or App. The credential list anyone may read, the EA
+  included (`GET /api/credential-profiles`), gives each credential's App as its name, bot, owners,
+  last error and when it was checked, never the client id, permissions or key, and never signs in
+  to GitHub; the settings document gives only whether an App is set.
 
 ## 9. Shared tools
 

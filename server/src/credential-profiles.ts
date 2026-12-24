@@ -67,8 +67,9 @@ async function profileView(id: string): Promise<CredentialProfile> {
   return view(await requireProfile(id))
 }
 
+/** The App as the credential list shows it; this read never signs in, whoever asks. */
 async function appSummary(profileId: string): Promise<ProfileAppSummary | null> {
-  const { app } = await profileGitHub(profileId, true)
+  const { app } = await profileGitHub(profileId, false)
   return app === null
     ? null
     : { name: app.name, bot: app.bot, owners: app.owners, error: app.error, checked_at: app.checked_at }

@@ -1,6 +1,6 @@
 import type { CredentialProfile, ProfileGitHubApp } from '@seti/shared'
 import { CircleAlert, KeyRound, RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -17,23 +17,24 @@ const CHECK_TRIES = 20
 
 /** Reloads the credential while its App is still being checked, so the name lands without a click. */
 function useCheckingReload(checking: boolean, reload: () => void) {
-  const tries = useRef(0)
+  const [tries, setTries] = useState(0)
+  const [was, setWas] = useState(checking)
+  if (was !== checking) {
+    setWas(checking)
+    setTries(0)
+  }
   useEffect(() => {
-    if (!checking) {
-      tries.current = 0
-      return undefined
-    }
-    if (tries.current >= CHECK_TRIES) {
+    if (!checking || tries >= CHECK_TRIES) {
       return undefined
     }
     const timer = setTimeout(() => {
-      tries.current += 1
+      setTries((count) => count + 1)
       reload()
     }, CHECK_MS)
     return () => {
       clearTimeout(timer)
     }
-  })
+  }, [checking, tries, reload])
 }
 
 function AppDescription({ app }: { app: ProfileGitHubApp | null }) {

@@ -307,6 +307,30 @@ describe('who may read it', () => {
     )
   })
 
+  it('never signs in for the credential list, whoever reads it', async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    await clearApp('default')
+    await githubTokens('default').app.put(JSON.stringify(INPUT))
+    const calls = github.calls.length
+    for (const headers of [{ ...LOCAL, ...EA_AUTH }, LOCAL]) {
+      const res = await send('GET', '/credential-profiles', undefined, headers)
+      expect(res.status, res.text).toBe(200)
+      const [summary] = (JSON.parse(res.text) as { data: ProfileSummary[] }).data
+      expect(summary?.github_app).toMatchObject({ name: null, checked_at: null })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(github.calls).toHaveLength(calls)
+  })
+
+  it('shows GitHub text without hidden or direction characters', async () => {
+    useGitHub({ refuse: { app: { status: 403, message: 'Key\u202E refused\u200B here' } } })
+    await githubTokens('default').app.put(JSON.stringify(INPUT))
+    await testProfileGitHubApp('default')
+    const [profile] = (await credentialsOverview(false)).profiles
+    expect(profile?.github.app?.error).toContain('Key refused here')
+    expect(profile?.github.app?.error).not.toMatch(/[\u202E\u200B]/)
+  })
+
   it('says in the settings document only whether an App is set', async () => {
     const before = await send('GET', '/settings-doc')
     expect(before.text).toContain('"github":{"default":"not set","owners":{},"app":"not set"}')

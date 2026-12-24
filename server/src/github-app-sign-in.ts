@@ -1,4 +1,4 @@
-import type { ProfileGitHub, ProfileGitHubApp } from '@seti/shared'
+import { plainLine, type ProfileGitHub, type ProfileGitHubApp } from '@seti/shared'
 import { BoundedCache } from './github-app-cache.js'
 import {
   appFingerprint,
@@ -21,6 +21,9 @@ export const githubApps = createGitHubApps({
 const INFO_TTL_MS = 10 * 60_000
 const FAILURES_MAX = 20
 const RECENT_TTL_MS = 12 * 60 * 60_000
+
+const OUTSIDE_MAX = 100
+const ERROR_MAX = 300
 
 const UNREADABLE = 'The stored GitHub App cannot be read; set it again'
 
@@ -74,7 +77,7 @@ function worked(profileId: string, app: GitHubAppKey, what: string): void {
 
 /** Keeps a failure until the same thing works again; logs it once per failure-cache window. */
 function failed(profileId: string, app: GitHubAppKey, what: string, e: unknown): void {
-  const reason = e instanceof GitHubAppError ? e.message : 'The GitHub App sign-in failed'
+  const reason = plainLine(e instanceof GitHubAppError ? e.message : 'The GitHub App sign-in failed', ERROR_MAX)
   const { failures } = stateOf(profileId, app)
   failures.delete(what)
   failures.set(what, { error: reason, at: Date.now() })
@@ -194,6 +197,9 @@ function lastError(state: AppState | undefined): string | null {
   )
 }
 
+/** Text GitHub gave, as one line with no hidden or direction characters. */
+const outside = (text: string | null) => (text === null ? null : plainLine(text, OUTSIDE_MAX))
+
 /** The App's state in the API's shape, from what Seti last learned for this key. */
 function shown(app: GitHubAppKey, state: AppState | undefined, updatedAt: string): ProfileGitHubApp {
   const current = state?.fingerprint === appFingerprint(app) ? state : undefined
@@ -201,9 +207,9 @@ function shown(app: GitHubAppKey, state: AppState | undefined, updatedAt: string
   const checkedAt = current?.checkedAt ?? null
   return {
     client_id: app.client_id,
-    name: info.name,
-    bot: info.bot,
-    owners: info.owners,
+    name: outside(info.name),
+    bot: outside(info.bot),
+    owners: info.owners.map((owner) => plainLine(owner, OUTSIDE_MAX)),
     permissions: info.permissions,
     error: lastError(current),
     checked_at: checkedAt === null ? null : new Date(checkedAt).toISOString(),
@@ -242,7 +248,10 @@ export async function storeApp(profileId: string, app: GitHubAppKey): Promise<vo
   try {
     info = await githubApps.signIn(app)
   } catch (e) {
-    throw new HttpError(400, e instanceof GitHubAppError ? e.message : 'GitHub could not check the App')
+    throw new HttpError(
+      400,
+      e instanceof GitHubAppError ? plainLine(e.message, ERROR_MAX) : 'GitHub could not check the App',
+    )
   }
   const previous = (await storedApp(profileId))?.app ?? null
   await githubTokens(profileId).app.put(JSON.stringify(app))

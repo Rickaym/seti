@@ -3,9 +3,9 @@ import {
   APP_CLIENT_ID,
   BAD_CLIENT_ID,
   CHECKING,
+  expectNoKey,
   fakeGitHubApp,
   FAKE_KEY,
-  KEY_BODY,
   REFUSED,
   SHOWN,
 } from './support/github-app.js'
@@ -27,13 +27,20 @@ test("a credential's GitHub App is set from a key file, checked, tested and remo
   const chooser = page.waitForEvent('filechooser')
   await dialog.getByRole('button', { name: 'Key file' }).click()
   await (await chooser).setFiles({ name: 'e2e.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(FAKE_KEY) })
-  await expect(dialog.getByLabel('Private key')).toHaveCSS('-webkit-text-security', 'disc')
+  await expect(dialog.getByRole('status')).toHaveText('Key loaded, 8 lines')
+  await expect(dialog.getByLabel('Private key')).toHaveCount(0)
+  await expectNoKey(page)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(toasts(page).filter({ hasText: REFUSED })).toBeVisible()
+  await expect(dialog.getByRole('status')).toHaveCount(0)
   await expect(dialog.getByLabel('Private key')).toHaveValue('')
-  expect(await page.content()).not.toContain(KEY_BODY)
+  await expectNoKey(page)
 
   await dialog.getByLabel('Client id').fill(APP_CLIENT_ID)
+  await dialog.getByLabel('Private key').fill(FAKE_KEY)
+  await expect(dialog.getByRole('status')).toHaveText('Key loaded, 8 lines')
+  await dialog.getByRole('button', { name: 'Clear' }).click()
+  await expect(dialog.getByLabel('Private key')).toHaveValue('')
   await dialog.getByLabel('Private key').fill(FAKE_KEY)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(toasts(page).filter({ hasText: 'GitHub App saved: e2e-helper[bot]' })).toBeVisible()
@@ -42,7 +49,7 @@ test("a credential's GitHub App is set from a key file, checked, tested and remo
   expect(fake.sent.every((body) => body.private_key === FAKE_KEY.trim())).toBe(true)
   await expect(github).toContainText('e2e-helper[bot]')
   await expect(github).toContainText('On e2e-org, e2e-user')
-  expect(await page.content()).not.toContain(KEY_BODY)
+  await expectNoKey(page)
 
   fake.app = CHECKING
   await page.reload()
