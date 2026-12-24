@@ -84,11 +84,38 @@ export interface UserWordsReceipt {
   reads?: number
 }
 
+/** Why a receipt no longer counts: 24 hours passed, the words were rewound, or the citer is gone. */
+export type ReceiptLapse = 'expired' | 'withdrawn' | 'agent_archived' | 'agent_deleted'
+
+/** A receipt as the user sees it on a direct message: Seti's copy and whether it still counts. */
+export interface UserReceiptView extends UserWordsReceipt {
+  /** Why it no longer counts; null while it does. */
+  lapsed: ReceiptLapse | null
+}
+
 /** What the citing agent learns of the receipt it attached: that it went, and which words. */
 export interface UserWordsAck {
   kind: UserWordsReceipt['kind']
   said_at: string
   characters: number
+}
+
+const AGE_UNITS = [
+  [86_400_000, 'day'],
+  [3_600_000, 'hour'],
+  [60_000, 'minute'],
+] as const
+
+/** How long before `at` the words were said, in whole units, such as `38 minutes`. */
+export function receiptAge(saidAt: string, at: number): string {
+  const ms = Math.max(0, at - Date.parse(saidAt))
+  for (const [size, unit] of AGE_UNITS) {
+    const count = Math.floor(ms / size)
+    if (count >= 1) {
+      return `${String(count)} ${unit}${count === 1 ? '' : 's'}`
+    }
+  }
+  return 'under a minute'
 }
 
 /** How many characters of the user's own words a receipt holds: the message, or picks and words. */

@@ -73,7 +73,7 @@ function refreshOpen(area: WorkspaceArea, taskId: string | null): void {
 function onTeamEvent(event: TeamStreamEvent): void {
   if (event.type === 'message') {
     refreshOpen('chat', null)
-  } else {
+  } else if (event.type === 'member') {
     refreshOpen('members', null)
     refreshOpen('chat', event.member.task_id)
   }

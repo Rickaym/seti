@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { type ReactElement, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { CitedWordsChip } from '@/components/user-words/UserWordsChip'
 import { useNow } from '@/hooks/useNow'
 import { useSlackSummary } from '@/lib/slack-names'
 import { elapsedLabel } from '@/lib/time'
@@ -331,6 +332,7 @@ export function ToolCall({
         <>
           <CallName block={shown} running={running} done={result !== undefined} failed={failed} />
           {touched !== undefined && <ToolFileButton path={touched} />}
+          <CitedWordsChip name={block.name} result={output} />
           {sent !== undefined && <EditedTag />}
           {outward && <OutwardMark />}
           {refused.length > 0 && (

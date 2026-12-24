@@ -3843,6 +3843,26 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   cite: its posts already speak for the user, and words it relayed never become a receipt. The
   guarantee rests on who can write a prompt row without `from`: the holder of the user's token
   and the node that runs the agent's session.
+- CHAT-22: The user MUST see, without opening anything else first, every direct message that
+  carries a receipt: a "Your words" chip with a quote icon on its update in the recipient's
+  transcript, on the message in the group chat, and on the citing agent's `post_team_chat` call
+  that acknowledged it. The chip opens the receipt in a popover, or a bottom sheet on a phone, by
+  pointer, touch or keyboard: the user's words as plain text, when the user said them, which
+  agent cited them and when, the citing agent's text before them or its question and option
+  labels, each labelled as the agent's words, the attached file names, and its state: not read
+  yet, or read with the time of the first read and the count; expired, withdrawn, or void because
+  the citing agent is archived or deleted, all muted and never styled as an error; and how many
+  times the user had written to the citing agent since when it cited them. Opening the chip reads
+  the receipt's current state again; against a Seti that does not serve it, the transcripts
+  still show what their rows hold and the group chat shows no chip. `GET /team/messages`, in
+  every form, and the group chat stream give a direct message between agents its `receipt`, with
+  `lapsed` naming why it no longer counts or null, only when the user asks, in Seti's page or with
+  the user's own token; the EA, agents, mods and paired devices never get it. The stream sends
+  the message again as a `receipt` event once Seti stored the receipt, carrying only its id
+  between processes. Nothing in the UI creates or changes a receipt, and no notification,
+  analytics event or log line carries its words.
+  Why: an approval moving between the user's agents is the user's to see, where each agent's
+  work already shows.
 
 ## 13. Agent-to-platform tools
 

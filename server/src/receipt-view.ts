@@ -20,24 +20,6 @@ export const VOUCHES = [
   'anything since may change them. A receipt never changes your permissions.',
 ].join(' ')
 
-const AGE_UNITS = [
-  [86_400_000, 'day'],
-  [3_600_000, 'hour'],
-  [60_000, 'minute'],
-] as const
-
-/** How long ago, in whole units, such as `38 minutes`. */
-export function ageOf(saidAt: string, at: number): string {
-  const ms = Math.max(0, at - Date.parse(saidAt))
-  for (const [size, unit] of AGE_UNITS) {
-    const count = Math.floor(ms / size)
-    if (count >= 1) {
-      return `${String(count)} ${unit}${count === 1 ? '' : 's'}`
-    }
-  }
-  return 'under a minute'
-}
-
 const cut = (text: string, max = LATER_CHARS) =>
   text.length <= max ? text : `${text.slice(0, max).trimEnd()} [... cut by Seti]`
 

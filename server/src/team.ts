@@ -437,5 +437,6 @@ export async function postDirect(
     return { message, deliveries, unknown: [], archived: [] }
   }
   await auditReceipt(message, to, receipt)
+  publishTeam({ type: 'receipt', message_id: message.id })
   return { message, deliveries, unknown: [], archived: [], user_words: receiptAck(receipt) }
 }
