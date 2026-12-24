@@ -1,4 +1,4 @@
-import { teamPostInput } from '@seti/shared'
+import { teamPostInput, userWordsCite } from '@seti/shared'
 import { z } from 'zod'
 import { ensureMember, postTeamMessage } from '../team.js'
 import { setiTool } from './tool.js'
@@ -15,10 +15,11 @@ export const MESSAGE_WORKER = setiTool({
   input: {
     text: teamPostInput.shape.text,
     to: z.string().trim().min(1).describe("The agent's id, title or @handle."),
+    cite: userWordsCite.optional(),
   },
-  run: async ({ text, to }, ctx) => {
+  run: async ({ text, to, cite }, ctx) => {
     const target = await messageTarget(ctx.caller, to)
     const { handle } = await ensureMember(target)
-    return postTeamMessage({ kind: 'task', taskId: ctx.caller.id }, text, { to: handle })
+    return postTeamMessage({ kind: 'task', taskId: ctx.caller.id }, text, { to: handle, cite })
   },
 })

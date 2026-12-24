@@ -240,6 +240,8 @@ export const AUDIT_KINDS = [
   'team.member_changed',
   'team.post_refused',
   'team.file_sent',
+  'team.user_words_shown',
+  'team.user_words_read',
   'workspace.created',
   'workspace.renamed',
   'workspace.folder_renamed',

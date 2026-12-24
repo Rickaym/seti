@@ -13,6 +13,7 @@ import {
   type TeamMention,
   type TeamMessage,
   type TeamPosted,
+  type UserWordsReceipt,
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
@@ -35,6 +36,7 @@ import {
   type TaskRecipient,
   type TeamAuthor,
 } from './team-recipient.js'
+import { auditReceipt, citeFor, receiptAck, refusePublicCite } from './user-receipts.js'
 
 /** Busy within this window, a task still counts as active and hears @all and the EA. */
 const ACTIVE_WINDOW_MS = 12 * 60 * 60_000
@@ -177,6 +179,8 @@ export interface Plan {
   skip: string | null
   hold: string | null
   startIdle: boolean
+  /** The user's words Seti attaches to a direct message beside it. */
+  receipt?: UserWordsReceipt | undefined
 }
 
 /**
@@ -254,7 +258,7 @@ async function holdReason(author: TeamAuthor, task: Task, at: number): Promise<s
   return (await teamDeliveries.fromAgentsSince(task.id, since)) >= TEAM_BURST.deliveries ? 'burst' : null
 }
 
-function inputFor(message: TeamMessage, kind: TeamInput['kind']): TeamInput {
+function inputFor(message: TeamMessage, { kind, receipt }: Pick<Plan, 'kind' | 'receipt'>): TeamInput {
   const from = authorLabel(message)
   const who = speakerOf(message)
   const title =
@@ -267,6 +271,7 @@ function inputFor(message: TeamMessage, kind: TeamInput['kind']): TeamInput {
     title: clip(title, TITLE_CHARS),
     body: message.text,
     url: null,
+    ...(receipt === undefined ? {} : { receipt }),
   }
 }
 
@@ -276,7 +281,7 @@ async function handOver(message: TeamMessage, target: Plan): Promise<Pick<TeamDe
     return { mode: 'skipped', reason: target.skip }
   }
   return inLane(target.task.id, async () => {
-    await appendMessage(target.task.id, { kind: 'input', payload: inputFor(message, target.kind) })
+    await appendMessage(target.task.id, { kind: 'input', payload: inputFor(message, target) })
     if (target.hold !== null) {
       return { mode: 'held', reason: target.hold }
     }
@@ -368,6 +373,8 @@ export interface PostOptions {
   clientId?: string | undefined
   /** The user or the EA sends as the agent, such as a file handoff, so its mute does not apply. */
   onBehalf?: boolean
+  /** Words of the user's to the author, which Seti attaches to a direct message from its own rows. */
+  cite?: string | undefined
 }
 
 /**
@@ -388,8 +395,11 @@ export async function postTeamMessage(
   const fields = { ...(await authorFields(author)), client_id: options.clientId ?? null }
   const text = stripSelfHeader(posted, fields.author_handle ?? fields.author_kind)
   if (options.to !== undefined) {
-    return postDirect(author, { ...fields, text }, await recipientOf(author, options.to))
+    const to = await recipientOf(author, options.to)
+    const receipt = options.cite === undefined ? undefined : await citeFor(author, to, options.cite)
+    return postDirect(author, { ...fields, text }, to, { receipt })
   }
+  refusePublicCite(options.cite)
   const { mentions, unknown } = await resolveMentions(parseMentions(text), fields.author_task_id)
   const archived = await archivedHandles(mentions)
   const message = await teamMessages.insert({ ...fields, text, mentions })
@@ -401,12 +411,18 @@ export async function postTeamMessage(
   return { message, deliveries: await handOverAll(message, await plan(author, message, Date.now())), unknown, archived }
 }
 
+/** What else a direct message carries: the message it answers, or the user's words to its author. */
+interface DirectExtras {
+  replyTo?: number
+  receipt?: UserWordsReceipt | undefined
+}
+
 /** Stores a direct message and hands it to its one recipient, an agent or the EA. */
 export async function postDirect(
   author: TeamAuthor,
   fields: AuthoredText,
   to: Recipient,
-  replyTo?: number,
+  { replyTo, receipt }: DirectExtras = {},
 ): Promise<TeamPosted> {
   const message = await teamMessages.insert({ ...fields, ...recipientFields(to), mentions: [recipientMention(to)] })
   publishTeam({ type: 'message', message })
@@ -415,6 +431,11 @@ export async function postDirect(
     await notifyEa(message)
     return { message, deliveries: [], unknown: [], archived: [] }
   }
-  const target = await directPlan(author, to, replyTo !== undefined)
-  return { message, deliveries: await handOverAll(message, [target]), unknown: [], archived: [] }
+  const target = { ...(await directPlan(author, to, replyTo !== undefined)), receipt }
+  const deliveries = await handOverAll(message, [target])
+  if (receipt === undefined || deliveries.every((delivery) => delivery.mode === 'skipped')) {
+    return { message, deliveries, unknown: [], archived: [] }
+  }
+  await auditReceipt(message, to, receipt)
+  return { message, deliveries, unknown: [], archived: [], user_words: receiptAck(receipt) }
 }

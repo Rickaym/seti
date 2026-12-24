@@ -1,4 +1,4 @@
-import { isClaudeRow, type MessageRow, type TaskInput } from '@seti/shared'
+import { isClaudeRow, type MessageRow, type TaskInput, type TeamInput } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { codexBlocks, codexHidden, DIRECT_HIDDEN, type Block } from './direct-codex.js'
 import { HttpError } from './http.js'
@@ -63,21 +63,47 @@ const textOf = (value: unknown): string => {
   return Array.isArray(value) ? value.map((part) => (isObjectLike(part) ? textOf(part.text) : '')).join('\n') : ''
 }
 
-/** Whoever else a tool result shows a direct message of: an unknown party for chat reads. */
-function resultRecipient(text: string): Other {
-  if (!text.includes('"to_kind"')) {
-    return DIRECT_HEADING.test(text) || text.includes(DIRECT_MARK) ? UNKNOWN : null
-  }
+type Parsed = { ok: true; value: unknown } | { ok: false }
+
+function parsedJson(text: string): Parsed {
   try {
-    const parsed: unknown = JSON.parse(text)
-    const message = isObjectLike(parsed) && isObjectLike(parsed.message) ? parsed.message : null
-    if (message?.to_kind === 'ea') {
-      return { kind: 'ea' }
-    }
-    return message?.to_kind === 'task' ? { kind: 'task', taskId: textOrNull(message.to_task_id) } : null
+    return { ok: true, value: JSON.parse(text) as unknown }
   } catch {
+    return { ok: false }
+  }
+}
+
+const marksDirect = (item: unknown) => isObjectLike(item) && item.direct === true
+
+/**
+ * The other party of a tool result Seti's tools wrote, read from its JSON structure only: a
+ * sent direct message, or a result marked direct at the top, in a list or in a search's hits.
+ */
+function jsonRecipient(value: unknown): Other {
+  if (Array.isArray(value)) {
+    return value.some(marksDirect) ? UNKNOWN : null
+  }
+  if (!isObjectLike(value)) {
+    return null
+  }
+  if (value.direct === true || (Array.isArray(value.hits) && value.hits.some(marksDirect))) {
     return UNKNOWN
   }
+  const message = isObjectLike(value.message) ? value.message : null
+  if (message?.to_kind === 'ea') {
+    return { kind: 'ea' }
+  }
+  return message?.to_kind === 'task' ? { kind: 'task', taskId: textOrNull(message.to_task_id) } : null
+}
+
+/** Whoever else a tool result shows a direct message of: an unknown party for chat reads. */
+function resultRecipient(text: string): Other {
+  const parsed = parsedJson(text)
+  if (parsed.ok) {
+    return jsonRecipient(parsed.value)
+  }
+  const marked = DIRECT_HEADING.test(text) || text.includes(DIRECT_MARK) || text.includes('"to_kind"')
+  return marked ? UNKNOWN : null
 }
 
 const textOrNull = (value: unknown) => (typeof value === 'string' ? value : null)
@@ -104,10 +130,26 @@ function blockOther(block: Block): Other {
 const directInput = (row: MessageRow): (TaskInput & { source: 'team'; message_id: number }) | null =>
   row.kind === 'input' && row.payload.source === 'team' && row.payload.kind === 'direct' ? row.payload : null
 
+const withoutReceipt = ({ receipt: _receipt, ...input }: TeamInput): TeamInput => input
+
+/** A row a party to the message may see, without a receipt: only the recipient reads that. */
+function receiptless(row: MessageRow): MessageRow {
+  return row.kind === 'input' && row.payload.source === 'team' && row.payload.receipt !== undefined
+    ? { ...row, payload: withoutReceipt(row.payload) }
+    : row
+}
+
+/** An update with what a direct message said left out: its title, its body and any receipt. */
+const hiddenInput = (input: TaskInput): TaskInput => ({
+  ...(input.source === 'team' ? withoutReceipt(input) : input),
+  title: DIRECT_HIDDEN,
+  body: DIRECT_HIDDEN,
+})
+
 /** Hides what a direct message said: its text and every string in the tool calls carrying it. */
 function hidden(row: MessageRow): MessageRow {
   if (row.kind === 'input') {
-    return { ...row, payload: { ...row.payload, title: DIRECT_HIDDEN, body: DIRECT_HIDDEN } }
+    return { ...row, payload: hiddenInput(row.payload) }
   }
   if (!isClaudeRow(row)) {
     return codexHidden(row, { marked: (block) => blockOther(block) !== null, field: hideField })
@@ -188,7 +230,7 @@ async function inputOthers(rows: readonly MessageRow[]): Promise<Map<number, Exc
 /**
  * The rows of one task's transcript as the reader may see them: the user and the task itself
  * see them all; anyone else sees `[direct message hidden]` for a direct message it is not party
- * to.
+ * to, and no receipt on one it is party to.
  */
 export async function hideDirect(
   taskId: string,
@@ -208,7 +250,7 @@ export async function hideDirect(
       return row
     }
     const party = mark.kind === 'input' ? inputs.get(mark.id) : mark.other
-    return party !== undefined && sees(reader, party, handle) ? row : hidden(row)
+    return party !== undefined && sees(reader, party, handle) ? receiptless(row) : hidden(row)
   })
 }
 
@@ -230,5 +272,7 @@ export async function hiddenIds(
   reader: TranscriptReader = transcriptReader(),
 ): Promise<Set<number>> {
   const shown = await hideDirect(taskId, rows, reader)
-  return new Set(shown.filter((row, index) => row !== rows[index]).map((row) => row.id))
+  const isHidden = (row: MessageRow, index: number) =>
+    row !== rows[index] && (row.kind !== 'input' || row.payload.body === DIRECT_HIDDEN)
+  return new Set(shown.filter(isHidden).map((row) => row.id))
 }

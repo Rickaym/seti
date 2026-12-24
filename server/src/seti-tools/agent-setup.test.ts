@@ -152,7 +152,7 @@ describe('team tools', () => {
 
   it('refuses every tool once Seti control is off', async () => {
     const caller = await newTask('Off caller', path.join(scratch, 'off-caller'))
-    const result = await call(caller, 'read_team_chat')
+    const result = await call(caller, 'find_in_team_chat', { query: 'build' })
     expect(result.isError).toBe(true)
     expect(result.text).toContain('Seti control is off')
   })

@@ -127,6 +127,7 @@ describe('set_status', () => {
       'list_agent_status',
       'agent_access',
       'find_in_transcript',
+      'read_team_chat',
     ]
     for (const level of SETI_CONTROL_LEVELS) {
       const loaded = toolsFor(level).filter((entry) => entry.alwaysLoad === true)

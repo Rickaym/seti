@@ -74,7 +74,7 @@ describe('the Self level, with workers', () => {
     const worker = workerTools()
     const every = new Set([...SETI_TOOLS, ...toolsFor('full')].map((entry) => entry.name))
     for (const name of every) {
-      const off = EVERY_AGENT.some((entry) => entry.name === name)
+      const off = EVERY_AGENT.some((entry) => entry.name === name) || name === 'read_team_chat'
       expect(at.off?.has(name), `${name} at off`).toBe(off)
       expect(!off || worker.has(name), `${name} for a worker`).toBe(true)
       expect(at.self?.has(name), `${name} at self`).toBe(worker.has(name) || LEAD_ONLY.includes(name))
@@ -84,8 +84,12 @@ describe('the Self level, with workers', () => {
       expect(worker.has(name), name).toBe(false)
     }
     expect(worker.has('post_team_chat')).toBe(true)
-    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'remove_plugin']) {
+    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'remove_plugin']) {
       expect(at.self?.has(name), name).toBe(false)
+    }
+    for (const level of ['off', 'self'] as const) {
+      const read = toolsFor(level).find((entry) => entry.name === 'read_team_chat')
+      expect(Object.keys(read?.input ?? {}), `read_team_chat at ${level}`).toEqual(['receipt'])
     }
   })
 

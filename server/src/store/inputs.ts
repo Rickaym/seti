@@ -1,4 +1,4 @@
-import type { DeliveryTiming, TaskInput } from '@seti/shared'
+import type { DeliveryTiming, TaskInput, UserWordsReceipt } from '@seti/shared'
 import { sql } from '../db.js'
 import { readPayload } from '../stored-rows.js'
 
@@ -56,7 +56,46 @@ async function newest(
   return rows.flatMap((row) => readPayload({ task_id: taskId, id: row.id }, 'input', row.payload) ?? [])
 }
 
+/** A direct message to an agent, by id and recipient. */
+interface SentDirect {
+  id: number
+  to_task_id: string
+}
+
+/** The receipts Seti attached to direct messages, read from each recipient's own update. */
+async function receipts(sent: readonly SentDirect[]): Promise<Map<number, UserWordsReceipt>> {
+  if (sent.length === 0) {
+    return new Map()
+  }
+  const recipients = new Map(sent.map((message) => [message.id, message.to_task_id]))
+  const rows = await sql<{ id: number; task_id: string; payload: string }[]>`SELECT id, task_id, payload
+    FROM task_message WHERE kind = 'input' AND task_id IN ${sql([...new Set(recipients.values())])}
+      AND (payload::json ->> 'source') = 'team' AND (payload::json -> 'receipt') IS NOT NULL
+      AND (payload::json ->> 'message_id') IN ${sql([...recipients.keys()].map(String))}`
+  const found = new Map<number, UserWordsReceipt>()
+  for (const row of rows) {
+    const input = readPayload(row, 'input', row.payload)
+    if (input?.source === 'team' && input.receipt !== undefined && recipients.get(input.message_id) === row.task_id) {
+      found.set(input.message_id, input.receipt)
+    }
+  }
+  return found
+}
+
 export const taskInputs = {
+  receipts,
+  /** Counts one more read of the receipt on team message `messageId`; null once `limit` were made. */
+  countReceiptRead: async (taskId: string, messageId: number, at: string, limit: number): Promise<number | null> => {
+    const reads = sql`COALESCE((payload::jsonb #>> '{receipt,reads}')::int, 0)`
+    const [row] = await sql<{ reads: number }[]>`UPDATE task_message
+      SET payload = jsonb_set(
+        jsonb_set(payload::jsonb, '{receipt,reads}', to_jsonb(${reads} + 1)),
+        '{receipt,read_at}', COALESCE(payload::jsonb #> '{receipt,read_at}', to_jsonb(${at}::text)))::text
+      WHERE task_id = ${taskId} AND kind = 'input' AND ${TEAM_MESSAGE(messageId)}
+        AND (payload::json -> 'receipt') IS NOT NULL AND ${reads} < ${limit}
+      RETURNING (payload::jsonb #>> '{receipt,reads}')::int AS reads`
+    return row?.reads ?? null
+  },
   /** The newest `limit` waiting updates; without `held`, only those an automatic turn takes. */
   pending: async (taskId: string, limit: number, held = true): Promise<TaskInput[]> =>
     newest(taskId, limit, { held, readable: false }),

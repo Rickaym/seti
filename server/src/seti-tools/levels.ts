@@ -6,7 +6,7 @@ import { PEER_TOOLS } from './peers.js'
 import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
 import { OPINION_TOOLS } from './second-opinion.js'
 import { SELF_TOOLS } from './self.js'
-import { HANDOFF_TOOLS } from './team.js'
+import { HANDOFF_TOOLS, RECEIPT_READ } from './team.js'
 import type { SetiTool } from './tool.js'
 import { MESSAGE_WORKER } from './worker-messages.js'
 import { ON_SELF_OR_WORKER, WORKER_READS, WORKER_TOOLS, type Leading } from './workers.js'
@@ -117,9 +117,13 @@ export function toolsForAgent(
 ): readonly SetiTool[] {
   switch (task.seti_control) {
     case 'off':
-      return EVERY_AGENT
+      return [...EVERY_AGENT, RECEIPT_READ]
     case 'self':
-      return [...(task.delegated_by === null ? SELF_BY_LEADING[leading] : WORKER_AT_SELF), ...modActionTools('self')]
+      return [
+        ...(task.delegated_by === null ? SELF_BY_LEADING[leading] : WORKER_AT_SELF),
+        RECEIPT_READ,
+        ...modActionTools('self'),
+      ]
     case 'full':
       return [...(leading === 'starts' ? FULL_LEVEL : startingNone(FULL_LEVEL)), ...modActionTools('full')]
   }
@@ -130,7 +134,7 @@ const LEAN = new Set(
   [...EVERY_AGENT, ...REQUEST_TOOLS]
     .map((entry) => entry.name)
     .filter((name) => !PEERS.has(name))
-    .concat('get_task'),
+    .concat('get_task', 'read_team_chat'),
 )
 
 /** What an agent keeps on a small model window: itself, its files, questions and requests. */

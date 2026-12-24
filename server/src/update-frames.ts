@@ -40,6 +40,9 @@ export function containTags(text: string, tags: readonly string[]): string {
   return text.replace(new RegExp(`<([\\s/]*(?:${names}))(?![a-z-])`, 'gi'), '&lt;$1')
 }
 
+/** Text that can neither open nor close any frame. */
+export const containFrames = (text: string): string => containTags(text, FRAME_TAGS)
+
 /** A frame whose attributes are escaped and whose body cannot close it or fake another frame. */
 export function tagged(tag: string, attributes: Record<string, string | undefined>, body: string): string {
   const attrs = Object.entries(attributes).flatMap(([name, value]) =>
@@ -67,10 +70,16 @@ function directReply(from: string): string {
   return `\n\nOnly you, ${from} and the user see this. Answer privately: start a chat.md append with the line \`direct ${handle}\`, or post_team_chat with to.`
 }
 
+/** A message's receipt is named only in its own tag, where no text of the agent's can reach. */
 const describeTeam = (input: TeamInput) =>
   tagged(
     'team-chat',
-    { from: input.subject, kind: input.kind, message_id: String(input.message_id) },
+    {
+      from: input.subject,
+      kind: input.kind,
+      message_id: String(input.message_id),
+      receipt: input.receipt === undefined ? undefined : String(input.message_id),
+    },
     `${clip(input.body)}${input.kind === 'direct' ? directReply(input.subject) : ''}`,
   )
 

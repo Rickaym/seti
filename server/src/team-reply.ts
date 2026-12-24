@@ -35,7 +35,7 @@ async function replyDirect(asker: { task: Task; member: MemberRow } | null, text
     throw new HttpError(409, `@${asker.member.handle} is archived; nothing was sent`)
   }
   const fields = { ...(await authorFields({ kind: 'ea' })), text }
-  return postDirect({ kind: 'ea' }, fields, { kind: 'task', ...asker }, replyTo)
+  return postDirect({ kind: 'ea' }, fields, { kind: 'task', ...asker }, { replyTo })
 }
 
 /**

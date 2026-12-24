@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { clientSendId } from './client-send.js'
 import type { TaskStatus } from './tasks.js'
+import type { UserWordsAck } from './user-words.js'
 
 export const TEAM_AUTHOR_KINDS = ['user', 'ea', 'task', 'mod'] as const
 export type TeamAuthorKind = (typeof TEAM_AUTHOR_KINDS)[number]
@@ -111,6 +112,8 @@ export interface TeamPosted {
   unknown: string[]
   /** Handles of archived agents, which get nothing until restored. */
   archived: string[]
+  /** That Seti attached the user's words the author cited, and which ones. */
+  user_words?: UserWordsAck
 }
 
 export interface TeamMember {
