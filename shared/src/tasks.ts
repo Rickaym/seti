@@ -382,6 +382,8 @@ export interface PromptPayload {
   interrupted?: boolean
   /** Sent while a turn ran, so Claude Code queued it for the next point the agent can read it. */
   queued?: QueueState
+  /** The task's latest row when the agent took this queued message, so it shows after that row. */
+  delivered_after?: number
   /** The user's last message sent again by Retry turn; the transcript shows the original. */
   retry?: boolean
   /** Files sent with it, which `text` points the agent to. */

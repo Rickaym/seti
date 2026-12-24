@@ -249,7 +249,8 @@ between two steps; an interrupt; a hook at subagent start.
 | `wake`    | background work reporting back in an open session | none          |
 
 - ENT-10: A prompt record MUST carry what applies of: `auto`, `held`, `inputs` (count), `retry`,
-  `interrupted`, `queued` (`waiting`, `delivered`, `removed`), `attachments`, `client_id`, `from`.
+  `interrupted`, `queued` (`waiting`, `delivered`, `removed`), `delivered_after`, `attachments`,
+  `client_id`, `from`.
 - ENT-11: Subagent status (`running`, `completed`, `failed`, `stopped`, `unknown`) MUST be
   derivable from the transcript's events alone.
 - ENT-13: One process owns every open session. A second process MUST NOT steer them.
@@ -982,6 +983,10 @@ cards, on the Desks page.
   comes from that folder's GitHub remote. An agent loaded from an agent file (ENT-34) instead
   gets a fresh folder and is told what to clone there.
 - TURN-11: A waiting message MAY be taken back until the agent read it; after that 409.
+- TURN-28: A queued message the agent takes MUST record as `delivered_after` the id of the agent's
+  latest transcript row at that moment, prompts still waiting aside, in the same write that marks
+  it `delivered`. The transcript MUST show it directly after that row, behind any message placed
+  there before it, and at its own place when that row is not loaded.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a
   turn for waiting updates.
