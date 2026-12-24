@@ -63,7 +63,7 @@ describe('renderGuide', () => {
     expect(text).toContain('run_in_background: true')
     expect(text).toContain('Ask @ea')
     expect(text).toMatch(/^[\x20-\x7e\n]*$/)
-    expect(text.length).toBeLessThan(2200)
+    expect(text.length).toBeLessThan(2000)
   })
 
   it('tells every agent how to send and answer a direct message', () => {

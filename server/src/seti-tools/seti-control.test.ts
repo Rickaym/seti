@@ -1,4 +1,4 @@
-import { auditQuery, type Task } from '@seti/shared'
+import { auditQuery, CITE_HINT, RECEIPT_RULE, type Task } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from '../access.js'
 import { setAccessDefault, setTaskAccess } from '../agent-access.js'
@@ -183,9 +183,13 @@ describe('the Seti control level', () => {
     const off = await newTask({ seti_control: 'off' })
     const own = await newTask()
     const on = await newTask({ seti_control: 'full' })
-    expect(await setiToolsContext(off.id)).toBeNull()
+    expect(await setiToolsContext(off.id)).toBe(RECEIPT_RULE)
     expect(await setiToolsContext(own.id)).toContain('Your Seti control is Self')
+    expect(await setiToolsContext(own.id)).toContain(RECEIPT_RULE)
+    expect(await setiToolsContext(own.id)).not.toContain(CITE_HINT)
+    expect(await setiToolsContext((await newTask({ workers: true })).id)).toContain(CITE_HINT)
     expect(await setiToolsContext(on.id)).toContain('You have Seti control')
+    expect(await setiToolsContext(on.id)).toContain(`${RECEIPT_RULE} ${CITE_HINT}`)
     expect(renderGuide({ mode: 'wake' })).toContain('- Ask @ea for Seti changes outside your task')
     expect(renderGuide({ mode: 'wake', setiTools: true })).toContain('with your seti tools')
     expect(renderGuide({ mode: 'wake', setiTools: true })).not.toContain('Ask @ea')

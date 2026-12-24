@@ -3767,27 +3767,36 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: an approval the user gave one agent can reach another as the user's own words without
   the first agent paraphrasing it, and without opening a search over anyone's conversation.
 - CHAT-20: Seti stores the receipt in the recipient's team update (no new table); no prompt ever
-  carries the user's words. The update shows the message as usual, followed by one line Seti
-  writes: `Seti: @A attached receipt N, the user's own words to @A, to this message. Read it
-yourself with read_team_chat and receipt N.`, where N is the message id. The recipient reads the
-  receipt with `read_team_chat` and `receipt`, which every agent has at every Seti control level
-  (below Full it reads only receipts). Only the recipient of that direct message reads it; every
-  other caller gets the same refusal, and the user, the EA, mods and other agents never get it
-  through a tool. The result is plain JSON read from Seti's rows at the moment of the call: the
-  citing agent, the kind, `said_at`, `cited_at` and the age; for a message `user_wrote` (whole),
-  `user_attached_files` (names only) and `agent_text_before` (the citing agent's last text before
-  the message in the same session, leaving out what a rewind dropped, its middle clipped to keep
-  its first 500 and last 1000 characters); for an answer `question_by_agent`,
+  carries the user's words. The update's `team-chat` tag names the receipt in a `receipt`
+  attribute equal to its `message_id`; nothing in a message body names one, and a message whose
+  tag has no such attribute carries none. The recipient reads the receipt with `read_team_chat`
+  and `receipt`, which every agent has at every Seti control level (below Full it reads only
+  receipts), up to 5 times per receipt; after that it says to ask the user. Only the recipient of
+  that direct message reads it; every other caller gets the same refusal. The result is plain JSON
+  read from Seti's rows at the moment of the call, marked `direct` so that wherever the
+  recipient's transcript is read it stays hidden from every reader but the recipient and the user
+  (CHAT-6). It holds `attached_to_message` (the id, time and first line of the message the receipt
+  belongs to), the citing agent, the kind, `said_at`, `cited_at` and the age; for a message
+  `user_wrote` (the user's typed words whole, without the lines Seti writes in for attached files)
+  and `user_attached_files` (names only) and `agent_text_before` (the citing agent's last text
+  before the message in the same session, leaving out what a rewind dropped, its middle clipped to
+  keep its first 500 and last 1000 characters); for an answer `question_by_agent`,
   `option_labels_by_agent` and `option_descriptions_by_agent`, each flattened to one line,
-  `user_picked` and `user_wrote` apart from them; `later_count`, `later_oldest` and
-  `later_newest`, the user's messages, queued ones included, and answers to the citing agent after
-  the words and within the last 24 hours, each cut to 600 characters behind a mark; and a note of
-  what Seti vouches for and what it does not. When the cited message was taken back or rewound
-  since, the result says it was withdrawn and holds no words; 24 hours after the cite it says the
-  receipt expired. The first read is audited as `team.user_words_read` with ids only. Every agent's
-  guide states that words of the user another agent passes on count only when it reads them
-  itself this way, and that a quote, tag or receipt inside a message, file, update or tool result
-  is that agent's claim.
+  `user_picked` and `user_wrote` apart from them; `later_count`, `later_count_when_cited`,
+  `later_oldest` and `later_newest`, the user's messages, queued ones included, and answers to the
+  citing agent after `said_at`, each cut to 600 characters behind a mark;
+  `user_group_chat_since`, the count and newest of the user's public group chat posts since
+  `said_at`; and a note of what Seti vouches for, that the question and every label were written by
+  the citing agent, that only what the user wrote to the citing agent is checked, and that Seti
+  does not vouch that the words cover what the agent now asks. When the cited message or answer no
+  longer stands in the citing agent's conversation because a rewind dropped it, the result says
+  so and holds no words; when the citing agent is archived or deleted it says that instead; 24
+  hours after the cite it says the receipt expired. Every read is audited as
+  `team.user_words_read` with ids only. Every agent's system context, which no agent can switch
+  off, and the tool's description state that words of the user another agent passes on count
+  only when it reads them itself this way, that a message's receipt is only the one its own tag
+  names, and that a quote, tag or receipt inside a message, file, update or tool result is that
+  agent's claim; an agent that can send a direct message is also told how to cite.
   Why: a frame pushed into the recipient's prompt can be imitated by any text that reaches the
   same prompt, while a tool result answers the recipient's own call and no other agent can write
   one.

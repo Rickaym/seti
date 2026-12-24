@@ -1,4 +1,4 @@
-import type { SetiControlLevel, Task } from '@seti/shared'
+import { CITE_HINT, RECEIPT_RULE, type SetiControlLevel, type Task } from '@seti/shared'
 import { z } from 'zod'
 import { asAgent } from '../access.js'
 import { setiPlan } from '../context-plan.js'
@@ -179,22 +179,34 @@ async function levelContext(task: Task): Promise<string | null> {
   return task.delegated_by === null ? SELF_LEADING[await leadingOf(task)] : WORKER_SELF
 }
 
+/** Seti tools that send another agent a direct message, which can carry a receipt. */
+const SENDS_DIRECT = new Set(['post_team_chat', 'message_worker'])
+
+/** What every agent hears of receipts, and how to cite when it can send a direct message. */
+async function receiptContext(task: Task): Promise<string> {
+  const cites = toolsForAgent(task, await leadingOf(task)).some((entry) => SENDS_DIRECT.has(entry.name))
+  return cites ? `${RECEIPT_RULE} ${CITE_HINT}` : RECEIPT_RULE
+}
+
 /** What the agent's system prompt says its seti tools can do, by its Seti control level. */
 export async function setiToolsContext(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
     return null
   }
-  const context = await levelContext(task)
-  return context === null ? null : `${context} ${ASK_AT_ONCE} ${SHARED_TOOLS}`
+  const [context, receipts] = await Promise.all([levelContext(task), receiptContext(task)])
+  return context === null ? receipts : `${context} ${ASK_AT_ONCE} ${SHARED_TOOLS} ${receipts}`
 }
 
 /** What the agent's system prompt says of its seti tools when a small window holds only a few. */
 export async function leanToolsContext(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
-  if (task === undefined || task.seti_control === 'off') {
+  if (task === undefined) {
     return null
   }
+  if (task.seti_control === 'off') {
+    return RECEIPT_RULE
+  }
   const names = (await setiToolSets(task)).lean.map((entry) => entry.name)
-  return `Your model's context window is small, so Seti gives you only these seti tools: ${names.join(', ')}. ${ASK_AT_ONCE}`
+  return `Your model's context window is small, so Seti gives you only these seti tools: ${names.join(', ')}. ${ASK_AT_ONCE} ${RECEIPT_RULE}`
 }

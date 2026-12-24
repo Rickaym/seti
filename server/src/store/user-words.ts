@@ -22,9 +22,15 @@ const READ = sql`COALESCE(m.payload::json ->> 'queued', 'delivered') = 'delivere
 /** Not taken back; a message still waiting in the queue counts, as the user wrote it. */
 const NOT_TAKEN_BACK = sql`COALESCE(m.payload::json ->> 'queued', '') <> 'removed'`
 
-/** Row `q` is an answer the user gave in Seti to the agent's own question, not a secret. */
+/** Question `q` was asked inside a span of the conversation a rewind dropped. */
+const QUESTION_REWOUND = sql`EXISTS (SELECT 1 FROM task_rewind r
+  JOIN task_message fm ON fm.id = r.prompt_message_id JOIN task_message lm ON lm.id = r.last_message_id
+  WHERE r.task_id = q.task_id AND r.restore <> 'code' AND r.state <> 'refused'
+    AND q.created_at BETWEEN fm.created_at AND lm.created_at)`
+
+/** Row `q` is the user's answer in Seti to the agent's own question: no secret, not rewound. */
 const USERS_ANSWER = sql`q.status = 'answered' AND q.answered_by = 'user' AND q.server IS NULL
-  AND q.kind <> 'secret' AND q.answer IS NOT NULL AND q.settled_at IS NOT NULL`
+  AND q.kind <> 'secret' AND q.answer IS NOT NULL AND q.settled_at IS NOT NULL AND NOT ${QUESTION_REWOUND}`
 
 const ANSWER_SELECT = sql`SELECT q.id, q.header, q.prompt, q.options, q.answer, q.settled_at FROM question q`
 
@@ -76,9 +82,16 @@ const toAnswer = (row: AnswerRecord): UserAnswerRow => ({
   said_at: row.settled_at,
 })
 
+/** The user's typed text without the lines Seti wrote in for each attached file. */
+const typedText = (payload: PromptPayload) =>
+  (payload.attachments ?? [])
+    .reduce((text, file) => text.replaceAll(file.reference, ''), payload.text)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
 const toMessageRow = (row: MessageRecord, payload: PromptPayload): UserMessageRow => ({
   id: row.id,
-  text: payload.text,
+  text: typedText(payload),
   files: (payload.attachments ?? []).map((file) => file.name),
   said_at: row.created_at,
 })
@@ -127,7 +140,20 @@ export const userWords = {
     ])
     return { messages: messageRows([...first, ...last]), answers: [...firstAnswer, ...lastAnswer].map(toAnswer) }
   },
-  /** Whether message row `id` still counts as the user's: not taken back or rewound away since. */
+  /** Whether question `id` still holds an answer of the user's that no rewind dropped. */
+  answerStands: async (taskId: string, id: string): Promise<boolean> =>
+    (await sql`SELECT 1 FROM question q WHERE q.task_id = ${taskId} AND q.id = ${id} AND ${USERS_ANSWER}`).length > 0,
+  /** How many public group chat posts the user wrote after `since`, and the newest one. */
+  userPosts: async (since: string) => {
+    const posts = sql`author_kind = 'user' AND to_kind IS NULL AND created_at > ${since}`
+    const [counted, newest] = await Promise.all([
+      sql<{ n: number }[]>`SELECT count(*)::int AS n FROM team_message WHERE ${posts}`,
+      sql<{ text: string; created_at: string }[]>`SELECT text, created_at FROM team_message WHERE ${posts}
+        ORDER BY id DESC LIMIT 1`,
+    ])
+    return { count: counted[0]?.n ?? 0, newest: newest[0] }
+  },
+  /** Whether message row `id` still counts as the user's: not rewound away since. */
   stands: async (taskId: string, id: number): Promise<boolean> =>
     (await sql`SELECT 1 FROM task_message m WHERE m.task_id = ${taskId} AND m.id = ${id} AND ${TYPED} AND ${READ}`)
       .length > 0,

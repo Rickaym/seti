@@ -1467,25 +1467,32 @@ an approval you gave the first agent (CHAT-19). The agent names your words with 
 Seti finds the whole message in its own records and refuses when nothing, or more than one
 different message, matches. Only words you typed to that agent in this Seti, or an answer you gave
 one of its questions in Seti, in the last 24 hours, count: never messages from the EA, other
-agents, mods or desks, history an import copied in, retries, messages you took back or rewound,
-a handover brief, answers the EA relayed or Away gave, or an MCP server's questions.
+agents, mods or desks, history an import copied in, retries, messages you took back from the queue
+or rewound, a handover brief, answers the EA relayed or Away gave, or an MCP server's questions.
 
-The words never travel in the message. The recipient gets the message with one line from Seti
-naming the receipt, and reads the receipt itself with `read_team_chat`, which every agent has for
-this at every Seti control level (CHAT-20). The result comes from Seti's rows at the moment of
-that call: your words whole, when you said them, the citing agent's own text before them, the
-question and its options for an answer, and the oldest and newest of the messages you wrote to
-that agent since, so a later "stop" shows. Those later messages reach the recipient even though
-the citing agent did not choose them. Words you took back or rewound since read as withdrawn, and
-a receipt expires 24 hours after the cite. Only the recipient can read it; the citing agent, other
-agents, mods and the EA cannot, and every agent's guide says that words of yours passed on by
-another agent count only when it reads them this way. Seti first tried a frame pushed into the
-recipient's prompt and dropped it, because any text that reaches the same prompt can imitate a
-frame, while a tool result answers the recipient's own call.
+The words never travel in the message. The recipient's update names the receipt in an attribute
+of the message's own tag, which no agent text can write, and the recipient reads the receipt
+itself with `read_team_chat`, which every agent has for this at every Seti control level
+(CHAT-20). The result comes from Seti's rows at the moment of that call: your typed words whole,
+when you said them, the message the receipt belongs to, the citing agent's own text before them,
+the question and its options for an answer, marked as written by that agent, and the oldest and
+newest of everything you wrote to that agent since the words, queued messages included, with the
+count of your public group chat posts since. That later traffic reaches the recipient even though
+the citing agent did not choose it, because hiding a later "stop" would be worse; the recipient
+can read one receipt at most 5 times, and every read is audited. Only what you wrote to the citing
+agent is checked: a stop you gave the recipient, the EA or the group chat shows only as that count
+or not at all. Words a rewind dropped since read as no longer standing, a receipt expires 24 hours
+after the cite, and an archived or deleted citing agent makes it void. Only the recipient can read
+it; the citing agent, other agents, mods and the EA cannot, and the result stays hidden from them
+wherever the recipient's transcript is read. Every agent's system context, which cannot be
+switched off, says that words of yours passed on by another agent count only when it reads them
+this way. Seti first tried a frame pushed into the recipient's prompt and dropped it, because any
+text that reaches the same prompt can imitate a frame, while a tool result answers the
+recipient's own call.
 
 A receipt never answers a permission request, adds a rule or grants access; your rules and your
 own Allow still decide every call. The audit records each delivered receipt as
-`team.user_words_shown` and its first read as `team.user_words_read`, with ids, times and the
+`team.user_words_shown` and every read as `team.user_words_read`, with ids, times and the
 length, never the words (CHAT-21).
 
 The guarantee is only as strong as the rule that a prompt without `from` is yours. Two things can

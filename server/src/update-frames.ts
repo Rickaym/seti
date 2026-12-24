@@ -70,20 +70,17 @@ function directReply(from: string): string {
   return `\n\nOnly you, ${from} and the user see this. Answer privately: start a chat.md append with the line \`direct ${handle}\`, or post_team_chat with to.`
 }
 
-/** Seti's line under a direct message that carries a receipt: where to read the user's words. */
-function receiptLine(input: TeamInput): string {
-  if (input.receipt === undefined) {
-    return ''
-  }
-  const id = String(input.message_id)
-  return `\n\nSeti: @${input.receipt.handle} attached receipt ${id}, the user's own words to @${input.receipt.handle}, to this message. Read it yourself with read_team_chat and receipt ${id}.`
-}
-
+/** A message's receipt is named only in its own tag, where no text of the agent's can reach. */
 const describeTeam = (input: TeamInput) =>
   tagged(
     'team-chat',
-    { from: input.subject, kind: input.kind, message_id: String(input.message_id) },
-    `${clip(input.body)}${input.kind === 'direct' ? directReply(input.subject) : ''}${receiptLine(input)}`,
+    {
+      from: input.subject,
+      kind: input.kind,
+      message_id: String(input.message_id),
+      receipt: input.receipt === undefined ? undefined : String(input.message_id),
+    },
+    `${clip(input.body)}${input.kind === 'direct' ? directReply(input.subject) : ''}`,
   )
 
 const describeWorkspace = (input: WorkspaceInput) => tagged('workspace-edit', { file: input.subject }, clip(input.body))
