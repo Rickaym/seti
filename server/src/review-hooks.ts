@@ -1,7 +1,9 @@
 import type { HookJSONOutput } from '@anthropic-ai/claude-agent-sdk'
-import type { Task } from '@seti/shared'
+import type { PermissionRule, Task } from '@seti/shared'
+import { storedRuleAllowing } from './ask-rule-held.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { askForReview } from './permission-requests.js'
+import { noteRuleAllowed } from './rule-notes.js'
 import { permissionSettings } from './session-options.js'
 import { permissionRules } from './store/permissions.js'
 
@@ -11,10 +13,13 @@ export function namesTool(rule: string, tool: string): boolean {
   return rule === tool || tool.startsWith(`${server}__`)
 }
 
-async function reviewed(taskId: string, tool: string): Promise<boolean> {
-  const rules = [...(await permissionRules.list(null)), ...(await permissionRules.list(taskId))]
-  return rules.some((rule) => rule.behavior === 'review' && namesTool(rule.rule, tool))
-}
+const storedRules = async (taskId: string) => [
+  ...(await permissionRules.list(null)),
+  ...(await permissionRules.list(taskId)),
+]
+
+const reviews = (rules: readonly PermissionRule[], tool: string) =>
+  rules.some((rule) => rule.behavior === 'review' && namesTool(rule.rule, tool))
 
 interface ReviewCall {
   tool: string
@@ -23,11 +28,39 @@ interface ReviewCall {
 }
 
 /** The user's answer to a call a review rule holds; null when none does or a deny rule wins. */
-async function reviewAnswer(task: Task, { tool, id, input }: ReviewCall, signal: AbortSignal) {
-  if (!(await reviewed(task.id, tool)) || (await permissionSettings(task)).deny.some((rule) => namesTool(rule, tool))) {
+async function reviewAnswer(
+  task: Task,
+  { tool, id, input }: ReviewCall,
+  signal: AbortSignal,
+  rules: readonly PermissionRule[],
+) {
+  if (!reviews(rules, tool) || (await permissionSettings(task)).deny.some((rule) => namesTool(rule, tool))) {
     return null
   }
   return askForReview(task.id, { tool, callId: id, input }, [signal])
+}
+
+/**
+ * Notes the Allow rule the user keeps in Seti that names exactly a call no review holds and lets
+ * it run, so a plain confirmation its server asks for during it can say yes; any doubt leaves the
+ * question to the user.
+ */
+async function noteOwnRule(
+  task: Task,
+  { tool, id, input }: ReviewCall,
+  rules: readonly PermissionRule[],
+  signal: AbortSignal,
+): Promise<void> {
+  const live = () => !signal.aborted
+  if (id === undefined || !live() || !rules.some((rule) => rule.behavior === 'allow' && rule.rule === tool)) {
+    return
+  }
+  const ruleId = await storedRuleAllowing(task, { tool, input, id })
+  const stored = rules.find((rule) => rule.id === ruleId)
+  if (stored !== undefined && live()) {
+    const scope = stored.task_id === null ? 'global' : 'agent'
+    noteRuleAllowed(task.id, id, { rule: { id: stored.id, text: stored.rule, scope }, tool, input })
+  }
 }
 
 const decide = (
@@ -42,8 +75,10 @@ const decide = (
  * adds Seti's note of them, which the agent reads right after the call's result.
  */
 export async function reviewCall(task: Task, call: ReviewCall, signal: AbortSignal): Promise<HookJSONOutput> {
-  const answer = await reviewAnswer(task, call, signal)
+  const rules = await storedRules(task.id)
+  const answer = await reviewAnswer(task, call, signal, rules)
   if (answer === null) {
+    await noteOwnRule(task, call, rules, signal).catch(() => undefined)
     return {}
   }
   const { result, note } = answer
@@ -60,11 +95,12 @@ export async function reviewCall(task: Task, call: ReviewCall, signal: AbortSign
  * no hook held is held for review now. Null when no review rule holds the call.
  */
 export async function reviewAsked(task: Task, call: ReviewCall & { id: string }, signal: AbortSignal) {
-  if (!call.tool.startsWith('mcp__') || !(await reviewed(task.id, call.tool))) {
+  const rules = call.tool.startsWith('mcp__') ? await storedRules(task.id) : []
+  if (!reviews(rules, call.tool)) {
     return null
   }
   if (takeAllowedCall(task.id, call.id, call.input)) {
     return { result: { behavior: 'allow' as const, updatedInput: call.input } }
   }
-  return reviewAnswer(task, call, signal)
+  return reviewAnswer(task, call, signal, rules)
 }

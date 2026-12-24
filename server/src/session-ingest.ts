@@ -32,6 +32,7 @@ import { openPrompt } from './prompt-open.js'
 import { markQueued } from './queued-prompts.js'
 import { noteRefusedHost } from './refused-hosts.js'
 import { countComparedHit } from './rule-hits.js'
+import { followRuleNotes, forgetRuleNotes } from './rule-notes.js'
 import { sessionTotal, withTurnCost } from './runtimes/claude/cost.js'
 import { secretAnswers } from './secret-asks.js'
 import { sessionLost } from './session-lost.js'
@@ -104,6 +105,7 @@ async function record(taskId: string, body: MessageBody, events: readonly Runtim
   trackToolCalls(taskId, events)
   trackTurnEnds(body, events)
   followCallGrants(taskId, events)
+  followRuleNotes(taskId, events)
   const row = await appendMessage(taskId, body, outward)
   await audit.outwardCalls(taskId, events, outward)
   await audit.classifierDenial(taskId, events)
@@ -161,6 +163,7 @@ async function storeRuntimeMessage(taskId: string, runtime: StoredRuntime, paylo
 
 /** Records how the task stopped working and tells the turn-end listeners. */
 export async function reportTurnEnd(taskId: string, status: TaskStatus, lastError: string | null): Promise<void> {
+  forgetRuleNotes(taskId)
   await recordTurnOrigin(taskId)
   await tasks.endTurn(taskId, {
     status,
@@ -179,6 +182,7 @@ async function sessionClosed(taskId: string, since: number | null): Promise<void
   sessionSince.delete(taskId)
   forgetToolCalls(taskId)
   forgetCallGrants(taskId)
+  forgetRuleNotes(taskId)
   forgetSessionTools(taskId)
   if (since !== null && (await hadRunningSubtask(taskId, since))) {
     await publishSubtasks(taskId, openQuerySince(taskId))

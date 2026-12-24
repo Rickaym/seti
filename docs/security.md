@@ -1102,6 +1102,25 @@ tools read or write files or run commands hands that reach to every agent you gi
 account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
 mount it into the sandbox.
 
+## An MCP server's questions during a call
+
+An MCP server can ask Seti a question in the middle of one of the agent's calls, such as Gmail's
+confirmation before a send. Seti says yes for you only to a confirmation with nothing to fill in,
+only while exactly one call of that server runs, and only when you already said yes to that call.
+You said yes when you allowed it in a request. On a Claude Code agent you also said yes when an
+Allow rule you keep in Seti, global or the agent's own, names exactly that tool and let the call
+run unasked; then Seti answers only a pure confirmation, never one that sets a flag such as
+sharing publicly. A rule for a whole server never answers a server's question, so allowing all of
+a server keeps its own per-call check. A deny, review or ask rule that also matches wins, as it
+does for the call itself, and Seti checks the rule again when the question arrives, so removing
+it or adding an Ask rule sends the next question to you. Seti's built-in rules and read-only
+list, rules from a Claude Code settings file, Bypass and other permission modes, and Away's Flow
+never answer a server's question for you, and neither does anything when two of the agent's
+servers have names its tool names cannot tell apart. Codex and Gemini agents and servers on the
+host relay always ask you. Each yes is audited as `mcp.confirmation_answered` with its basis, and
+with the rule's text, id and scope when a rule was the yes. Every other question comes to you,
+and a question that asks for a secret is declined (PERM-27).
+
 ## Treating an MCP server as Slack, mail or WhatsApp
 
 Seti knows a messaging server by where it connects or what it runs, never by its name. For any

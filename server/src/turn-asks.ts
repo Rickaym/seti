@@ -14,6 +14,7 @@ import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
 import { repeatReason } from './repeat-guard.js'
 import { reviewAsked, reviewCall } from './review-hooks.js'
+import { dropRuleAllowed } from './rule-notes.js'
 import { redactSecrets } from './scrub.js'
 import { callSessionTool, listSessionTools, noteSessionApproval } from './session-tools.js'
 import { archiveSettings } from './store/archive.js'
@@ -113,6 +114,8 @@ export const turnAnswers = {
   ): Promise<NodeAnswer<'permission.ask'>> => {
     // The node handed on the runtime's own options, without their signal.
     const asked = { ...(options as Omit<AskOptions, 'signal'>), signal }
+    // The runtime asks, so no rule of its own ran the call and none answers its server's question.
+    dropRuleAllowed(taskId, asked.toolUseID)
     const review = await reviewAsked(await taskOf(taskId), { tool, id: asked.toolUseID, input }, signal)
     const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
     if (result.behavior === 'allow') {

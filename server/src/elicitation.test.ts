@@ -192,7 +192,7 @@ describe("an MCP server's question during a call", () => {
     expect((await reply(ruled.id)).elicit).toEqual({ action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } })
   })
 
-  it('asks the user when an Allow rule ran the call, and passes their Yes on', async () => {
+  it('asks the user when no Allow of theirs ran the call, and passes their Yes on', async () => {
     const task = await newTask()
     await runTurn(task.id, 'confirm rule')
     const [question] = await openQuestions(task.id)
