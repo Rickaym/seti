@@ -152,6 +152,7 @@ import { sessionSetiServers } from './seti-tools/server.js'
 import { noteSetting } from './setting-notes.js'
 import { shellPreface } from './shell-context.js'
 import { accessIdentitySeen } from './sign-in-notices.js'
+import { slackLinkPreface } from './slack-link/read.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
@@ -159,6 +160,7 @@ import { subdomainProxy } from './subdomain-proxy.js'
 import { clearStallsOnTurnStart } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { startToolsReach } from './tools-reach.js'
+import { registerLinkPreface } from './turn-prompt.js'
 import { createUiShell, shellFallback } from './ui-shell.js'
 import { openWorkspace, startWorkspaceSync, workspaceTurnEnded } from './workspace/engine.js'
 
@@ -379,6 +381,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   registerTurnPreface(dreamPreface)
   registerTurnPreface(quotaPreface)
   registerTurnPreface(rootMovePreface)
+  registerLinkPreface(slackLinkPreface)
   startToolsReach()
   onTurnEnd(watchTurnEnd)
   onTurnEnd(checkMovedTurn)

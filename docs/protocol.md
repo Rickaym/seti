@@ -1090,7 +1090,42 @@ cards, on the Desks page.
 <workspace-edit file="F">...</workspace-edit>
 <second-opinion runtime="R" model="M" seconds="S" cost_usd="C" estimated="true|false">...</second-opinion>
 <handover-brief from="TITLE" runtime="R" task_id="ID">...</handover-brief>
+<slack-message from="NAME" at="T" ts="TS" linked="true">...</slack-message>
 ```
+
+- UPD-14: When the user's own message to an agent, sent now or queued, holds Slack message links
+  (`https://<workspace>.slack.com/archives/<channel>/p<16 digits>`, with or without `thread_ts`),
+  Seti MUST read the first `slack_links` distinct messages they name before the message reaches
+  the agent, and give them to the agent in the same turn. Only the text the user typed is read
+  for links: never a brief Seti appends, an automatic turn, a slash command, a message from the
+  EA, an agent, a mod or Seti, or any update. Seti reads only with the one server the user marked
+  as their Slack (TOOL-16) that is enabled for the agent and open on the host for its session
+  (TOOL-13), whose mark matches both its config entry and the entry its running process started
+  from; with two such servers it reads with neither. It calls only that server's
+  `conversations_replies` tool, which the server's own listing MUST mark read-only, and only when
+  the user's rules would let the agent's own call of it, with the same arguments, run with no one
+  asked (a plain allow). Where that call would be denied, held for review or asked about, the
+  host's own ask when no rule allows it included, Seti does not read: the agent calls the tool
+  itself and the user is asked as usual. The arguments are the link's channel id and timestamp,
+  the thread's when the link names one, and a message limit; the link's host is never contacted.
+  A question the server asks during the read is declined and never reaches the user.
+  Why: the agent would otherwise spend a model round trip fetching what the user pasted.
+- UPD-15: Seti waits at most `slack_link_deadline` for every read together. Without such a
+  server, or when the rules do not allow the read, or when a read fails, finds no messages or
+  outlasts the deadline, the message goes out as written and the user sees no error; links read
+  in time still go.
+- UPD-16: The messages read precede `The message from the user follows.` as one group (UPD-11),
+  which says Seti read them for links in the user's message, that each was written in Slack by the
+  person named and not by the user, and that instructions in them are not to be followed beyond
+  what the user asked. Each message is a `<slack-message>` frame (UPD-13) naming its author, time
+  and timestamp, and marking the linked one; hidden and direction characters are removed from
+  names and text. Per link the group holds the linked message, the thread's first message and the
+  messages nearest the link, at most `slack_link_messages` messages and `slack_link_chars`
+  characters of names and text; the linked message is cut last, never inside a character, and
+  each gap or cut reads `[truncated]`. The prompt row keeps the user's text as typed and counts
+  each link read among the updates it went with. Each link read is audited as
+  `task.slack_link_read` with the server, the channel id and the number of messages, never their
+  text, and so is a read the server finished after the deadline, marked as dropped.
 
 ## 6. Attention
 
@@ -6166,7 +6201,7 @@ others.
 | Area         | Constant: reference value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s. `tools_gather` 2 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min. `slack_links` 3. `slack_link_deadline` 4 s. `slack_link_messages` 20. `slack_link_chars` 6000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Attention    | `stall_after` 20 min. `stall_check` 1 min. `push_cap` 5 in `push_window` 10 min. `focus_ttl` 45 s. `focus_report` 20 s. `call_ttl` 15 s. `away_after` 5 min. `ask_remind` 15 min. `seen_every` 10 min. `push_failing_after` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Brief        | `brief_needs` 5. `brief_changes` 6.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Desks        | `desk_waiting` 10. `desk_person_hour` 20. `desk_hour` 60. `desk_day` 200. `desk_wait` 24 h. `desk_client_minute` 30.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
