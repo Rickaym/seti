@@ -3741,6 +3741,55 @@ connections to one; NET-5 says how its reach shows that.
 - THR-19: The Gmail row of the Mail replies card on the Channels page shows one line, "Threaded
   replies: Ready", "Not checked" or "Not ready: " with the reason in plain words, muted as a
   normal state, with a Check button; its tooltip gives when Seti checked and the scope names.
+- THR-20: Seti can compose a Gmail reply itself for a `reply` call, or a `send_message` call that
+  names `replyToMessageId` or `replyThreadId` and no `draftId`, with the connector's own
+  arguments. Only the control plane does it, with the host's Gmail MCP sign-in token as THR-18
+  uses it, and no route, Seti tool, EA tool, mod or node ask starts it. It reads the answered
+  message with `users.messages.get?format=full` (for a thread alone, the newest message of
+  `users.threads.get?format=metadata` that is not a draft): its `Message-ID`, `References`,
+  `In-Reply-To`, `Subject`, `From`, `Reply-To`, `To`, `Cc`, `Date`, thread id, first text and HTML
+  bodies decoded from their charset, and the inline images its HTML shows by `cid:`. Each read
+  asks only `gmail.googleapis.com`, stops after 15 seconds, refuses redirects and reads at most
+  16 MiB, and the quoted images at most 20, 5 MiB each and 10 MiB in all.
+- THR-21: The reply's `In-Reply-To` is the answered `Message-ID`; its `References` is the
+  answered `References` (else its `In-Reply-To`) plus that `Message-ID`, without repeats, keeping
+  the first id and the latest 20 of a longer chain, folded at 76 characters. Its subject is the
+  answered subject with "Re: " in front unless it already starts with a reply prefix (Re, Aw, Sv,
+  Antw, Ynt, Odp, Rif or Vs, in any case), so "[EXTERNAL]Re: X" becomes "Re: [EXTERNAL]Re: X";
+  a `send_message` subject that differs is replaced and reported. No header value taken from the
+  call or the answered message can carry a line break or another control character; non-ASCII
+  names, subjects and file names are encoded as RFC 2047 and RFC 2231 require.
+- THR-22: A `reply` goes to the answered `Reply-To`, else its `From`; with `replyAll` the answered
+  `To` and `Cc` join Cc less every address of the user (the send-as aliases when the sign-in may
+  read them, else the profile's address); a reply to the user's own message goes to its `To`, and
+  with `replyAll` its `Cc`. A non-empty `to` or `cc` in the call replaces that list, and an empty
+  list counts as not given. A `send_message` goes to its own lists alone. Repeats go, compared
+  without case, To before Cc before Bcc; `Bcc` stays in the raw message for Gmail to strip. An
+  entry that is not exactly one plain address refuses the reply, as does a reply with no
+  recipient.
+- THR-23: The reply is `multipart/alternative` text and HTML, inside `multipart/related` for
+  inline images and `multipart/mixed` for files: the approved text, then the user's Gmail
+  signature in `gmail_signature` markup when `includeSignature` asks and the sign-in may read the
+  send-as settings (else the reply goes without it and says why), then the quote, "On Thu, 24 Dec
+  2026 at 16:14, Name <address> wrote:" in the user's zone over the answered HTML in a
+  `gmail_quote` blockquote and the answered text with each line marked "> ". The quoted HTML and
+  the signature keep only formatting elements and attributes: scripts, styles, frames, forms and
+  their controls, media, comments, ids and event handlers go, links keep `http`, `https`,
+  `mailto` and `tel`, CSS that loads or places anything goes, remote images keep the address the
+  original had, the original's `cid:` images are attached again under new ids, and any other
+  image goes. An HTML-only original is quoted as text too, and a plain-only one as escaped HTML;
+  a quote past 2 MiB is cut and ends with "[Message clipped]". The call's attachments keep their
+  base64 content, name and type, inline ones as `cid:attN` by position; content that is not
+  base64, more than 25 MiB of attachments or a message over 35 MiB refuses the reply.
+- THR-24: Seti sends a composed reply once, with `users.messages.send` through the multipart
+  upload with its thread id, and never sends it again. Google's refusals and requests that never
+  reached Google are "not sent" with a plain reason; a timeout, a broken connection after the
+  request started, a 5xx answer or a success Seti cannot read is "unknown", with the thread, the
+  reply's `Message-ID` and the time of the attempt, and only a read of the thread then says
+  whether a sent message with that `Message-ID`, or a newer one, is there. A sent reply answers
+  as the connector does, `{ id, threadId }` as text and structured content, so THR-11's thread
+  following reads it. Seti stores and logs nothing it composes or reads; the user's addresses,
+  display name and signature stay in the server's memory for 10 minutes.
 
 ## 11. Pull requests
 

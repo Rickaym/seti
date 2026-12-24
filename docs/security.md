@@ -1138,6 +1138,28 @@ word, in its memory only, until it restarts. It never stores or logs the token, 
 Google's answers. Each check is audited with whether it was ready, the reason and the scope names.
 The EA, agents and mods cannot run the check and see only whether the result was ready.
 
+### Composing threaded replies
+
+Seti's server can also compose and send a Gmail reply itself with the same sign-in, so that the
+reply carries `In-Reply-To`, `References`, the thread's subject and the quoted original, which
+Google's Gmail MCP server leaves out ([THR-20](protocol.md#10-inbound-events) to THR-24). No
+route, Seti tool, EA tool, mod or node ask reaches it, so nothing can make Seti send mail this way
+yet. The token stays in the server: it goes only in the `Authorization` header of requests to
+`gmail.googleapis.com`, never in a URL, and never to an agent, a sandbox or another node. Each
+request refuses redirects and stops at a time limit, and Seti reads a bounded amount of each
+answer.
+
+The answered message's HTML is someone else's content, so Seti quotes it only after taking out
+everything that runs, loads or overlays: scripts, styles, frames, forms, media, comments, event
+handlers and CSS that fetches or places anything. Remote images keep the address the original
+had, so the reply loads nothing the original did not. Header values from the call or the answered
+message cannot carry a line break, so neither can add a header such as `Bcc`.
+
+A reply goes out at most once. When Seti cannot tell whether Gmail sent it, such as after a
+timeout, it reports the outcome as unknown and only reads the thread to look for it; it never
+sends again. Seti stores and logs nothing it composes or reads. Your addresses, display name and
+signature stay in its memory for 10 minutes.
+
 ## Treating an MCP server as Slack, mail or WhatsApp
 
 Seti knows a messaging server by where it connects or what it runs, never by its name. For any

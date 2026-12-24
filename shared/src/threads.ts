@@ -151,6 +151,35 @@ export interface MailThreading {
   detail: MailThreadingDetail | null
 }
 
+/** Why Seti did not send a threaded reply, or cannot tell whether Gmail sent it. */
+export type MailSendReason =
+  | MailThreadingReason
+  | 'not_found'
+  | 'too_large'
+  | 'bad_attachment'
+  | 'no_recipients'
+  | 'bad_recipient'
+  | 'rate_limited'
+  | 'rejected'
+  | 'timeout'
+  | 'server_error'
+  | 'unreadable_answer'
+
+/** Each reason in plain words, for the agent's error and the user's toast. */
+export const MAIL_SEND_REASONS: Record<MailSendReason, string> = {
+  ...MAIL_THREADING_REASONS,
+  not_found: 'Gmail has no message or thread with that id',
+  too_large: 'the reply is larger than Gmail accepts',
+  bad_attachment: 'an attachment is not base64 content Seti can send',
+  no_recipients: 'the reply has no recipient',
+  bad_recipient: 'a recipient is not a plain email address',
+  rate_limited: 'Gmail asked Seti to slow down',
+  rejected: 'Gmail refused the message',
+  timeout: 'Gmail did not answer in time',
+  server_error: 'Gmail answered with a server error',
+  unreadable_answer: 'Gmail answered in a way Seti could not read',
+}
+
 /** How long Mail replies may go without a run before the switch says Seti stopped checking. */
 export const MAIL_STALE_MINUTES = 15
 

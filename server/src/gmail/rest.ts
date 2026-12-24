@@ -1,9 +1,9 @@
-import { isRecord, type MailThreadingDetail, type MailThreadingReason } from '@seti/shared'
+import type { MailThreadingDetail, MailThreadingReason } from '@seti/shared'
 import type { Fetch } from '../mcp-oauth.js'
+import { ask, bearer, errorReasons, jsonOf as jsonWithin, Unreachable, type Json } from './http.js'
 
 const TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 const PROFILE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/profile'
-const CALL_MS = 15_000
 const MAX_BODY = 64 * 1024
 const MAX_SCOPES = 40
 const SCOPE_NAME = /^[\w.:/-]{1,120}$/
@@ -26,7 +26,7 @@ const ERROR_REASONS: Record<string, MailThreadingReason> = {
 /** What a check keeps of Google's answers: never the token, an address or a body. */
 export type GmailProbe = Omit<MailThreadingDetail, 'checked_at'>
 
-type Json = Record<string, unknown>
+const jsonOf = async (res: Response) => jsonWithin(res, MAX_BODY)
 
 /** A probe that never reached the Gmail API, for the reason given. */
 export const unreached = (reason: MailThreadingReason): GmailProbe => ({
@@ -53,63 +53,10 @@ const statusClass = (status: number) => {
   return status < 500 ? '4xx' : '5xx'
 }
 
-/** Any failure of a request to reach Google: refused connection, timeout or redirect. */
-class Unreachable extends Error {}
-
-/** One request to Google; a failure of the request itself, never of Seti's code, is Unreachable. */
-async function ask(fetcher: Fetch, url: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetcher(url, { ...init, signal: AbortSignal.timeout(CALL_MS), redirect: 'error' })
-  } catch {
-    throw new Unreachable()
-  }
-}
-
-/** The body read up to MAX_BODY bytes and no further; null past the cap or when the read fails. */
-async function cappedText(res: Response): Promise<string | null> {
-  const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader()
-  if (reader === undefined) {
-    return ''
-  }
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-      size += read.value.byteLength
-      if (size > MAX_BODY) {
-        await reader.cancel()
-        return null
-      }
-      chunks.push(read.value)
-    }
-  } catch {
-    return null
-  }
-  return Buffer.concat(chunks).toString('utf8')
-}
-
-/** The answer's JSON, read only to sort it and then dropped; {} when it is not small JSON. */
-async function jsonOf(res: Response): Promise<Json> {
-  const text = await cappedText(res)
-  try {
-    const parsed: unknown = text === null ? null : JSON.parse(text)
-    return isRecord(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
 /** The first reason in a Google error that Seti tells apart, from ErrorInfo or the older list. */
 function errorReason(body: Json): MailThreadingReason | null {
-  const error = isRecord(body.error) ? body.error : {}
-  const items = [error.details, error.errors].flatMap((list) => (Array.isArray(list) ? (list as unknown[]) : []))
-  for (const item of items) {
-    const reason = isRecord(item) && typeof item.reason === 'string' ? ERROR_REASONS[item.reason] : undefined
-    if (reason !== undefined) {
-      return reason
-    }
-  }
-  return null
+  const known = errorReasons(body).find((reason) => Object.hasOwn(ERROR_REASONS, reason))
+  return known === undefined ? null : (ERROR_REASONS[known] ?? null)
 }
 
 interface TokenInfo {
@@ -136,7 +83,7 @@ async function tokenScopes(token: string, fetcher: Fetch): Promise<TokenInfo> {
 /** Calls the Gmail API's profile with the token and keeps only its status and error reason. */
 async function profile(token: string, fetcher: Fetch): Promise<{ status: number; why: MailThreadingReason | null }> {
   const res = await ask(fetcher, PROFILE_URL, {
-    headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+    headers: bearer(token),
   })
   if (res.ok) {
     await res.body?.cancel()
