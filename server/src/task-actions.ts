@@ -52,6 +52,7 @@ import {
   setTaskSandbox,
 } from './tasks.js'
 import { endAgentTerminals } from './terminal.js'
+import { forgetUnfollowedTitles } from './threads/thread-names.js'
 import { askedQuestion } from './turn-asking.js'
 import { placeAttachments, refuseCommandAttachments } from './uploads.js'
 import { setTaskWorkers } from './workers-switch.js'
@@ -273,6 +274,7 @@ export async function deleteTask(task: Task): Promise<void> {
   endAgentTerminals(task.id, 'deleted')
   closeAgentChats(task.id)
   await removeTaskFiles(task)
+  await forgetUnfollowedTitles(new Date().toISOString(), task.id)
   await tasks.remove(task.id)
   forgetSubtasks(task.id)
   await auditTask('task.deleted', task)

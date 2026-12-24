@@ -39,6 +39,12 @@ export interface FollowedThread {
 export interface ListedThread extends FollowedThread {
   /** Such as deploys for #deploys; null while Seti does not know it. */
   channel_name: string | null
+  /**
+   * What a person calls the thread: a Gmail thread's subject, a WhatsApp group's name or the
+   * contact's name of a direct chat. Null while Seti does not know it, and for any reader other
+   * than the user, the EA and the agent that follows it.
+   */
+  title: string | null
   /** When the follow ends unless a message in the thread renews it; null while it is kept. */
   ends_at: string | null
   /** Why no message can reach the agent there now, such as a switch that is off; null when one can. */

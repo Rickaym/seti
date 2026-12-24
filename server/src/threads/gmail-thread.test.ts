@@ -3,7 +3,7 @@ import { newWords, threadMessages } from './gmail-thread.js'
 import { gmailMessage, gmailThread, ownMessage } from './test-gmail-kit.js'
 
 describe('reading a get_thread answer', () => {
-  it('reads a plain-text reply: sender, display name, labels, time and only the new words', () => {
+  it('reads a plain-text reply: sender, display name, labels, time, subject and only the new words', () => {
     const reply = gmailMessage()
     expect(threadMessages(gmailThread('19ae4c0f00000000', [reply]))).toEqual([
       {
@@ -14,6 +14,7 @@ describe('reading a get_thread answer', () => {
         at: Number(reply.internalDate),
         auto: false,
         text: 'Thursday works.',
+        subject: 'Re: Planning',
       },
     ])
   })

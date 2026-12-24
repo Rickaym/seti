@@ -8,6 +8,7 @@ import { LIFETIME_LIMITS, REPLY_KEEP_MS } from './expiry.js'
 import { openHostGmail } from './gmail-client.js'
 import { MAIL_READ_EVERY_MS, readMailReplies } from './gmail-reader.js'
 import { threadSource } from './sources.js'
+import { forgetUnfollowedTitles } from './thread-names.js'
 import { writeWatchFile } from './whatsapp-watch.js'
 
 const MINUTE_MS = 60_000
@@ -148,7 +149,7 @@ export async function routeDueReplies(at = now()): Promise<number> {
   return due.length
 }
 
-/** Stops follows gone quiet or too old for their lifetime, and forgets old replies (THR-5). */
+/** Stops follows gone quiet or too old, forgets old replies and unfollowed subjects (THR-5). */
 export async function expireThreads(at = now()): Promise<number> {
   const cutoffs = Object.entries(LIFETIME_LIMITS).map(([lifetime, { quiet, age }]) => ({
     lifetime,
@@ -160,6 +161,7 @@ export async function expireThreads(at = now()): Promise<number> {
     await auditStop(follow, follow.stop_reason ?? 'quiet')
   }
   await threadReplies.prune(before(at, REPLY_KEEP_MS))
+  await forgetUnfollowedTitles(before(at, HOUR_MS))
   return stopped.length
 }
 

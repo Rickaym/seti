@@ -1,4 +1,4 @@
-import { isRecord, messagingCallKind, type SentPlace } from '@seti/shared'
+import { isRecord, mcpToolName, messagingCallKind, type SentPlace } from '@seti/shared'
 import { GMAIL_PATTERNS } from '../policy/plain-gmail-table.js'
 
 const GMAIL_ID = /^[0-9a-f]{8,32}$/i
@@ -39,4 +39,13 @@ export function gmailSentIn(tool: string, _input: Record<string, unknown>, resul
   return found === null
     ? null
     : { container: found.thread, thread: found.thread, message: found.id, url: null, addressees: [] }
+}
+
+const given = (value: unknown) => typeof value === 'string' && value.trim() !== ''
+
+/** The subject of a Gmail send that starts a thread: a send_message that answers no thread. */
+export function gmailNewThreadSubject(tool: string, input: Record<string, unknown>): string | undefined {
+  const starts =
+    (mcpToolName(tool) ?? tool) === 'send_message' && ![input.replyThreadId, input.replyToMessageId].some(given)
+  return starts && typeof input.subject === 'string' ? input.subject : undefined
 }

@@ -92,7 +92,8 @@ function describeChannel(input: ChannelInput): string {
   )
 }
 
-const describeThread = (input: ThreadInput) =>
+/** A thread update, with the thread's subject or chat name for the agent that follows it. */
+export const describeThreadReply = (input: ThreadInput, threadName: string | null) =>
   tagged(
     'thread-reply',
     {
@@ -103,6 +104,7 @@ const describeThread = (input: ThreadInput) =>
       bot: input.bot ? 'true' : undefined,
       channel: input.channel,
       thread: input.thread,
+      thread_name: threadName ?? undefined,
       received_at: input.received_at,
       url: input.url ?? undefined,
     },
@@ -131,7 +133,7 @@ export function describeInput(input: TaskInput): string {
     case 'channel':
       return describeChannel(input)
     case 'thread':
-      return describeThread(input)
+      return describeThreadReply(input, null)
     case 'agent':
       return describeAgent(input)
     case 'seti':

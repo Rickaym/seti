@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RepliesNeedWebhook, type ReplyWay } from '@/components/RepliesNeedWebhook'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import { useThreadReach } from '@/hooks/useThreadReach'
 import { toast } from '@/lib/toast'
 import { AddFollow } from '@/panels/tasks/AddFollow'
 import { RowLifetime } from '@/panels/tasks/FollowLifetime'
-import { threadHint, threadPlace } from '@/panels/tasks/thread-place'
+import { threadHint, threadKind, threadPlace } from '@/panels/tasks/thread-place'
 
 /** The switch a followed WhatsApp chat needs that no webhook has on; null when one has it on. */
 function whatsappWayOff(chat: string, reach: ThreadReach | null): ReplyWay | null {
@@ -61,6 +62,7 @@ function ThreadRow({
   onStop: () => void
 }) {
   const place = threadPlace(thread, now)
+  const kind = threadKind(thread)
   return (
     <li className="flex min-w-0 items-center gap-2">
       <MessageSquareReply className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -71,6 +73,11 @@ function ThreadRow({
           </span>
         </Hint>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+          {kind !== null && (
+            <Badge variant="outline" data-testid="thread-kind">
+              {kind}
+            </Badge>
+          )}
           {thread.every ? (
             <Hint text={SAMPLED}>
               <span data-testid="thread-sampled">{count(thread)} (10 an hour at most),</span>

@@ -10,6 +10,7 @@ import { REPLY_KEEP_MS } from './expiry.js'
 import { GmailReadError } from './gmail-mcp.js'
 import { threadMessages, type GmailMessage } from './gmail-thread.js'
 import { TEXT_MAX } from './intake.js'
+import { gmailTitles } from './titles.js'
 
 /** How often Seti reads followed Gmail threads, while the user has Mail replies on. */
 export const MAIL_READ_EVERY_MS = 5 * 60_000
@@ -40,7 +41,12 @@ async function isReply(follow: FollowedThread, message: GmailMessage, at: string
 
 async function readThread(session: GmailSession, follow: FollowedThread, at: string): Promise<number> {
   let queued = 0
-  for (const message of threadMessages(await session.thread(follow.thread))) {
+  const messages = threadMessages(await session.thread(follow.thread))
+  const subject = messages.find((message) => message.subject !== null)?.subject ?? null
+  if (subject !== null) {
+    await gmailTitles.remember(follow.thread, subject)
+  }
+  for (const message of messages) {
     if (!(await isReply(follow, message, at))) {
       continue
     }

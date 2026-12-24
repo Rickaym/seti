@@ -3560,8 +3560,9 @@ connections to one; NET-5 says how its reach shows that.
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
   thread; each stop is audited with who stopped it. An agent's settings list the threads it follows
-  with Stop. A row names its chat, and a thread in a chat also says when it started, in the user's
-  time zone: a Slack thread by its ts, a Gmail thread by when the follow started. A follow of a
+  with Stop. A row names its chat, or the thread by its title where THR-17 gives one, and a thread
+  in a chat also says when it started, in the user's time zone: a Slack thread by its ts, a Gmail
+  thread without a title by when the follow started. A follow of a
   whole channel reads as the channel alone, so two threads in one channel read apart; the ids sit
   in the row's tooltip. A Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
@@ -3573,7 +3574,8 @@ connections to one; NET-5 says how its reach shows that.
   of a server Seti identifies as the user's WhatsApp bridge, whose result reports success, makes
   the agent follow that chat, named by the recipient as a chat id. The bridge answers no message
   id, so the chat is the thread; each send there renews the follow, and THR-1's cap, THR-5's
-  expiry and THR-7's stop apply. The agent's settings list it as the number or as a WhatsApp group.
+  expiry and THR-7's stop apply. The agent's settings list it by its name (THR-17), else as the
+  number or as a WhatsApp group.
 - THR-10: A webhook whose sender has no thread source of its own is marked WhatsApp the first time
   it delivers a message in the bridge's shape (`chatJID`, `sender`, `content`, `isFromMe`); its
   card then shows the switches as Chats (`thread_dms`) and Groups (`thread_replies`), off until
@@ -3643,6 +3645,32 @@ connections to one; NET-5 says how its reach shows that.
   archived follow under a switch that is on, by chat id, with `all` when any follow there watches
   it and `replies` otherwise, and nothing else; with both switches off the file is removed. A
   WhatsApp bridge on the same host can read it to forward the messages of watched groups.
+- THR-17: A followed Gmail thread is named by its subject without the reply and forward marks
+  mail clients add (`Re:`, `Fwd:`, `AW:` and the like), and a followed WhatsApp group or direct
+  chat by the name Seti learned for that chat from the WhatsApp server's listings and the bridge's
+  deliveries. Seti learns a subject from Gmail's answer to a read of the thread, the agent's own
+  earlier in its turn or each read of the Gmail reader (THR-11), and from the subject of a
+  `send_message` that starts a thread, one that answers no thread or message. A subject from a
+  read replaces any other; a send's subject is taken only while Seti knows no title for the
+  thread, and a reply or forward never sets one. Seti makes no call to learn a subject. The
+  follow's record holds no subject: subjects are kept in memory and, when Redis is on, in Redis
+  for `thread_title` after Seti last saw them, renewed at most once a day, so after a restart
+  without Redis a Gmail follow reads by its generic name until the next read. Seti forgets a
+  subject when no live follow of an agent that is not archived holds the thread: at once when the
+  last follow is stopped by hand or its agent is deleted, and within the next expiry sweep (THR-5)
+  when it ends any other way or its agent is archived. A title is one plain line without hidden, control or
+  direction characters, with secrets redacted, at most 80 characters.
+  Titles reach only these readers. The agent's list shows the title in place of the generic name,
+  with the kind (Gmail, WhatsApp group, WhatsApp chat) as a small label beside it and the whole
+  title with the ids in the row's tooltip; the user and the EA read it there, the EA in its
+  `get_task` lines for the agent asked about. The agent that follows the thread reads it in its
+  own `get_task` and as `thread_name` on each update from that thread in its turn, so its runtime
+  session holds it. The user's transcript names the thread of such an update by the title, as in
+  `Dana replied in the WhatsApp group "Team lunch"`, read from the follow when the card is shown.
+  The stored update keeps the generic place (`replied in a Gmail thread`), so other agents' tools,
+  the EA's waiting-update notices, transcript readers and mods never get the title; for other
+  agents, mods and paired devices a follow's title is empty, and audit records keep the ids alone.
+  Without a title a follow reads as before, and a Slack follow keeps its channel name.
 
 ## 11. Pull requests
 
@@ -6276,7 +6304,7 @@ others.
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Threads      | `thread_cap` 50. `dm_window` 24 h. `chat_open` 30 min. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Threads      | `thread_cap` 50. `dm_window` 24 h. `chat_open` 30 min. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min. `thread_title` 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                               |

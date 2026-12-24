@@ -152,3 +152,10 @@ export function newestInThread(taskId: string, server: string, threadId: string)
 /** What a read of this turn from `server` said of the message; null when that server said none. */
 export const seenMessage = (taskId: string, server: string, messageId: string): SeenMessage | null =>
   seen.get(taskId)?.get(keyOf(server, messageId)) ?? null
+
+/** The subject a read of this turn gave a message of the thread; null when no read named one. */
+export function seenThreadSubject(taskId: string, thread: string): string | null {
+  const id = thread.toLowerCase()
+  const messages = [...(seen.get(taskId)?.values() ?? [])]
+  return messages.find((one) => one.subject !== null && one.thread?.toLowerCase() === id)?.subject ?? null
+}
