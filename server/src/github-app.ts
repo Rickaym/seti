@@ -2,6 +2,7 @@ import { createHash, type KeyObject } from 'node:crypto'
 import { isRecord } from '@seti/shared'
 import { SignJWT } from 'jose'
 import { errorText } from './error-text.js'
+import { BoundedCache } from './github-app-cache.js'
 import { KeyError, privateKey } from './jwt-keys.js'
 import { marginOf, redact } from './token-minter.js'
 
@@ -24,15 +25,28 @@ export interface GitHubAppDeps {
   now: () => number
 }
 
-/** A sign-in or token request GitHub refused; the message holds no key, JWT or token. */
-export class GitHubAppError extends Error {}
+/**
+ * A sign-in, lookup or token request GitHub refused or that failed; the message holds no key, JWT
+ * or token. `repeated` marks a failure served again from the short failure cache.
+ */
+export class GitHubAppError extends Error {
+  readonly repeated: boolean
+
+  constructor(message: string, repeated = false) {
+    super(message)
+    this.repeated = repeated
+  }
+}
 
 const API = 'https://api.github.com'
 const JWT_SECONDS = 9 * 60
 const CLOCK_SKEW_SECONDS = 60
 const INSTALLATION_TTL_MS = 10 * 60_000
-const FETCH_TIMEOUT_MS = 15_000
+const FAILURE_TTL_MS = 60_000
+/** One deadline for every call of a lookup and mint, inside the proxy's 30 second ask wait. */
+const DEADLINE_MS = 20_000
 const UNKNOWN_LIFETIME_MS = 5 * 60_000
+const CACHE_MAX = 500
 const HEADER_SAFE = /^[\x21-\x7E]+$/
 
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
@@ -92,6 +106,7 @@ class Session {
   private jwt: string | null = null
   private readonly app: GitHubAppKey
   private readonly deps: GitHubAppDeps
+  private readonly signal = AbortSignal.timeout(DEADLINE_MS)
 
   constructor(app: GitHubAppKey, deps: GitHubAppDeps, known: readonly string[] = []) {
     this.app = app
@@ -136,7 +151,8 @@ class Session {
           'user-agent': 'seti',
           'x-github-api-version': '2022-11-28',
         },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        redirect: 'error',
+        signal: this.signal,
       })
     } catch (e) {
       throw this.error(`GitHub could not be reached: ${errorText(e)}`)
@@ -163,78 +179,38 @@ class Session {
 }
 
 /**
- * Signs in as GitHub Apps and mints their installation tokens. Installations are cached for ten
- * minutes, a miss included; tokens until a tenth of their life before they expire. One lookup,
- * sign-in and mint runs per App and owner or installation at a time; waiting callers share it.
+ * Signs in as GitHub Apps and mints their installation tokens. Installations and an App's
+ * owner list are cached for ten minutes, a miss included; tokens until a tenth of their life
+ * before they expire; failures for a minute. One lookup, list and mint runs per App and owner
+ * or installation at a time; waiting callers share it. Every cache is bounded and drops its
+ * oldest entries.
  */
 export function createGitHubApps(deps: GitHubAppDeps) {
-  const installations = new Map<string, { id: number | null; at: number }>()
-  const tokens = new Map<string, CachedToken>()
+  const installations = new BoundedCache<number | null>(CACHE_MAX, deps.now)
+  const ownerLists = new BoundedCache<string[]>(CACHE_MAX, deps.now)
+  const tokens = new BoundedCache<CachedToken>(CACHE_MAX, deps.now)
+  const failures = new BoundedCache<string>(CACHE_MAX, deps.now)
   const lookups = singleFlight<number | null>()
-  const mints = singleFlight<CachedToken>()
+  const lists = singleFlight<string[]>()
+  const mints = singleFlight<string | null>()
   const signIns = singleFlight<GitHubAppInfo>()
-  const cachedTokens = (fingerprint: string) =>
-    [...tokens].flatMap(([key, cached]) => (key.startsWith(`${fingerprint}:`) ? [cached.token] : []))
 
-  const lookup = async (session: Session, key: string, owner: string): Promise<number | null> => {
-    const name = encodeURIComponent(owner)
-    for (const path of [`/users/${name}/installation`, `/orgs/${name}/installation`]) {
-      const answer = await session.call('GET', path)
-      const id = isRecord(answer.body) ? answer.body.id : null
-      if (answer.status === 200 && typeof id === 'number') {
-        installations.set(key, { id, at: deps.now() })
-        return id
-      }
-      if (answer.status !== 404) {
-        throw session.refusal('the installation lookup', answer)
-      }
+  /** Runs a GitHub call unless it failed within the last minute, remembering a new failure. */
+  const guarded = async <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    const failed = failures.get(key)
+    if (failed !== undefined) {
+      throw new GitHubAppError(failed, true)
     }
-    installations.set(key, { id: null, at: deps.now() })
-    return null
+    try {
+      return await run()
+    } catch (e) {
+      const error = e instanceof GitHubAppError ? e : new GitHubAppError('The GitHub App sign-in failed')
+      failures.set(key, error.message, FAILURE_TTL_MS)
+      throw error
+    }
   }
 
-  const installationOf = async (session: Session, fingerprint: string, owner: string) => {
-    const key = `${fingerprint}:${owner}`
-    const cached = installations.get(key)
-    if (cached !== undefined && deps.now() - cached.at < INSTALLATION_TTL_MS) {
-      return cached.id
-    }
-    return lookups(key, async () => lookup(session, key, owner))
-  }
-
-  const mint = async (session: Session, fingerprint: string, owner: string, id: number): Promise<CachedToken> => {
-    const answer = await session.call('POST', `/app/installations/${String(id)}/access_tokens`)
-    if (answer.status === 404) {
-      installations.delete(`${fingerprint}:${owner}`)
-      throw session.error(`The GitHub App is no longer installed on ${owner}`)
-    }
-    if (answer.status !== 201) {
-      throw session.refusal('the token request', answer)
-    }
-    const token = isRecord(answer.body) ? text(answer.body.token) : null
-    if (token === null || !HEADER_SAFE.test(token)) {
-      throw session.error('GitHub answered the token request without a token Seti can send')
-    }
-    session.used.push(token)
-    const mintedAt = deps.now()
-    const expires = Date.parse(isRecord(answer.body) ? (text(answer.body.expires_at) ?? '') : '')
-    const minted = {
-      token,
-      mintedAt,
-      expiresAt: Number.isFinite(expires) && expires > mintedAt ? expires : mintedAt + UNKNOWN_LIFETIME_MS,
-    }
-    tokens.set(`${fingerprint}:${String(id)}`, minted)
-    return minted
-  }
-
-  const signIn = async (app: GitHubAppKey): Promise<GitHubAppInfo> => {
-    const session = new Session(app, deps)
-    const fingerprint = appFingerprint(app)
-    const me = await session.call('GET', '/app')
-    const slug = isRecord(me.body) ? text(me.body.slug) : null
-    if (me.status !== 200 || !isRecord(me.body) || slug === null) {
-      throw session.refusal('the App sign-in', me)
-    }
+  const listOwners = async (session: Session, fingerprint: string): Promise<string[]> => {
     const list = await session.call('GET', '/app/installations?per_page=100')
     if (list.status !== 200 || !Array.isArray(list.body)) {
       throw session.refusal('the installation list', list)
@@ -245,44 +221,125 @@ export function createGitHubApps(deps: GitHubAppDeps) {
       if (login === null || typeof id !== 'number') {
         return []
       }
-      installations.set(`${fingerprint}:${login.toLowerCase()}`, { id, at: deps.now() })
+      installations.set(`${fingerprint}:${login.toLowerCase()}`, id, INSTALLATION_TTL_MS)
       return [login.toLowerCase()]
     })
+    const sorted = [...new Set(owners)].toSorted((a, b) => a.localeCompare(b, 'en'))
+    ownerLists.set(fingerprint, sorted, INSTALLATION_TTL_MS)
+    return sorted
+  }
+
+  const lookup = async (session: Session, key: string, owner: string): Promise<number | null> => {
+    const name = encodeURIComponent(owner)
+    for (const path of [`/users/${name}/installation`, `/orgs/${name}/installation`]) {
+      const answer = await session.call('GET', path)
+      const id = isRecord(answer.body) ? answer.body.id : null
+      if (answer.status === 200 && typeof id === 'number') {
+        installations.set(key, id, INSTALLATION_TTL_MS)
+        return id
+      }
+      if (answer.status !== 404) {
+        throw session.refusal('the installation lookup', answer)
+      }
+    }
+    installations.set(key, null, INSTALLATION_TTL_MS)
+    return null
+  }
+
+  const installationOf = async (session: Session, fingerprint: string, owner: string) => {
+    const key = `${fingerprint}:${owner}`
+    const cached = installations.get(key)
+    if (cached !== undefined) {
+      return cached
+    }
+    return lookups(key, async () => guarded(`lookup:${key}`, async () => lookup(session, key, owner)))
+  }
+
+  /** A fresh installation token; null when GitHub says the installation is gone. */
+  const mint = async (session: Session, fingerprint: string, owner: string, id: number): Promise<string | null> => {
+    const answer = await session.call('POST', `/app/installations/${String(id)}/access_tokens`)
+    if (answer.status === 404) {
+      installations.set(`${fingerprint}:${owner}`, null, INSTALLATION_TTL_MS)
+      return null
+    }
+    if (answer.status !== 201) {
+      throw session.refusal('the token request', answer)
+    }
+    const token = isRecord(answer.body) ? text(answer.body.token) : null
+    if (token === null || !HEADER_SAFE.test(token)) {
+      throw session.error('GitHub answered the token request without a token Seti can send')
+    }
+    const mintedAt = deps.now()
+    const expires = Date.parse(isRecord(answer.body) ? (text(answer.body.expires_at) ?? '') : '')
+    const expiresAt = Number.isFinite(expires) && expires > mintedAt ? expires : mintedAt + UNKNOWN_LIFETIME_MS
+    const minted = { token, mintedAt, expiresAt }
+    tokens.set(`${fingerprint}:${String(id)}`, minted, expiresAt - marginOf(minted) - mintedAt)
+    return token
+  }
+
+  const signIn = async (app: GitHubAppKey): Promise<GitHubAppInfo> => {
+    const session = new Session(app, deps)
+    const me = await session.call('GET', '/app')
+    const slug = isRecord(me.body) ? text(me.body.slug) : null
+    if (me.status !== 200 || !isRecord(me.body) || slug === null) {
+      throw session.refusal('the App sign-in', me)
+    }
+    const owners = await listOwners(session, appFingerprint(app))
     return {
       name: text(me.body.name) ?? slug,
       bot: `${slug}[bot]`,
-      owners: [...new Set(owners)].toSorted((a, b) => a.localeCompare(b, 'en')),
+      owners,
       permissions: permissionsOf(me.body.permissions),
     }
   }
 
+  const known = (fingerprint: string) => tokens.withPrefix(`${fingerprint}:`).map((cached) => cached.token)
+
   return {
     /** Signs in as the App and lists where it is installed; throws GitHubAppError on a refusal. */
     signIn: async (app: GitHubAppKey): Promise<GitHubAppInfo> => signIns(appFingerprint(app), async () => signIn(app)),
-    /** The installation token for the owner, from the cache while fresh; null when not installed. */
+    /** Owners the App is installed on, from the cache while fresh. */
+    owners: async (app: GitHubAppKey): Promise<string[]> => {
+      const fingerprint = appFingerprint(app)
+      const cached = ownerLists.get(fingerprint)
+      if (cached !== undefined) {
+        return cached
+      }
+      const session = new Session(app, deps)
+      return lists(fingerprint, async () =>
+        guarded(`list:${fingerprint}`, async () => listOwners(session, fingerprint)),
+      )
+    },
+    /** Whether the cache already knows the App is installed on the owner; never asks GitHub. */
+    knownInstalled: (app: GitHubAppKey, owner: string): boolean =>
+      typeof installations.get(`${appFingerprint(app)}:${owner.toLowerCase()}`) === 'number',
+    /**
+     * The installation token for the owner, from the cache while fresh; null only when GitHub says
+     * the App is not installed there. Any other failure throws GitHubAppError.
+     */
     installationToken: async (app: GitHubAppKey, owner: string): Promise<string | null> => {
       const name = owner.toLowerCase()
       const fingerprint = appFingerprint(app)
-      const session = new Session(app, deps, cachedTokens(fingerprint))
+      const session = new Session(app, deps, known(fingerprint))
       const id = await installationOf(session, fingerprint, name)
       if (id === null) {
         return null
       }
       const key = `${fingerprint}:${String(id)}`
       const cached = tokens.get(key)
-      if (cached !== undefined && cached.expiresAt - marginOf(cached) > deps.now()) {
+      if (cached !== undefined) {
         return cached.token
       }
-      return (await mints(key, async () => mint(session, fingerprint, name, id))).token
+      return mints(key, async () => guarded(`mint:${key}`, async () => mint(session, fingerprint, name, id)))
     },
-    /** Drops every cached installation and token of an App that was replaced or cleared. */
+    /** Drops everything cached for an App that was replaced or cleared. */
     forget: (app: GitHubAppKey): void => {
-      const prefix = `${appFingerprint(app)}:`
-      for (const map of [installations, tokens]) {
-        for (const key of [...map.keys()].filter((each) => each.startsWith(prefix))) {
-          map.delete(key)
-        }
+      const fingerprint = appFingerprint(app)
+      for (const cache of [installations, tokens, failures]) {
+        cache.dropMatching((key) => key.includes(`${fingerprint}:`))
       }
+      ownerLists.dropMatching((key) => key === fingerprint)
+      failures.dropMatching((key) => key === `list:${fingerprint}`)
     },
   }
 }

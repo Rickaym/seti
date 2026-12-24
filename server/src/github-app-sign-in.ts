@@ -1,4 +1,5 @@
 import type { ProfileGitHub, ProfileGitHubApp } from '@seti/shared'
+import { BoundedCache } from './github-app-cache.js'
 import {
   appFingerprint,
   createGitHubApps,
@@ -18,6 +19,8 @@ export const githubApps = createGitHubApps({
 
 /** How long what GitHub said about an App serves the credential's view before Seti asks again. */
 const INFO_TTL_MS = 10 * 60_000
+const FAILURES_MAX = 20
+const RECENT_TTL_MS = 12 * 60 * 60_000
 
 const UNREADABLE = 'The stored GitHub App cannot be read; set it again'
 
@@ -25,11 +28,18 @@ const UNREADABLE = 'The stored GitHub App cannot be read; set it again'
 interface AppState {
   fingerprint: string
   info: GitHubAppInfo | null
-  error: string | null
   checkedAt: number | null
+  /** Open failures by what failed (the sign-in, the owner list, an owner), until it next works. */
+  failures: Map<string, { error: string; at: number }>
 }
 
 const states = new Map<string, AppState>()
+
+/** The owner of each agent's latest request that named one the App is installed on. */
+const recentOwners = new BoundedCache<string>(1000, () => Date.now())
+
+/** What the App answers a request: a token, nothing to offer, or a refusal that must fail closed. */
+export type AppAnswer = { token: string } | 'none' | 'refused'
 
 interface StoredApp {
   /** Null when the row is there but will not open or parse. */
@@ -47,45 +57,119 @@ async function storedApp(profileId: string): Promise<StoredApp | null> {
   return { app: json === null ? null : parseAppKey(json), updatedAt: row.updated_at }
 }
 
-const reasonOf = (e: unknown) => (e instanceof GitHubAppError ? e.message : 'The GitHub App sign-in failed')
-
-function note(profileId: string, app: GitHubAppKey, change: Partial<Omit<AppState, 'fingerprint'>>): void {
+function stateOf(profileId: string, app: GitHubAppKey): AppState {
   const fingerprint = appFingerprint(app)
   const before = states.get(profileId)
-  const base = before?.fingerprint === fingerprint ? before : { fingerprint, info: null, error: null, checkedAt: null }
-  states.set(profileId, { ...base, ...change })
+  if (before?.fingerprint === fingerprint) {
+    return before
+  }
+  const fresh: AppState = { fingerprint, info: null, checkedAt: null, failures: new Map() }
+  states.set(profileId, fresh)
+  return fresh
 }
 
-/**
- * The installation token for the owner when the credential's App is installed on it; null when it
- * has no App, is not installed there or GitHub refused, which becomes the App's last error.
- */
-export async function appToken(profileId: string, owner: string): Promise<string | null> {
+function worked(profileId: string, app: GitHubAppKey, what: string): void {
+  stateOf(profileId, app).failures.delete(what)
+}
+
+/** Keeps a failure until the same thing works again; logs it once per failure-cache window. */
+function failed(profileId: string, app: GitHubAppKey, what: string, e: unknown): void {
+  const reason = e instanceof GitHubAppError ? e.message : 'The GitHub App sign-in failed'
+  const { failures } = stateOf(profileId, app)
+  failures.delete(what)
+  failures.set(what, { error: reason, at: Date.now() })
+  for (const oldest of [...failures.keys()].slice(0, Math.max(0, failures.size - FAILURES_MAX))) {
+    failures.delete(oldest)
+  }
+  if (!(e instanceof GitHubAppError && e.repeated)) {
+    process.stderr.write(`github app: ${reason} (credential ${profileId})\n`)
+  }
+}
+
+/** The App of a credential that has one; 'refused' when its row will not open. */
+async function usableApp(profileId: string): Promise<GitHubAppKey | 'none' | 'refused'> {
   const stored = await storedApp(profileId)
   if (stored === null) {
-    return null
+    return 'none'
   }
   if (stored.app === null) {
     process.stderr.write(`github app: ${UNREADABLE} (credential ${profileId})\n`)
-    return null
+    return 'refused'
   }
+  return stored.app
+}
+
+async function tokenOn(profileId: string, app: GitHubAppKey, owner: string): Promise<AppAnswer> {
+  const what = `owner:${owner.toLowerCase()}`
   try {
-    const token = await githubApps.installationToken(stored.app, owner)
-    note(profileId, stored.app, { error: token === null ? `The GitHub App is not installed on ${owner}` : null })
-    return token
+    const token = await githubApps.installationToken(app, owner)
+    worked(profileId, app, what)
+    return token === null ? 'none' : { token }
   } catch (e) {
-    const reason = reasonOf(e)
-    note(profileId, stored.app, { error: reason })
-    process.stderr.write(`github app: ${reason} (credential ${profileId})\n`)
-    return null
+    failed(profileId, app, what, e)
+    return 'refused'
   }
+}
+
+/**
+ * The installation token for an owner the request names: 'none' when the credential has no App or
+ * GitHub says it is not installed there, 'refused' on any other failure.
+ */
+export async function appTokenFor(profileId: string, owner: string, taskId?: string): Promise<AppAnswer> {
+  const app = await usableApp(profileId)
+  if (typeof app === 'string') {
+    return app
+  }
+  const answer = await tokenOn(profileId, app, owner)
+  if (taskId !== undefined && typeof answer === 'object') {
+    recentOwners.set(taskId, owner.toLowerCase(), RECENT_TTL_MS)
+  }
+  return answer
+}
+
+/** Notes an owner a request named and its own token signed, when the App is known installed there. */
+export async function noteOwner(profileId: string, owner: string, taskId: string): Promise<void> {
+  const app = await usableApp(profileId)
+  if (typeof app !== 'string' && githubApps.knownInstalled(app, owner)) {
+    recentOwners.set(taskId, owner.toLowerCase(), RECENT_TTL_MS)
+  }
+}
+
+/**
+ * The installation token for an owner-less GraphQL or search request: the App's only owner, else
+ * the owner of the agent's latest request that named one the App is installed on; 'none' when
+ * neither decides.
+ */
+export async function appTokenPicked(profileId: string, taskId?: string): Promise<AppAnswer> {
+  const app = await usableApp(profileId)
+  if (typeof app === 'string') {
+    return app
+  }
+  let owners: string[]
+  try {
+    owners = await githubApps.owners(app)
+    worked(profileId, app, 'installations')
+  } catch (e) {
+    failed(profileId, app, 'installations', e)
+    return 'refused'
+  }
+  const recent = taskId === undefined ? undefined : recentOwners.get(taskId)
+  const [only] = owners.length === 1 ? owners : []
+  const owner = only ?? (recent !== undefined && owners.includes(recent) ? recent : null)
+  return owner === null ? 'none' : tokenOn(profileId, app, owner)
 }
 
 async function signIn(profileId: string, app: GitHubAppKey): Promise<void> {
   try {
-    note(profileId, app, { info: await githubApps.signIn(app), error: null, checkedAt: Date.now() })
+    const info = await githubApps.signIn(app)
+    const state = stateOf(profileId, app)
+    state.info = info
+    state.checkedAt = Date.now()
+    worked(profileId, app, 'sign-in')
+    worked(profileId, app, 'installations')
   } catch (e) {
-    note(profileId, app, { error: reasonOf(e), checkedAt: Date.now() })
+    stateOf(profileId, app).checkedAt = Date.now()
+    failed(profileId, app, 'sign-in', e)
   }
 }
 
@@ -99,24 +183,39 @@ const UNKNOWN: Omit<ProfileGitHubApp, 'client_id' | 'error' | 'checked_at' | 'up
   permissions: {},
 }
 
+/** The latest failure still open, so a later success elsewhere cannot hide it. */
+function lastError(state: AppState | undefined): string | null {
+  const open = [...(state?.failures.values() ?? [])]
+  return (
+    open.reduce<{ error: string; at: number } | null>(
+      (latest, each) => (latest === null || each.at >= latest.at ? each : latest),
+      null,
+    )?.error ?? null
+  )
+}
+
 /** The App's state in the API's shape, from what Seti last learned for this key. */
 function shown(app: GitHubAppKey, state: AppState | undefined, updatedAt: string): ProfileGitHubApp {
-  const info = state?.info ?? UNKNOWN
-  const checkedAt = state?.checkedAt ?? null
+  const current = state?.fingerprint === appFingerprint(app) ? state : undefined
+  const info = current?.info ?? UNKNOWN
+  const checkedAt = current?.checkedAt ?? null
   return {
     client_id: app.client_id,
     name: info.name,
     bot: info.bot,
     owners: info.owners,
     permissions: info.permissions,
-    error: state?.error ?? null,
+    error: lastError(current),
     checked_at: checkedAt === null ? null : new Date(checkedAt).toISOString(),
     updated_at: updatedAt,
   }
 }
 
-/** The credential's App as the API shows it, signing in again when what Seti knows is stale. */
-async function appStatus(profileId: string): Promise<ProfileGitHubApp | null> {
+/**
+ * The credential's App as the API shows it, from what Seti knows now. With `refresh`, stale
+ * knowledge starts a sign-in in the background; the answer never waits for GitHub.
+ */
+async function appStatus(profileId: string, refresh: boolean): Promise<ProfileGitHubApp | null> {
   const stored = await storedApp(profileId)
   if (stored === null) {
     return null
@@ -125,15 +224,15 @@ async function appStatus(profileId: string): Promise<ProfileGitHubApp | null> {
   if (app === null) {
     return { client_id: null, ...UNKNOWN, error: UNREADABLE, checked_at: null, updated_at: updatedAt }
   }
-  if (stale(states.get(profileId), app)) {
-    await signIn(profileId, app)
+  if (refresh && stale(states.get(profileId), app)) {
+    void signIn(profileId, app)
   }
   return shown(app, states.get(profileId), updatedAt)
 }
 
-/** A credential's GitHub tokens and App, never a value. */
-export async function profileGitHub(profileId: string): Promise<ProfileGitHub> {
-  const [tokens, app] = await Promise.all([githubTokens(profileId).status(), appStatus(profileId)])
+/** A credential's GitHub tokens and App, never a value; `refresh` may start a background sign-in. */
+export async function profileGitHub(profileId: string, refresh: boolean): Promise<ProfileGitHub> {
+  const [tokens, app] = await Promise.all([githubTokens(profileId).status(), appStatus(profileId, refresh)])
   return { ...tokens, app }
 }
 
@@ -143,14 +242,15 @@ export async function storeApp(profileId: string, app: GitHubAppKey): Promise<vo
   try {
     info = await githubApps.signIn(app)
   } catch (e) {
-    throw new HttpError(400, reasonOf(e))
+    throw new HttpError(400, e instanceof GitHubAppError ? e.message : 'GitHub could not check the App')
   }
   const previous = (await storedApp(profileId))?.app ?? null
   await githubTokens(profileId).app.put(JSON.stringify(app))
   if (previous !== null && appFingerprint(previous) !== appFingerprint(app)) {
     githubApps.forget(previous)
   }
-  states.set(profileId, { fingerprint: appFingerprint(app), info, error: null, checkedAt: Date.now() })
+  const fingerprint = appFingerprint(app)
+  states.set(profileId, { fingerprint, info, checkedAt: Date.now(), failures: new Map() })
 }
 
 /** Removes the credential's App and what Seti cached for it; the client id it had, if any. */

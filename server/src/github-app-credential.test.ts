@@ -2,9 +2,9 @@ import type { CredentialProfile, CredentialsOverview, GitHubAppInput } from '@se
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
-import { createProfile, setProfileGitHubApp, testProfileGitHubApp } from './credential-profiles.js'
+import { createProfile, credentialsOverview, setProfileGitHubApp, testProfileGitHubApp } from './credential-profiles.js'
 import { sql } from './db.js'
-import { githubApps } from './github-app-sign-in.js'
+import { clearApp, githubApps } from './github-app-sign-in.js'
 import { agentToken, agentTokenStamp, githubTokenMode } from './github-token.js'
 import { githubTokens } from './secrets.js'
 import { auditEvents } from './store/audit.js'
@@ -50,6 +50,7 @@ async function profileOf(method: string, url: string, body?: unknown): Promise<C
 
 beforeEach(async () => {
   await sql`DELETE FROM secret`
+  await clearApp('default')
   githubApps.forget(INPUT)
   useGitHub()
 })
@@ -143,6 +144,15 @@ describe("a credential's GitHub App", () => {
   })
 })
 
+const named = (taskId?: string) => ({ named: true, ...(taskId === undefined ? {} : { taskId }) })
+const picked = (taskId: string) => ({ named: false, pick: true, taskId })
+
+async function defaultApp(): Promise<CredentialProfile['github']['app']> {
+  const overview = await send('GET', '/credentials')
+  const profiles = (JSON.parse(overview.text) as { data: CredentialsOverview }).data.profiles
+  return profiles.find((profile) => profile.id === 'default')?.github.app ?? null
+}
+
 describe('which sign-in a request gets', () => {
   it("prefers the owner's token, then the App where installed, then the default token", async () => {
     await githubTokens('default').setDefault(GITHUB)
@@ -152,26 +162,129 @@ describe('which sign-in a request gets', () => {
     expect(await agentToken('default', 'octo-org')).toBe(github.minted[0])
     expect(await agentToken('default', 'globex')).toBe(GITHUB)
     expect(await agentToken('default', null)).toBe(GITHUB)
-    expect(await agentToken('default', 'octo-org', false)).toBe(GITHUB)
+    expect(await agentToken('default', 'octo-org', { named: false })).toBe(GITHUB)
     await sql`DELETE FROM secret WHERE name = 'github_agent_token'`
     expect(await agentToken('default', 'globex')).toBeNull()
     expect(await agentToken('default', 'octo-org')).toBe(github.minted[0])
     expect(await agentToken('other', 'octo-org')).toBeNull()
   })
 
-  it('falls back to the default token when GitHub refuses, and shows why', async () => {
+  it('fails closed on any App failure but "not installed", and keeps the failure visible', async () => {
     await githubTokens('default').setDefault(GITHUB)
     await profileOf('PUT', URL_APP, INPUT)
     useGitHub({ refuse: { mint: { status: 403, message: 'Resource not accessible by integration' } } })
-    expect(await agentToken('default', 'octo-org')).toBe(GITHUB)
-    const overview = await send('GET', '/credentials')
-    const builtin = (JSON.parse(overview.text) as { data: CredentialsOverview }).data.profiles.find(
-      (profile) => profile.id === 'default',
-    )
-    expect(builtin?.github.app?.error).toBe(
-      'GitHub answered the token request with 403: Resource not accessible by integration',
-    )
+    expect(await agentToken('default', 'octo-org')).toBeNull()
+    expect(await agentToken('default', 'octo-org')).toBeNull()
+    const failure = 'GitHub answered the token request with 403: Resource not accessible by integration'
+    expect((await defaultApp())?.error).toBe(failure)
     expect(await agentToken('default', 'globex')).toBe(GITHUB)
+    expect((await defaultApp())?.error).toBe(failure)
+    useGitHub({ refuse: { lookup: { status: 502, message: 'Bad Gateway' } } })
+    expect(await agentToken('default', 'initech')).toBeNull()
+    expect((await defaultApp())?.error).toBe('GitHub answered the installation lookup with 502: Bad Gateway')
+  })
+
+  it('fails closed when the stored App will not open', async () => {
+    await githubTokens('default').setDefault(GITHUB)
+    await githubTokens('default').app.put('not json')
+    expect(await agentToken('default', 'octo-org')).toBeNull()
+    expect(await agentToken('default', 'octo-org', picked('task-broken'))).toBeNull()
+    expect(await agentToken('default', null)).toBe(GITHUB)
+  })
+
+  it('shows no error for an owner the App is not installed on', async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    expect(await agentToken('default', 'globex')).toBeNull()
+    expect((await defaultApp())?.error).toBeNull()
+  })
+
+  it("keeps an owner's failure until that owner works again, whatever else succeeds", async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    useGitHub({ refuse: { mint: { status: 500, message: 'Server Error' } } })
+    expect(await agentToken('default', 'octo-org')).toBeNull()
+    githubApps.forget(INPUT)
+    useGitHub()
+    expect(await agentToken('default', 'octocat')).toBe(github.minted[0])
+    expect((await defaultApp())?.error).toBe('GitHub answered the token request with 500: Server Error')
+    expect(await agentToken('default', 'octo-org')).toBe(github.minted[1])
+    expect((await defaultApp())?.error).toBeNull()
+  })
+})
+
+describe('owner-less GraphQL and search requests', () => {
+  it("use the App's only installation", async () => {
+    await githubTokens('default').setDefault(GITHUB)
+    useGitHub({ installed: { 'octo-org': { id: 41, type: 'Organization' } } })
+    await profileOf('PUT', URL_APP, INPUT)
+    expect(await agentToken('default', null, picked('task-one'))).toBe(github.minted[0])
+    expect(await agentToken('default', null, { named: false })).toBe(GITHUB)
+  })
+
+  it("use the installation on the owner of the agent's latest named request", async () => {
+    await githubTokens('default').setDefault(GITHUB)
+    await profileOf('PUT', URL_APP, INPUT)
+    expect(await agentToken('default', null, picked('task-new'))).toBe(GITHUB)
+    const token = await agentToken('default', 'octocat', named('task-new'))
+    expect(await agentToken('default', null, picked('task-new'))).toBe(token)
+    expect(await agentToken('default', null, picked('task-other'))).toBe(GITHUB)
+  })
+
+  it('count an owner whose own token signed the request when the App is known installed there', async () => {
+    await githubTokens('default').setOwner('octo-org', OWNER_TOKEN)
+    await profileOf('PUT', URL_APP, INPUT)
+    expect(await agentToken('default', 'octo-org', named('task-owner'))).toBe(OWNER_TOKEN)
+    expect(await agentToken('default', null, picked('task-owner'))).toBe(github.minted[0])
+    expect(github.calls.at(-1)?.path).toBe('/app/installations/41/access_tokens')
+  })
+
+  it('go out with nothing on an App-only credential when no installation is picked', async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    expect(await agentToken('default', null, picked('task-none'))).toBeNull()
+  })
+
+  it('fail closed when the owner list cannot be read', async () => {
+    await githubTokens('default').setDefault(GITHUB)
+    await profileOf('PUT', URL_APP, INPUT)
+    githubApps.forget(INPUT)
+    useGitHub({ refuse: { installations: { status: 500, message: 'Server Error' } } })
+    expect(await agentToken('default', null, picked('task-list'))).toBeNull()
+  })
+})
+
+describe('reading a credential', () => {
+  it('answers without waiting for GitHub and refreshes stale knowledge in the background', async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    await clearApp('default')
+    await githubTokens('default').app.put(JSON.stringify(INPUT))
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow = github.fetch
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      await held
+      return slow(input, init)
+    })
+    const first = await defaultApp()
+    expect(first).toMatchObject({ client_id: TEST_CLIENT_ID, name: null, owners: [], checked_at: null })
+    release()
+    await vi.waitFor(async () => {
+      expect((await defaultApp())?.bot).toBe('octo-app[bot]')
+    })
+  })
+
+  it('never signs in for the settings document', async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    await clearApp('default')
+    await githubTokens('default').app.put(JSON.stringify(INPUT))
+    const calls = github.calls.length
+    for (const url of ['/settings-doc', '/settings-doc/defaults']) {
+      const res = await send('GET', url)
+      expect(res.status, res.text).toBe(200)
+    }
+    await credentialsOverview(false)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(github.calls).toHaveLength(calls)
   })
 })
 

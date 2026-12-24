@@ -10,7 +10,7 @@ import {
 } from '@seti/shared'
 import { SETI_HOME } from './config.js'
 import { errorText } from './error-text.js'
-import { appToken } from './github-app-sign-in.js'
+import { appTokenFor, appTokenPicked, noteOwner, type AppAnswer } from './github-app-sign-in.js'
 import { githubTokens, secret, secrets } from './secrets.js'
 
 /** The env file that held the agent token before the secret store; imported once at startup. */
@@ -59,23 +59,50 @@ async function openToken(name: StoredSecretName): Promise<string | null> {
 /** Whose GitHub token covers requests naming no owner: an older agent's first repo's, else none. */
 export const tokenOwner = (task: Pick<Task, 'repos'>) => task.repos[0]?.slug.split('/')[0] ?? null
 
+/** How a GitHub request may use the credential's App. */
+export interface AgentTokenOptions {
+  /** Whether the request itself names the owner; one Seti guessed never uses the App. */
+  named?: boolean
+  /** An owner-less GraphQL or search request, which the App may sign through one installation. */
+  pick?: boolean
+  /** The asking agent, whose latest owner breaks a tie between installations. */
+  taskId?: string
+}
+
+async function viaApp(profileId: string, owner: string | null, options: AgentTokenOptions): Promise<AppAnswer> {
+  if (owner !== null && options.named === true) {
+    return appTokenFor(profileId, owner, options.taskId)
+  }
+  return options.pick === true ? appTokenPicked(profileId, options.taskId) : 'none'
+}
+
 /**
  * The sign-in the egress proxy puts on sandboxed agents' GitHub requests, never the gh login's:
  * the profile's token for the owner, else its GitHub App's installation token when the App is
- * installed on that owner, else its default token; null when none opens. Only an owner the
- * request itself names (`named`) may use the App, since an App is not a user. A profile never
- * falls back to another profile's sign-in.
+ * installed on the owner the request names (or, for owner-less GraphQL and search, on the owner
+ * it picks), else its default token; null when none opens. A failure of the App other than "not
+ * installed" gives null, never the default token. A profile never falls back to another profile's
+ * sign-in.
  */
 export async function agentToken(
   profileId: string,
   owner: string | null = null,
-  named: boolean = owner !== null,
+  options: AgentTokenOptions = { named: owner !== null },
 ): Promise<string | null> {
   const { names } = githubTokens(profileId)
   const valid = owner !== null && isGitHubOwner(owner) ? owner : null
   const own = valid === null ? null : await openToken(names.owner(valid))
-  const app = own === null && valid !== null && named ? await appToken(profileId, valid) : null
-  return own ?? app ?? openToken(names.token)
+  if (own !== null) {
+    if (options.named === true && options.taskId !== undefined && valid !== null) {
+      await noteOwner(profileId, valid, options.taskId)
+    }
+    return own
+  }
+  const app = await viaApp(profileId, valid, options)
+  if (app === 'refused') {
+    return null
+  }
+  return app === 'none' ? openToken(names.token) : app.token
 }
 
 /** Whether the Default profile has a GitHub token or App; one that will not open still counts. */

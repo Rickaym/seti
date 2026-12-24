@@ -556,11 +556,23 @@ it with GitHub before it stores it. Only you set, clear or test the App: the EA,
 paired devices are refused, and an agent cannot propose one with `request_change`.
 
 The key never leaves `seti.service`. For each GitHub request whose owner has no token of its own,
-Seti signs a short JWT with the key, finds the App's installation on that owner and mints a
-one-hour installation token, which the egress proxy puts on the request as it does a personal
-token ([SEC-23](protocol.md#8-secrets-and-connections)). A node or a sandbox gets only that token,
-which is less than a personal token gives it. Tokens and JWTs live in memory only; after a restart
-Seti mints new ones. A request that names no owner, such as `GET /user`, never gets the App.
+Seti signs a short JWT with the key, finds the App's installation on that owner and mints an
+installation token, which the egress proxy puts on the request as it does a personal token
+([SEC-23](protocol.md#8-secrets-and-connections)). A node or a sandbox gets only that token: it
+lasts one hour and carries the App's permissions on the repositories the installation covers.
+Tokens and JWTs live in memory only; after a restart Seti mints new ones.
+
+GraphQL and search requests name no owner, and most `gh pr` and `gh issue` commands use GraphQL.
+For those Seti uses the App's installation when the App is installed on one owner only, else the
+installation on the owner of the agent's latest request that named one, else the default token.
+Requests about a user, such as `GET /user` or `/notifications`, never get the App, since an App is
+not a user.
+
+When GitHub refuses the App's key, times out or answers with an error, the request goes out with no
+token rather than the default token, so a broken App never falls back to your personal token. Only
+GitHub's answer that the App is not installed on the owner lets the default token apply. Seti asks
+GitHub about a failing owner again after a minute, and Settings shows the latest failure until that
+same thing works again.
 
 The agent then acts as the App's bot account, so its comments, reviews and pushes show as
 `name[bot]`, and the App's own permissions are the limit of what it can do. Your `GitHub(kind)`

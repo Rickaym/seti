@@ -1833,8 +1833,9 @@ interrupted only for that.
 - EGR-7: A header "added by the proxy" is set from its template on every request to the
   connection's hosts, first matching rule winning. The code-host token is the credential's one for
   the owner named, else its GitHub App's installation token when the App is installed on that
-  owner (SEC-23), else its default, never another credential's; minted tokens are cached until
-  near expiry and renewed on 401. When a rule has no value for a request, the agent's own header
+  owner (SEC-23), else its default, never another credential's; a connection's minted tokens are
+  cached until near expiry and renewed on 401, while App installation tokens follow SEC-23 and are
+  not renewed on a 401. When a rule has no value for a request, the agent's own header
   passes only if the agent's allowlist names the host; otherwise it is dropped.
 - EGR-10: Cloud credentials are short-lived, from the credential's role, served by the proxy,
   never the host's own. SSH is off by default; a host is usable only with a login (a key or a
@@ -3155,16 +3156,28 @@ connections to one; NET-5 says how its reach shows that.
   the credential's stamp, so its agents' sessions restart as for a token. Deleting the credential
   removes its App. Reads show whether an App is set, its client id, its name and bot login, the
   owners it is installed on, its permissions, its last error and when it was set and checked,
-  never a value.
-- SEC-23: For a request that names an owner with no token of its own, the control plane signs a
-  JWT with the App's key (RS256, at most ten minutes long), finds the App's installation on that
-  owner (cached ten minutes, a miss included) and mints an installation token, cached until a
-  tenth of its life (at most five minutes) before it expires, one mint per installation at a time.
-  The key and the JWT never leave the control plane; a node's proxy receives only the installation
-  token. A request that names no owner never uses the App. When the App is not installed on the
-  owner or GitHub refuses, the request gets the credential's default token, else none, and the
-  reason, without the key, the JWT or a token and cut to 300 characters, becomes the App's last
-  error.
+  never a value. A read never waits for GitHub: it shows what the control plane knows and, when
+  that is older than ten minutes, starts a sign-in in the background, so after a restart the name
+  and owners read null until it lands. The settings document (CFG-1) never signs in.
+- SEC-23: The control plane signs a JWT with the App's key (RS256, at most ten minutes long),
+  finds the App's installation on an owner (cached ten minutes, a miss included), lists the owners
+  it is installed on (cached ten minutes) and mints installation tokens, cached until a tenth of
+  their life (at most five minutes) before they expire. One lookup, list and mint runs at a time
+  per App and owner or installation, every cache is bounded, the calls for one token share one
+  20-second deadline, and a failed lookup, list or mint is answered from memory for a minute
+  without asking GitHub again. The key and the JWT never leave the control plane; a node's proxy
+  receives only installation tokens.
+  A request that names an owner gets the credential's token for that owner, else the App's token
+  when GitHub says the App is installed on that owner, else the default token. An API request to
+  `/graphql` or `/search/...`, which names no owner, gets an older agent's token for its first
+  repository's owner when it has one, else the App's token for the only owner the App is installed
+  on, else for the owner of the agent's latest request that named an owner the App is installed
+  on, else the default token. Any other request that names no owner, such as `/user...` or
+  `/notifications`, never uses the App. When the App fails for any reason other than GitHub saying
+  it is not installed (an error answer, a timeout, a refused key, a stored App that will not open),
+  the request gets no token, never the default token. A failure, without the key, the JWT or a
+  token and cut to 300 characters, stays the App's last error until the same sign-in, owner list
+  or owner works again; an owner the App is not installed on is not an error.
 
 ## 9. Shared tools
 

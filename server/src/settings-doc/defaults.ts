@@ -38,7 +38,7 @@ const codex = CODEX_SETTINGS_DEFAULTS
 async function defaultCredential(): Promise<
   Record<string, SettingsSectionValue<'security.credentials'>['credentials'][string]>
 > {
-  const made = (await credentialsOverview()).profiles.find((profile) => profile.id === DEFAULT_PROFILE_ID)
+  const made = (await credentialsOverview(false)).profiles.find((profile) => profile.id === DEFAULT_PROFILE_ID)
   if (made === undefined) {
     return {}
   }

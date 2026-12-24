@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { decodeJwt, decodeProtectedHeader } from 'jose'
 import { describe, expect, it } from 'vitest'
+import { BoundedCache } from './github-app-cache.js'
 import { createGitHubApps, GitHubAppError, parseAppKey, type GitHubAppKey } from './github-app.js'
 import { fakeGitHub, TEST_CLIENT_ID, testAppKey, type FakeGitHubOptions } from './test-github-app.js'
 
@@ -101,16 +102,50 @@ describe('installation tokens', () => {
     expect({ lookups: lookups(), mints: mints() }).toEqual({ lookups: 4, mints: 0 })
   })
 
-  it('forgets an installation that was removed and says so', async () => {
+  it('treats an installation GitHub no longer knows as not installed', async () => {
     const installed: FakeGitHubOptions['installed'] = { octocat: { id: 42, type: 'User' } }
-    const { apps, advance } = setup({ installed, tokenLifetimeMs: 60_000 })
+    const { apps, mints, advance } = setup({ installed, tokenLifetimeMs: 60_000 })
     await apps.installationToken(APP, 'octocat')
     delete installed.octocat
     advance(59_000)
-    expect(await refusal(apps.installationToken(APP, 'octocat'))).toBe(
-      'The GitHub App is no longer installed on octocat',
-    )
     expect(await apps.installationToken(APP, 'octocat')).toBeNull()
+    expect(await apps.installationToken(APP, 'octocat')).toBeNull()
+    expect(mints()).toBe(2)
+    expect(apps.knownInstalled(APP, 'octocat')).toBe(false)
+  })
+
+  it('puts a lookup and its mint under one deadline and never follows a redirect', async () => {
+    const { github } = setup()
+    const inits: RequestInit[] = []
+    const watched = createGitHubApps({
+      fetch: async (input, init) => {
+        inits.push(init ?? {})
+        return github.fetch(input, init)
+      },
+      now: () => NOW,
+    })
+    await watched.installationToken(APP, 'octocat')
+    expect(inits).toHaveLength(2)
+    expect(inits.every((init) => init.redirect === 'error')).toBe(true)
+    expect(inits[0]?.signal).toBeInstanceOf(AbortSignal)
+    expect(inits[1]?.signal).toBe(inits[0]?.signal)
+  })
+
+  it('answers a failed lookup or mint from memory for a minute, marked as repeated', async () => {
+    const { apps, github, lookups, mints, advance } = setup({
+      refuse: { mint: { status: 503, message: 'Service Unavailable' } },
+    })
+    const first: unknown = await apps.installationToken(APP, 'octocat').catch((e: unknown) => e)
+    expect(first).toMatchObject({ message: 'GitHub answered the token request with 503: Service Unavailable' })
+    expect(first).toMatchObject({ repeated: false })
+    const again: unknown = await apps.installationToken(APP, 'octocat').catch((e: unknown) => e)
+    expect(again).toMatchObject({ message: 'GitHub answered the token request with 503: Service Unavailable' })
+    expect(again).toMatchObject({ repeated: true })
+    expect({ lookups: lookups(), mints: mints() }).toEqual({ lookups: 1, mints: 1 })
+    advance(60_001)
+    await apps.installationToken(APP, 'octocat').catch(() => undefined)
+    expect(mints()).toBe(2)
+    expect(github.calls.every((call) => call.path !== '/app')).toBe(true)
   })
 
   it('drops what it cached for an App that was forgotten', async () => {
@@ -119,6 +154,14 @@ describe('installation tokens', () => {
     apps.forget(APP)
     await apps.installationToken(APP, 'octocat')
     expect(mints()).toBe(2)
+  })
+
+  it('lists the owners it is installed on once and serves the list from the cache', async () => {
+    const { apps, github } = setup()
+    expect(await apps.owners(APP)).toEqual(['octo-org', 'octocat'])
+    expect(await apps.owners(APP)).toEqual(['octo-org', 'octocat'])
+    expect(github.calls.map((call) => call.path)).toEqual(['/app/installations?per_page=100'])
+    expect(apps.knownInstalled(APP, 'Octo-Org')).toBe(true)
   })
 })
 
@@ -189,6 +232,23 @@ describe('errors', () => {
     })
     const message = await refusal(apps.signIn(APP))
     expect(message).toBe('GitHub could not be reached: socket closed while sending Bearer [redacted]')
+  })
+})
+
+describe('the bounded cache', () => {
+  it('drops expired entries first, then the oldest, past its cap', () => {
+    let clock = 0
+    const cache = new BoundedCache<number>(3, () => clock)
+    cache.set('a', 1, 10)
+    cache.set('b', 2, 1000)
+    cache.set('c', 3, 1000)
+    clock = 20
+    cache.set('d', 4, 1000)
+    expect([cache.get('a'), cache.get('b'), cache.get('d')]).toEqual([undefined, 2, 4])
+    cache.set('e', 5, 1000)
+    expect(cache.size).toBe(3)
+    expect(cache.get('b')).toBeUndefined()
+    expect(cache.withPrefix('')).toEqual([3, 4, 5])
   })
 })
 

@@ -40,9 +40,10 @@ async function requireProfile(id: string): Promise<ProfileRow> {
   return profile
 }
 
-async function view(profile: ProfileRow): Promise<CredentialProfile> {
+/** A credential as the API shows it; `refresh` lets a stale GitHub App sign in in the background. */
+async function view(profile: ProfileRow, refresh = true): Promise<CredentialProfile> {
   const [github, connections, agents, hosts, items, allowed] = await Promise.all([
-    profileGitHub(profile.id),
+    profileGitHub(profile.id, refresh),
     connectionRows.profileList(profile.id),
     profiles.agents(profile.id),
     profileSshHosts(profile.id),
@@ -53,10 +54,12 @@ async function view(profile: ProfileRow): Promise<CredentialProfile> {
   return { ...profile, builtin: isDefault(profile.id), github, connections, agents, ssh_hosts: hosts, access }
 }
 
-export async function credentialsOverview(): Promise<CredentialsOverview> {
+/** Every credential; the settings document passes false for `refresh`, never signing in to GitHub. */
+export async function credentialsOverview(refresh = true): Promise<CredentialsOverview> {
   const list = await profiles.list()
   const region = list.find((profile) => isDefault(profile.id))?.aws.region ?? AWS_SETTINGS_DEFAULT.region
-  return { profiles: await Promise.all(list.map(view)), host_role: await awsHostRole(region) }
+  const shown = await Promise.all(list.map(async (profile) => view(profile, refresh)))
+  return { profiles: shown, host_role: await awsHostRole(region) }
 }
 
 async function profileView(id: string): Promise<CredentialProfile> {

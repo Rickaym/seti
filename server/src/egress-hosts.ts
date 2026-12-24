@@ -62,6 +62,12 @@ export function githubOwnerOf(host: string, requestPath: string): string | null 
   return OWNER_ROOTS.includes(first) && second !== undefined && isGitHubOwner(second) ? second.toLowerCase() : null
 }
 
+/** An owner-less API request a GitHub App may sign through one of its installations. */
+function picksInstallation(host: string, requestPath: string): boolean {
+  const [pathname = ''] = requestPath.split('?')
+  return host === 'api.github.com' && (pathname === '/graphql' || pathname.startsWith('/search/'))
+}
+
 /**
  * Headers for a request to Anthropic or GitHub: whatever credential the sandbox sent is dropped
  * and the host's real one, if any, put in its place. Null when Claude has no credential.
@@ -144,8 +150,11 @@ export async function directAddress(
 /** Read for every request, so a token set or rotated in Secrets applies at once. */
 export interface EgressCredentials {
   claude: () => Promise<string | null>
-  /** The GitHub token for the owner a request names, or for requests that name none. */
-  github: (owner: string | null) => Promise<string | null>
+  /**
+   * The GitHub sign-in for the owner a request names, or for requests that name none; `pick` marks
+   * an owner-less GraphQL or search request, which a GitHub App may sign.
+   */
+  github: (owner: string | null, pick?: boolean) => Promise<string | null>
   /** The host login's token for claude.ai connectors, when it has their scope. */
   connector: () => Promise<string | null>
 }
@@ -175,7 +184,8 @@ export async function builtinCredential(
     const connector = account ? await credentials.connector().catch(noValue) : null
     return connector ?? credentials.claude().catch(noValue)
   }
-  return credentials.github(githubOwnerOf(host, requestPath)).catch(noValue)
+  const owner = githubOwnerOf(host, requestPath)
+  return credentials.github(owner, owner === null && picksInstallation(host, requestPath)).catch(noValue)
 }
 
 /** What decides whether a host no rule covers is open to the agent. */
