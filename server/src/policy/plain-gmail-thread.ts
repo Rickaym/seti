@@ -1,4 +1,5 @@
 import { inQuotes, plainLine, withoutHidden } from '@seti/shared'
+import type { SeenText } from '../gmail/excerpt.js'
 
 /** What an earlier read in the agent's turn said of a message; Seti never fetches mail for it. */
 export interface SeenMessage {
@@ -7,11 +8,15 @@ export interface SeenMessage {
   date: string | null
   /** The id of the thread the read placed the message in; null when it named none. */
   thread: string | null
+  /** The start of the message's plain text as the read showed it; null when it showed none. */
+  excerpt: SeenText | null
 }
 
 /** The messages the agent's reads of this turn named, through the server the call goes to. */
 export interface GmailLookup {
   message: (id: string) => SeenMessage | null
+  /** The newest message of a thread the reads placed in it; absent where Seti cannot say. */
+  newest?: (threadId: string) => SeenMessage | null
 }
 
 const textOf = (input: Record<string, unknown>, key: string) => {
@@ -44,6 +49,17 @@ export function senderOf(from: string): { address: string | null; shown: string 
 }
 
 /**
+ * The message a send or draft answers: the one it names, else the newest of its thread the reads
+ * placed there, since a thread is answered at its latest message.
+ */
+function answeredMessage(replyTo: string | null, thread: string | null, look: GmailLookup): SeenMessage | null {
+  if (replyTo !== null) {
+    return look.message(replyTo)
+  }
+  return thread === null ? null : (look.newest?.(thread) ?? look.message(thread))
+}
+
+/**
  * The message the email answers or forwards, as a read of the same server named it, and whether
  * the email answers a thread. A send or draft naming a message and a thread the read does not
  * place it in counts as unseen.
@@ -56,8 +72,7 @@ export function answeredOf(verb: string, input: Record<string, unknown>, look: G
   const replyTo = textOf(input, 'replyToMessageId')
   const thread = textOf(input, 'replyThreadId')
   const answers = (verb === 'send' || verb === 'draft') && (replyTo ?? thread) !== null
-  const named = replyTo ?? thread
-  const seen = named === null ? null : look.message(named)
+  const seen = answeredMessage(replyTo, thread, look)
   const placed = replyTo === null || thread === null || seen?.thread === thread
   return { seen: answers && placed ? seen : null, answers }
 }

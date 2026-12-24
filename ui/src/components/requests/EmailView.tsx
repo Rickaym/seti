@@ -8,6 +8,7 @@ import type { MessageDraft } from '@/hooks/useMessageEdit'
 import { sendsOnKey } from '@/lib/message-edit'
 import { MessageEditor } from './MessageEditor'
 import { PlainMessage } from './PlainWords'
+import { ReplyingTo } from './ReplyingTo'
 
 /** The most addresses a header line shows before "and N more". */
 const SHOWN = 3
@@ -163,13 +164,17 @@ interface Props {
   onSubmit: () => void
 }
 
-/** An email as it reads: who it goes to, its subject, its text quoted, then what comes with it. */
+/**
+ * An email as it reads: who it goes to, its subject, the message it answers, its text quoted,
+ * then what comes with it.
+ */
 export function EmailView({ plain, email, tool, draft, clamp = false, onRead, onSubmit }: Props) {
   const body = plain.message
   const read = onRead === undefined ? {} : { onRead }
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="email-view">
       <Header email={email} draft={draft} onSubmit={onSubmit} />
+      <ReplyingTo replying={plain.replying} />
       {body !== null && draft !== null && (
         <MessageEditor draft={draft} shown={body} tool={tool} clamp={clamp} {...read} onSubmit={onSubmit} />
       )}

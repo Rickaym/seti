@@ -2510,6 +2510,43 @@ text/plain`), the message quoted as written and the format then; the card offers
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email; a reply's card then named no subject, which is how the owner
   tells threads apart and searches for them.
+- PERM-37: A reply's request carries `replying`, the message it answers, when the agent read that
+  message earlier and Seti can name its sender or show its text; Seti makes no outside call for
+  it. For Gmail it is the message a `reply`, or a `send_message` or `create_draft` with
+  `replyToMessageId`, names (PERM-25); a send or draft with only `replyThreadId` answers the
+  newest message by date the reads placed in that thread. `where` is the thread's subject as
+  `thread` holds it ("No subject" when it has none), `from` the sender by address first as the
+  facts name it, `at` the date the read gave, and `excerpt` the start of the message's body by
+  priority `plaintextBody`, `textBody`, `body`, read as its visible text when it holds HTML tags,
+  and the snippet only for a message with no body field. Seti removes hidden characters,
+  redacts secrets over the first 8000 characters and only then keeps 600 characters of each
+  read message, in memory, until the turn or the session ends or the agent is archived. For
+  Slack it is the thread a `slack_send_message`, a draft, a schedule or an upload with
+  `thread_ts` answers, and a `conversations_add_message` with `thread_ts` of the user's own
+  Slack server whose destination resolves to one id: Seti looks the thread up in the agent's
+  own source ledger (SRC-1), reads the stored transcript text, and counts a read only when the
+  transcript shows it was made through the server the send goes to, or through one Seti knows as
+  Slack by its host or the user's mark; a server's name or its tools' names never count. A
+  detailed thread read that shows its replies gives the newest reply, `kind` `reply`; one that
+  shows only the first message, a concise read, or a message a channel read or a search kept
+  gives that first message, `kind` `start`. The author is a display name without address or user
+  id, `fromHint` carries the user id ("Slack user U0...", else the address) for its tooltip,
+  `at` is the time the read stated, else the thread's minute in UTC for `start`, and `where` is
+  the channel or person by the name Seti learned. Every field is plain text with hidden and
+  control characters removed and secrets redacted as other request text is: `where`, `from` and
+  `fromHint` at most 120 characters, `at` 40, and `excerpt` at most four lines and 300
+  characters, with blank lines and `>` quoted history dropped; hidden characters in any of them
+  add the hidden-characters fact and the warning tone, and the request is not `quick`. Without
+  such a read, `replying` is absent and nothing else says so. The block reads "Replying to" for
+  `reply` and "Thread started by" for `start`, with the place, the sender with `fromHint` in a
+  tooltip that a long press opens on a phone, the time, and the excerpt quoted and cut to three
+  lines, on the desktop card, in the agent's desk, on the phone's card and in notifications; it
+  is never a link and never Markdown. Beside it, an email's facts leave out the "In reply to"
+  fact they would otherwise open with. `replying` is the user's alone: every route that lists or
+  answers requests leaves it out for the EA, agents and mods, and no text, reason line or note
+  to an agent holds it. The stored-row sweep redacts it again as it redacts other request text.
+  Why: a request to reply came with no sign of what it answered, so the owner had to open the
+  mail or Slack app to find the thread before deciding.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an

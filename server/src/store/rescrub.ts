@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { clip } from '@seti/shared'
+import { clip, isRecord } from '@seti/shared'
 import { sql } from '../db.js'
 import { INPUT_CHARS } from '../permission-edits.js'
 import type { Db } from '../pg.js'
@@ -47,6 +47,20 @@ function scrubRequestInput(input: string): string {
 
 const scrubLine = (text: string | null) => (text === null ? null : redactSecrets(text))
 
+/** Stored words with every text of what a reply answers redacted; the same text when none is. */
+function scrubReplying(plain: string | null): string | null {
+  const read = plain === null ? null : parsed(plain)
+  if (read?.ok !== true || !isRecord(read.value) || !isRecord(read.value.replying)) {
+    return plain
+  }
+  const before = read.value.replying
+  const after = Object.fromEntries(
+    Object.entries(before).map(([key, value]) => [key, typeof value === 'string' ? redactSecrets(value) : value]),
+  )
+  const same = Object.entries(after).every(([key, value]) => value === before[key])
+  return same ? plain : JSON.stringify({ ...read.value, replying: after })
+}
+
 async function count(tx: Db, target: string, checked: number, changed: number): Promise<void> {
   await tx`UPDATE scrub_backfill SET checked = checked + ${checked}, changed = changed + ${changed}
     WHERE target = ${target}`
@@ -87,10 +101,15 @@ interface RequestText {
   description: string | null
   input: string
   reason: string | null
+  plain: string | null
 }
 
 const sameRequest = (a: RequestText, b: RequestText) =>
-  a.summary === b.summary && a.description === b.description && a.input === b.input && a.reason === b.reason
+  a.summary === b.summary &&
+  a.description === b.description &&
+  a.input === b.input &&
+  a.reason === b.reason &&
+  a.plain === b.plain
 
 /** Re-scrubs one batch of permission requests in id order; false once none are left. */
 async function requestBatch(batch: number): Promise<boolean> {
@@ -100,7 +119,7 @@ async function requestBatch(batch: number): Promise<boolean> {
     if (state === undefined) {
       return false
     }
-    const rows = await tx<RequestText[]>`SELECT id, summary, description, input, reason FROM permission_request
+    const rows = await tx<RequestText[]>`SELECT id, summary, description, input, reason, plain FROM permission_request
       WHERE id > ${state.after_id} ORDER BY id LIMIT ${batch} FOR UPDATE`
     const last = rows.at(-1)?.id
     if (last === undefined) {
@@ -115,10 +134,11 @@ async function requestBatch(batch: number): Promise<boolean> {
         description: scrubLine(row.description),
         input: scrubRequestInput(row.input),
         reason: scrubLine(row.reason),
+        plain: scrubReplying(row.plain),
       }
       if (!sameRequest(row, next)) {
         await tx`UPDATE permission_request SET summary = ${next.summary}, description = ${next.description},
-          input = ${next.input}, reason = ${next.reason} WHERE id = ${row.id}`
+          input = ${next.input}, reason = ${next.reason}, plain = ${next.plain} WHERE id = ${row.id}`
         changed += 1
       }
     }
