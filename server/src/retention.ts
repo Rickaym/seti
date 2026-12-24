@@ -3,13 +3,14 @@ import { bundleTaskFiles, removeTaskFiles } from './archive-files.js'
 import { retryArchivedWorktrees } from './archive-worktrees.js'
 import { expiredArchives } from './archive.js'
 import { audit } from './audit.js'
-import { tasks } from './db.js'
+import { now, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { hasLocalChanges } from './git.js'
 import { sessionState } from './runner.js'
 import { archiveSettings, taskArchives } from './store/archive.js'
 import { taskLocation } from './store/task-location.js'
 import { forgetSubtasks } from './subtask-cache.js'
+import { forgetUnfollowedTitles } from './threads/thread-names.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const LIFECYCLE_MS = 60 * 60 * 1000
@@ -32,6 +33,7 @@ async function worktreeRisk(task: Task): Promise<string | null> {
 /** Deletes a task with its files as the system, recording why. */
 async function disposeTask(task: Task, summary: string, detail: Record<string, unknown>): Promise<void> {
   await removeTaskFiles(task)
+  await forgetUnfollowedTitles(now(), task.id)
   await tasks.remove(task.id)
   forgetSubtasks(task.id)
   await audit.record({

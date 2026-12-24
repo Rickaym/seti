@@ -28,12 +28,12 @@ import { taskInputs } from '../store/inputs.js'
 import { rewinds } from '../store/rewinds.js'
 import { messageSearch } from '../store/search.js'
 import { secondOpinions } from '../store/second-opinions.js'
-import { threadFollows } from '../store/threads.js'
 import { agentTodos, subtaskBriefs } from '../subtask-cache.js'
 import { requireSubtask, taskDigest } from '../task-actions.js'
 import { taskFileContext } from '../task-file-context.js'
 import { recentFiles } from '../task-files-list.js'
 import { brief as briefOf } from './agents.js'
+import { followedThreads } from './followed-threads.js'
 import { ownFriction } from './friction.js'
 import { anyTask, liveTask, pickOne, taskRef } from './refs.js'
 import { ownSources, SOURCE_FILTERS } from './sources.js'
@@ -44,7 +44,6 @@ const WAITING_SCAN = 100
 const QUEUE_SCAN = 200
 const FIND_LIMIT = 20
 const DIGEST_LINES = 40
-const THREADS_SHOWN = 10
 const REWINDS_SHOWN = 5
 /** get_task's transcript stays under this, so the whole answer fits one tool result. */
 const DIGEST_CHARS = 12_000
@@ -277,7 +276,7 @@ const getTask = setiTool({
       taskDigest(task.id, DIGEST_LINES),
       agentTodos(task.id),
       taskInputs.pending(task.id, QUEUE_SCAN),
-      threadFollows.forTask(task.id),
+      followedThreads(task.id),
       secondOpinions.spend(task.id),
       secondOpinions.reviews(task.id),
       rewinds.list(task.id),
@@ -305,18 +304,7 @@ const getTask = setiTool({
       second_opinions: { spend, reviews },
       rewinds: rewound.slice(-REWINDS_SHOWN),
       setup: task.setup,
-      followed_threads: threads
-        .filter((thread) => thread.stopped_at === null)
-        .slice(0, THREADS_SHOWN)
-        .map(({ id: thread_id, service, channel, thread, url, replies, last_activity_at }) => ({
-          thread_id,
-          service,
-          channel,
-          thread,
-          url,
-          replies,
-          last_activity_at,
-        })),
+      followed_threads: threads,
     }
   },
 })

@@ -1,15 +1,13 @@
-import { plainLine, type FollowedThread } from '@seti/shared'
-import { currentRequestSource } from '../access.js'
-import { seenThreadSubject } from '../gmail/reads.js'
+import { plainLine } from '@seti/shared'
 import { cache } from '../redis.js'
 import { redactSecrets } from '../scrub.js'
-import type { SentMessage } from '../store/threads.js'
-import { whatsappNames } from '../store/whatsapp-names.js'
 
 /** The longest title Seti shows for a followed thread. */
 const TITLE_MAX = 80
 /** How long a remembered subject outlives its last sighting, in Redis when Redis is on. */
 const TITLE_TTL_S = 30 * 86_400
+/** How often seeing a title again renews its time in Redis. */
+const RENEW_MS = 86_400_000
 /** The most subjects one process holds in memory, the least recently seen dropped first. */
 const MEMORY_MAX = 2000
 /** A word and a colon a subject starts with, such as `Re:` or `Fw[2]:`. */
@@ -39,18 +37,66 @@ export function mailTitle(raw: string): string | null {
   return plainTitle(withoutMarks(plainLine(raw, 400)))
 }
 
-/** Subjects of followed Gmail threads, by lower-case thread id; Seti keeps no subject in Postgres. */
-const memory = new Map<string, string>()
+/** Where a title came from: Gmail's own answer to a read, or a send the agent wrote. */
+type TitleSource = 'read' | 'send'
+
+interface Held {
+  title: string
+  from: TitleSource
+  /** When Seti last wrote the title to Redis, in ms. */
+  stored: number
+}
+
+/**
+ * Subjects of followed Gmail threads, by lower-case thread id. Neither a follow's row nor a
+ * stored update holds one; only the following agent's runtime session gets it, in its turn.
+ */
+const memory = new Map<string, Held>()
 
 const keyOf = (thread: string) => `thread-title:gmail:${thread.toLowerCase()}`
 
-function hold(thread: string, title: string): void {
+const isHeld = (value: unknown): value is Omit<Held, 'stored'> =>
+  typeof value === 'object' &&
+  value !== null &&
+  'title' in value &&
+  typeof value.title === 'string' &&
+  'from' in value &&
+  (value.from === 'read' || value.from === 'send')
+
+function hold(thread: string, held: Held): void {
   const key = thread.toLowerCase()
   memory.delete(key)
-  memory.set(key, title)
+  memory.set(key, held)
   while (memory.size > MEMORY_MAX) {
     memory.delete(memory.keys().next().value ?? '')
   }
+}
+
+/** What Seti holds of these threads, from memory, else from Redis; an unknown thread is absent. */
+async function heldOf(threads: readonly string[]): Promise<Map<string, Held>> {
+  const found = new Map<string, Held>()
+  const missing = [...new Set(threads)].filter((thread) => {
+    const held = memory.get(thread.toLowerCase())
+    if (held !== undefined) {
+      found.set(thread, held)
+    }
+    return held === undefined
+  })
+  const cached = await cache.getMany<unknown>(missing.map(keyOf))
+  missing.forEach((thread, index) => {
+    const value = cached[index]
+    if (isHeld(value)) {
+      const held = { title: value.title, from: value.from, stored: Date.now() }
+      hold(thread, held)
+      found.set(thread, held)
+    }
+  })
+  return found
+}
+
+async function store(thread: string, title: string, from: TitleSource): Promise<void> {
+  hold(thread, { title, from, stored: Date.now() })
+  await cache.set(keyOf(thread), { title, from }, TITLE_TTL_S)
 }
 
 /**
@@ -58,80 +104,36 @@ function hold(thread: string, title: string): void {
  * too, so a restart keeps them; the Gmail reader fills them again on its next read.
  */
 export const gmailTitles = {
-  /** Remembers a thread's subject as its title; a subject that cleans to nothing is ignored. */
+  /**
+   * Remembers the subject Gmail's answer to a read gave, over any subject a send gave; seeing it
+   * again renews its time in Redis, at most once a day.
+   */
   remember: async (thread: string, subject: string): Promise<void> => {
     const title = mailTitle(subject)
-    if (title === null) {
-      return
+    const known = (await heldOf([thread])).get(thread)
+    const fresh = known !== undefined && Date.now() - known.stored < RENEW_MS
+    if (title !== null && !(fresh && known.title === title && known.from === 'read')) {
+      await store(thread, title, 'read')
     }
-    const known = memory.get(thread.toLowerCase())
-    hold(thread, title)
-    if (known !== title) {
-      await cache.set(keyOf(thread), title, TITLE_TTL_S)
+  },
+  /** Takes the subject of a send that started a thread, only while Seti knows no title for it. */
+  offer: async (thread: string, subject: string): Promise<void> => {
+    const title = mailTitle(subject)
+    if (title !== null && !(await heldOf([thread])).has(thread)) {
+      await store(thread, title, 'send')
     }
   },
   /** The titles Seti knows of these threads, by the ids as given; an unknown thread is absent. */
-  of: async (threads: readonly string[]): Promise<Map<string, string>> => {
-    const found = new Map<string, string>()
-    const missing = [...new Set(threads)].filter((thread) => {
-      const title = memory.get(thread.toLowerCase())
-      if (title !== undefined) {
-        found.set(thread, title)
-      }
-      return title === undefined
-    })
-    const cached = await cache.getMany<string>(missing.map(keyOf))
-    missing.forEach((thread, index) => {
-      const title = cached[index]
-      if (typeof title === 'string') {
-        hold(thread, title)
-        found.set(thread, title)
-      }
-    })
-    return found
-  },
-}
-
-/** Remembers the subject a Gmail send gave, or else one a read of its thread this turn gave. */
-export async function learnSentTitle(taskId: string, sent: SentMessage): Promise<void> {
-  const subject = sent.service === 'gmail' ? (sent.subject ?? seenThreadSubject(taskId, sent.thread)) : null
-  if (subject !== null) {
-    await gmailTitles.remember(sent.thread, subject)
-  }
-}
-
-/** Whether the request may read an agent's thread titles: not a mod, device or other agent. */
-function readsTitles(taskId: string): boolean {
-  const source = currentRequestSource()
-  if (source?.via === 'agent') {
-    return source.taskId === taskId
-  }
-  return source?.via !== 'mod' && source?.via !== 'device'
-}
-
-type Titled = Pick<FollowedThread, 'service' | 'channel' | 'thread'>
-
-/** A WhatsApp chat's name as a title, or a Gmail thread's subject; null when Seti knows neither. */
-async function titlesOf(rows: readonly Titled[]): Promise<(string | null)[]> {
-  const of = (service: string) => rows.filter((row) => row.service === service)
-  const [mail, chats] = await Promise.all([
-    gmailTitles.of(of('gmail').map((row) => row.thread)),
-    whatsappNames.of(of('whatsapp').map((row) => row.channel)),
-  ])
-  return rows.map((row) => {
-    if (row.service === 'gmail') {
-      return mail.get(row.thread) ?? null
+  of: async (threads: readonly string[]): Promise<Map<string, string>> =>
+    new Map([...(await heldOf(threads))].map(([thread, held]) => [thread, held.title])),
+  /** Forgets these threads' titles, in memory and in Redis. */
+  forget: async (threads: readonly string[]): Promise<void> => {
+    if (threads.length === 0) {
+      return
     }
-    const name = row.service === 'whatsapp' ? chats.get(row.channel)?.name : null
-    return name === null || name === undefined ? null : plainTitle(name)
-  })
-}
-
-/** One agent's follows with their titles, for a reader that may see them; else each title is null. */
-export async function withTitles<T extends Titled>(
-  taskId: string,
-  rows: readonly T[],
-): Promise<(T & { title: string | null })[]> {
-  const found = readsTitles(taskId) ? await titlesOf(rows) : []
-  return rows.map((row, index) => ({ ...row, title: found[index] ?? null }))
+    threads.forEach((thread) => memory.delete(thread.toLowerCase()))
+    await cache.del(...threads.map(keyOf))
+  },
+  /** The threads whose titles this process holds in memory. */
+  held: (): string[] => [...memory.keys()],
 }

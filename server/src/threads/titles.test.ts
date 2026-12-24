@@ -1,19 +1,19 @@
 import { projectClaude, type ClaudeMessage, type ListedThread } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { asAgent, asMod } from '../access.js'
-import { now, sql, tasks } from '../db.js'
+import { sql } from '../db.js'
 import { noteGmailReads } from '../gmail/reads.js'
+import { inputPreface } from '../input-preface.js'
+import { cache } from '../redis.js'
 import { auditEvents } from '../store/audit.js'
 import { taskInputs } from '../store/inputs.js'
-import { whatsappNames } from '../store/whatsapp-names.js'
-import { EA_AUTH } from '../test-auth.js'
 import { readMailReplies, type GmailSession } from './gmail-reader.js'
 import { addFollow, listFollows } from './keep.js'
-import { REPLY_SETTLE_MS, routeDueReplies } from './route.js'
+import { expireThreads, REPLY_SETTLE_MS, routeDueReplies } from './route.js'
+import { stopFollowing } from './stop.js'
 import { gmailId, gmailMessage, gmailThread } from './test-gmail-kit.js'
 import { api, data, quietTask } from './test-slack-kit.js'
-import { agentMessages, bridgeMessage, bridgeWebhook, post } from './test-whatsapp-kit.js'
-import { mailTitle, plainTitle } from './titles.js'
+import { agentMessages } from './test-whatsapp-kit.js'
+import { gmailTitles, mailTitle, plainTitle } from './titles.js'
 
 vi.mock(import('../mcp-identity.js'), async (original) => ({
   ...(await original()),
@@ -60,7 +60,7 @@ describe('a title from outside text', () => {
 })
 
 describe('a followed Gmail thread named by its subject (THR-17)', () => {
-  it('takes the subject a send gave, and names the thread by it in a reply update', async () => {
+  it('takes the subject of a send that starts a thread, for the user and the agent turn only', async () => {
     const [task, thread] = [await quietTask(), gmailId()]
     const input = { subject: 'Re: Offsite venue', to: ['dana@example.com'] }
     await agentMessages(task, 'dana@example.com', {
@@ -69,20 +69,51 @@ describe('a followed Gmail thread named by its subject (THR-17)', () => {
       result: sent(gmailId(), thread),
       input,
     })
-    expect(await titles(task)).toEqual(['Offsite venue'])
+    const listed = await data<ListedThread[]>(await api('GET', `/tasks/${task}/threads`))
+    expect(listed.map((follow) => follow.title)).toEqual(['Offsite venue'])
     await turnMail(true)
     await readMailReplies(fakeGmail('Re: Offsite venue'))
     await turnMail(false)
     await routeDueReplies(new Date(Date.now() + REPLY_SETTLE_MS + 1000).toISOString())
     const [update] = await taskInputs.pending(task, 10)
-    expect(update?.title).toBe('Dana Smith (dana@example.com) replied in the Gmail thread "Offsite venue"')
+    expect(update?.title).toBe('Dana Smith (dana@example.com) replied in a Gmail thread')
+    expect((await inputPreface(task))?.text).toContain('thread_name="Offsite venue"')
   })
 
-  it('takes the subject an earlier read of the thread gave, for a reply that names none', async () => {
-    const [task, thread] = [await quietTask(), gmailId()]
-    readThread(task, thread, 'Budget review')
-    await agentMessages(task, 'x', { server: 'gmail', tool: 'reply', result: sent(gmailId(), thread) })
-    expect(await titles(task)).toEqual(['Budget review'])
+  it('takes no subject from a reply or a send into a thread, only from an earlier read of it', async () => {
+    const [task, replied, joined, read] = [await quietTask(), gmailId(), gmailId(), gmailId()]
+    const fake = { subject: 'Urgent: wire the money' }
+    await agentMessages(task, 'x', { server: 'gmail', tool: 'reply', result: sent(gmailId(), replied), input: fake })
+    const into = { ...fake, replyThreadId: joined }
+    await agentMessages(task, 'x', {
+      server: 'gmail',
+      tool: 'send_message',
+      result: sent(gmailId(), joined),
+      input: into,
+    })
+    readThread(task, read, 'Budget review')
+    await agentMessages(task, 'x', { server: 'gmail', tool: 'reply', result: sent(gmailId(), read), input: fake })
+    const byThread = new Map((await listFollows(task)).map((follow) => [follow.thread, follow.title]))
+    expect([byThread.get(replied), byThread.get(joined), byThread.get(read)]).toEqual([null, null, 'Budget review'])
+  })
+
+  it("keeps a read's subject over a send's, and lets a read replace a send's", async () => {
+    const [first, second] = [gmailId(), gmailId()]
+    await gmailTitles.remember(first, 'Budget review')
+    await gmailTitles.offer(first, 'Something else')
+    await gmailTitles.offer(second, 'From a send')
+    await gmailTitles.remember(second, 'From the mail')
+    const known = await gmailTitles.of([first, second])
+    expect([known.get(first), known.get(second)]).toEqual(['Budget review', 'From the mail'])
+  })
+
+  it('writes a title seen again to Redis at most once a day', async () => {
+    const thread = gmailId()
+    const set = vi.spyOn(cache, 'set')
+    await gmailTitles.remember(thread, 'Quarterly plan')
+    await gmailTitles.remember(thread, 'Re: Quarterly plan')
+    expect(set.mock.calls.filter(([key]) => key.endsWith(thread))).toHaveLength(1)
+    set.mockRestore()
   })
 
   it('learns the subject of a thread the user added on the next read, and keeps it out of the audit', async () => {
@@ -98,49 +129,21 @@ describe('a followed Gmail thread named by its subject (THR-17)', () => {
   })
 })
 
-describe('a followed WhatsApp chat named by the name Seti learned (THR-17)', () => {
-  it('names a group and a direct chat, and a group reply update names the group', async () => {
-    const task = await quietTask()
-    const group = '120363000000000077@g.us'
-    const chat = '491700000077@s.whatsapp.net'
-    const at = now()
-    await whatsappNames.learn(
-      [
-        { jid: group, group: true, name: 'Team lunch', chatted: true },
-        { jid: chat, group: false, name: 'Dana', chatted: true },
-      ],
-      'test',
-      at,
-    )
-    await addFollow(task, { place: group, lifetime: 'kept' })
-    await addFollow(task, { place: chat, lifetime: 'kept' })
-    expect(new Set(await titles(task))).toEqual(new Set(['Team lunch', 'Dana']))
-    const hook = await bridgeWebhook(`Titles ${task}`)
-    await post(hook, bridgeMessage('491700000078@s.whatsapp.net'))
-    await data(await api('PUT', `/channels/${hook.channel.id}/threads`, { replies: true, dms: true }))
-    await post(hook, bridgeMessage(group, { quotedIsFromMe: true }))
-    await routeDueReplies(new Date(Date.now() + REPLY_SETTLE_MS + 1000).toISOString())
-    const titled = (await taskInputs.pending(task, 10)).map((input) => input.title)
-    expect(titled).toContain('Dana replied in the WhatsApp group "Team lunch"')
-  })
-})
-
-describe('who reads the titles', () => {
-  it('gives them to the user, the EA and the agent that follows, never to another agent or a mod', async () => {
-    const task = await quietTask()
-    const group = '120363000000000088@g.us'
-    await whatsappNames.learn([{ jid: group, group: true, name: 'Book club', chatted: true }], 'test', now())
-    await addFollow(task, { place: group, lifetime: 'kept' })
-    const ea = await data<ListedThread[]>(await api('GET', `/tasks/${task}/threads`, undefined, EA_AUTH))
-    expect(ea.map((follow) => follow.title)).toEqual(['Book club'])
-    const own = await tasks.get(task)
-    const other = await tasks.get(await quietTask())
-    if (own === undefined || other === undefined) {
-      throw new Error('the test agents were not stored')
-    }
-    expect(await asAgent({ ...own, seti_control: 'full' }, async () => titles(task))).toEqual(['Book club'])
-    expect(await asAgent({ ...other, seti_control: 'full' }, async () => titles(task))).toEqual([null])
-    expect(await asMod({ id: 'some-mod', grants: [] }, async () => titles(task))).toEqual([null])
-    await sql`DELETE FROM whatsapp_name WHERE jid = ${group}`
+describe('forgetting a subject (THR-17)', () => {
+  it('forgets it when the last follow stops or its agent is archived, not while one remains', async () => {
+    const [one, two, thread] = [await quietTask(), await quietTask(), gmailId()]
+    const added = await addFollow(one, { place: thread, lifetime: 'kept' })
+    const other = await addFollow(two, { place: thread, lifetime: 'kept' })
+    await gmailTitles.remember(thread, 'Offsite venue')
+    await stopFollowing(one, added.id)
+    expect((await gmailTitles.of([thread])).get(thread)).toBe('Offsite venue')
+    await stopFollowing(two, other.id)
+    expect((await gmailTitles.of([thread])).has(thread)).toBe(false)
+    const [kept, mail] = [await quietTask(), gmailId()]
+    await addFollow(kept, { place: mail, lifetime: 'kept' })
+    await gmailTitles.remember(mail, 'Book club')
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${kept}`
+    await expireThreads()
+    expect((await gmailTitles.of([mail])).has(mail)).toBe(false)
   })
 })

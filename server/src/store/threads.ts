@@ -20,7 +20,7 @@ export interface SentMessage {
   url: string | null
   /** People the message answers or mentions, by the id their own messages carry as the author. */
   addressees?: readonly string[]
-  /** The subject the send gave, for a service whose sends have one; Seti never stores it here. */
+  /** The subject of a Gmail send that started a thread; Seti never stores it in the follow. */
   subject?: string
 }
 
@@ -217,6 +217,33 @@ export const threadFollows = {
       WHERE f.task_id = ${taskId}
       ORDER BY (f.stopped_at IS NULL) DESC, f.last_activity_at DESC, f.id DESC`
     return rows.map((row) => ({ ...row, ends_at: followEndsAt(row) }))
+  },
+
+  /** Gmail threads whose follow stopped, or whose agent was archived, since `since`. */
+  gmailLeftSince: async (since: string): Promise<string[]> =>
+    (
+      await sql<{ thread: string }[]>`SELECT DISTINCT f.thread FROM thread_follow f JOIN task t ON t.id = f.task_id
+        WHERE f.service = 'gmail' AND (f.stopped_at >= ${since} OR t.archived_at >= ${since})`
+    ).map((row) => row.thread),
+
+  /** The Gmail threads one agent follows or followed. */
+  gmailOf: async (taskId: string): Promise<string[]> =>
+    (
+      await sql<{ thread: string }[]>`SELECT DISTINCT thread FROM thread_follow
+        WHERE task_id = ${taskId} AND service = 'gmail'`
+    ).map((row) => row.thread),
+
+  /** Of these Gmail threads, the ones no live follow of an agent that is not archived holds. */
+  gmailUnfollowed: async (threads: readonly string[], except: string | null): Promise<string[]> => {
+    const ids = [...new Set(threads.map((thread) => thread.toLowerCase()))]
+    if (ids.length === 0) {
+      return []
+    }
+    const rows = await sql<{ thread: string }[]>`SELECT u.thread FROM unnest(${ids}::text[]) AS u(thread)
+      WHERE NOT EXISTS (SELECT 1 FROM thread_follow f JOIN task t ON t.id = f.task_id
+        WHERE f.service = 'gmail' AND f.thread = u.thread AND f.stopped_at IS NULL AND t.archived_at IS NULL
+          AND f.task_id IS DISTINCT FROM ${except})`
+    return rows.map((row) => row.thread)
   },
 
   /**

@@ -1,5 +1,6 @@
 import { isRecord, messagingCallKind, type MessagingAdapter, type RuntimeEvent, type ToolCall } from '@seti/shared'
 import type { SentMessage } from '../store/threads.js'
+import { gmailNewThreadSubject } from './gmail-send.js'
 
 /** A send an MCP tool reported as done, with the server Seti must still prove is the service's. */
 export interface McpSend {
@@ -28,7 +29,7 @@ export function adapterSendReader(adapter: MessagingAdapter): McpSendReader {
         return null
       }
       const { space = '', ...rest } = place
-      const { subject } = adapter.sendFields(input, call.mcp.tool)
+      const subject = service === 'gmail' ? gmailNewThreadSubject(call.mcp.tool, input) : undefined
       return {
         server: call.mcp.server,
         sent: { service, space, ...rest, ...(subject === undefined ? {} : { subject }) },

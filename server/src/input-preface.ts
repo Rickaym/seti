@@ -1,6 +1,7 @@
 import { taskInputs } from './store/inputs.js'
+import { threadTitleOf } from './threads/thread-names.js'
 import type { PrefacedTurn, TurnPreface } from './turn-prompt.js'
-import { describeInput } from './update-frames.js'
+import { describeInput, describeThreadReply } from './update-frames.js'
 
 const PREFACE_INPUTS = 20
 
@@ -55,7 +56,11 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
   const team = pending.filter((input) => input.source === 'team')
   const edits = pending.filter((input) => input.source === 'workspace')
   const events = pending.filter((input) => input.source === 'channel')
-  const replies = pending.filter((input) => input.source === 'thread')
+  const replies = await Promise.all(
+    pending
+      .filter((input) => input.source === 'thread')
+      .map(async (input) => describeThreadReply(input, await threadTitleOf(input))),
+  )
   const agents = pending.filter((input) => input.source === 'agent')
   const answers = pending.filter((input) => input.source === 'seti' && input.kind !== 'back')
   const back = pending.filter((input) => input.source === 'seti' && input.kind === 'back')
@@ -64,7 +69,7 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
     ...(team.length === 0 ? [] : [TEAM_INTRO, ...team.map(describeInput)]),
     ...(edits.length === 0 ? [] : [WORKSPACE_INTRO, ...edits.map(describeInput)]),
     ...(events.length === 0 ? [] : [CHANNEL_INTRO, ...events.map(describeInput)]),
-    ...(replies.length === 0 ? [] : [THREAD_INTRO, ...replies.map(describeInput)]),
+    ...(replies.length === 0 ? [] : [THREAD_INTRO, ...replies]),
     ...(agents.length === 0 ? [] : [AGENT_INTRO, ...agents.map(describeInput)]),
     ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
     ...back.map(describeInput),

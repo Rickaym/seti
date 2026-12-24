@@ -8,7 +8,6 @@ import { threadReaders } from '../store/thread-readers.js'
 import { threadReplies } from '../store/thread-replies.js'
 import { REPLY_KEEP_MS } from './expiry.js'
 import { GmailReadError } from './gmail-mcp.js'
-import { gmailPlace } from './gmail-source.js'
 import { threadMessages, type GmailMessage } from './gmail-thread.js'
 import { TEXT_MAX } from './intake.js'
 import { gmailTitles } from './titles.js'
@@ -79,12 +78,12 @@ function reasonOf(e: unknown): string {
 }
 
 /** The one line an agent gets when Seti cannot read its Gmail thread, held for its next turn. */
-const unreadable = (follow: FollowedThread, where: string, reason: string, at: string): ThreadInput => ({
+const unreadable = (follow: FollowedThread, reason: string, at: string): ThreadInput => ({
   source: 'thread',
   kind: 'unreadable',
   subject: 'Seti',
-  title: `Seti cannot read ${where} you follow`,
-  body: `Seti cannot read new mail in ${where}, so replies there do not reach you: ${reason}`,
+  title: 'Seti cannot read a Gmail thread you follow',
+  body: `Seti cannot read new mail in this Gmail thread, so replies there do not reach you: ${reason}`,
   url: null,
   service: SERVICE,
   channel: follow.channel,
@@ -101,7 +100,7 @@ const unreadable = (follow: FollowedThread, where: string, reason: string, at: s
 async function failed(follow: FollowedThread, reason: string, at: string): Promise<void> {
   process.stderr.write(`threads: could not read the Gmail thread of follow ${String(follow.id)}: ${reason}\n`)
   if ((await threadReaders.read(follow.id, at, reason)) !== reason) {
-    await deliverInputs(follow.task_id, [unreadable(follow, await gmailPlace(follow.thread), reason, at)])
+    await deliverInputs(follow.task_id, [unreadable(follow, reason, at)])
   }
 }
 

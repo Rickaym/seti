@@ -111,7 +111,7 @@ describe('following Gmail threads agents send in', () => {
     expect(update).toMatchObject({
       source: 'thread',
       kind: 'reply',
-      title: 'Dana Smith (dana@example.com) replied in the Gmail thread "Planning"',
+      title: 'Dana Smith (dana@example.com) replied in a Gmail thread',
       body: 'Thursday works.',
       service: 'gmail',
       from: 'dana@example.com',

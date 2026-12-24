@@ -9,7 +9,7 @@ import { requireTask } from '../tasks.js'
 import { stopOverCap, THREAD_CAP } from './follow.js'
 import { gmailLogin } from './gmail-client.js'
 import { placeOf } from './place.js'
-import { withTitles } from './titles.js'
+import { withTitles } from './thread-names.js'
 
 /** What only the user, or the EA on the user's word, changes, as refusals name it. */
 const KEEP_WORDS = 'add follows or change how long they last'

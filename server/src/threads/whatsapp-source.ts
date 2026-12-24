@@ -1,8 +1,6 @@
-import { inQuotes, isRecord } from '@seti/shared'
-import { whatsappNames } from '../store/whatsapp-names.js'
+import { isRecord } from '@seti/shared'
 import { whatsappJid } from '../whatsapp/jid.js'
 import type { InboundMessage, ThreadSource } from './sources.js'
-import { plainTitle } from './titles.js'
 
 const MESSAGE_ID = /^[A-Za-z0-9]{6,64}$/
 
@@ -54,17 +52,11 @@ function readBridge(payload: unknown): InboundMessage | null {
   }
 }
 
-/** A chat as an update names it: by the name Seti learned for it, else its number or as a group. */
-async function chatPlace(chat: string): Promise<string> {
+/** A chat as an update names it: the person's number, or a group without its name. */
+function chatPlace(chat: string): string {
   const id = whatsappJid(chat)
-  const known = id === null ? null : ((await whatsappNames.of([id.jid])).get(id.jid)?.name ?? null)
-  const name = known === null ? null : plainTitle(known)
   if (id === null || id.group) {
-    return name === null ? 'a WhatsApp group' : `the WhatsApp group ${inQuotes(name)}`
-  }
-  if (name !== null) {
-    const number = id.phone ?? `ID ending ${id.tail}`
-    return `the WhatsApp chat with ${inQuotes(name)} (${number})`
+    return 'a WhatsApp group'
   }
   return id.phone === null ? `a WhatsApp chat with ID ending ${id.tail}` : `WhatsApp ${id.phone}`
 }
@@ -78,7 +70,7 @@ export const WHATSAPP: ThreadSource = {
   isMessage: (payload) => bridgeMessage(payload) !== null,
   read: readBridge,
   profileName: () => null,
-  place: chatPlace,
+  place: async (chat) => Promise.resolve(chatPlace(chat)),
   author: async (id, given) => Promise.resolve(given ?? (/^\d+$/.test(id) ? `+${id}` : id)),
   readable: async (body) => Promise.resolve(body),
   mentionsOwner: () => false,

@@ -1,4 +1,4 @@
-import type { ListedThread } from '@seti/shared'
+import type { ListedThread, ThreadInput } from '@seti/shared'
 import { fullTime } from '@/lib/time'
 
 const WHATSAPP_PERSON = /^(\d+)@/
@@ -90,4 +90,21 @@ function idsHint(thread: ListedThread): string {
 export function threadHint(thread: ListedThread): string {
   const kind = threadKind(thread)
   return kind === null || thread.title === null ? idsHint(thread) : `${kind}: ${thread.title}. ${idsHint(thread)}`
+}
+
+/** How an update names a titled thread of each kind, before its quoted title. */
+const NAMED_PLACES: Readonly<Record<string, string>> = {
+  Gmail: 'the Gmail thread',
+  'WhatsApp group': 'the WhatsApp group',
+  'WhatsApp chat': 'the WhatsApp chat with',
+}
+
+/** A thread update's title naming its thread by the followed thread's title, when it has one. */
+export function namedUpdateTitle(input: ThreadInput, thread: ListedThread | null): string {
+  const kind = thread === null ? null : threadKind(thread)
+  if (thread === null || kind === null || thread.title === null) {
+    return input.title
+  }
+  const where = `${NAMED_PLACES[kind] ?? kind} "${thread.title}"`
+  return input.kind === 'reply' ? `${input.subject} replied in ${where}` : `Seti cannot read ${where} you follow`
 }

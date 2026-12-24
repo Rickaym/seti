@@ -1,6 +1,6 @@
-import type { ListedThread } from '@seti/shared'
+import type { ListedThread, ThreadInput } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { threadHint, threadKind, threadPlace } from './thread-place'
+import { namedUpdateTitle, threadHint, threadKind, threadPlace } from './thread-place'
 
 const NOW = Date.parse('2026-12-17T15:00:00Z')
 
@@ -99,5 +99,27 @@ describe('threadPlace', () => {
   it('keeps a Slack follow named by its channel, whatever its title', () => {
     expect(threadPlace(follow({ title: 'ignored' }), NOW)).toBe('#deploys')
     expect(threadKind(follow({ title: 'ignored' }))).toBeNull()
+  })
+
+  it('names the thread of a reply update by the followed thread title, else keeps its own title', () => {
+    const group = follow({ service: 'whatsapp', channel: '120363000000000001@g.us', thread: '120363000000000001@g.us' })
+    const reply = { kind: 'reply', subject: 'Dana', title: 'Dana replied in a WhatsApp group' } as ThreadInput
+    expect(namedUpdateTitle(reply, { ...group, title: 'Team lunch' })).toBe(
+      'Dana replied in the WhatsApp group "Team lunch"',
+    )
+    expect(namedUpdateTitle(reply, group)).toBe('Dana replied in a WhatsApp group')
+    expect(namedUpdateTitle(reply, null)).toBe('Dana replied in a WhatsApp group')
+    const mail = follow({
+      service: 'gmail',
+      channel: '18c2f0a1e2e00001',
+      thread: '18c2f0a1e2e00001',
+      title: 'Offsite venue',
+    })
+    const unread = {
+      kind: 'unreadable',
+      subject: 'Seti',
+      title: 'Seti cannot read a Gmail thread you follow',
+    } as ThreadInput
+    expect(namedUpdateTitle(unread, mail)).toBe('Seti cannot read the Gmail thread "Offsite venue" you follow')
   })
 })

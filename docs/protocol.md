@@ -3559,19 +3559,29 @@ connections to one; NET-5 says how its reach shows that.
 - THR-17: A followed Gmail thread is named by its subject without the reply and forward marks
   mail clients add (`Re:`, `Fwd:`, `AW:` and the like), and a followed WhatsApp group or direct
   chat by the name Seti learned for that chat from the WhatsApp server's listings and the bridge's
-  deliveries. Seti learns a subject from the agent's send that started or renewed the follow, from
-  a read of that thread earlier in the agent's turn, and from each read of the Gmail reader
-  (THR-11); it makes no call to learn one. The follow's record holds no subject: subjects are kept
-  in memory and, when Redis is on, in Redis for `thread_title` after Seti last saw them, so after a
-  restart without Redis a Gmail follow reads by its generic name until the next read. A title is one plain
-  line without hidden, control or direction characters, with secrets redacted, at most 80
-  characters. The agent's list shows it in place of the generic name, with the kind (Gmail,
-  WhatsApp group, WhatsApp chat) as a small label beside it and the whole title with the ids in the
-  row's tooltip. A reply update names its thread by it, as in
-  `replied in the Gmail thread "Offsite venue"`, and so does the line saying Seti cannot read a
-  thread. The user, the EA and the agent that follows the thread read titles; for other agents,
-  mods and paired devices each title is empty, and audit records keep the ids alone. Without a
-  title a follow reads as before, and a Slack follow keeps its channel name.
+  deliveries. Seti learns a subject from Gmail's answer to a read of the thread, the agent's own
+  earlier in its turn or each read of the Gmail reader (THR-11), and from the subject of a
+  `send_message` that starts a thread, one that answers no thread or message. A subject from a
+  read replaces any other; a send's subject is taken only while Seti knows no title for the
+  thread, and a reply or forward never sets one. Seti makes no call to learn a subject. The
+  follow's record holds no subject: subjects are kept in memory and, when Redis is on, in Redis
+  for `thread_title` after Seti last saw them, renewed at most once a day, so after a restart
+  without Redis a Gmail follow reads by its generic name until the next read. Seti forgets a
+  subject when no live follow of an agent that is not archived holds the thread: at once when the
+  last follow is stopped by hand or its agent is deleted, and within the next expiry sweep (THR-5)
+  when it ends any other way or its agent is archived. A title is one plain line without hidden, control or
+  direction characters, with secrets redacted, at most 80 characters.
+  Titles reach only these readers. The agent's list shows the title in place of the generic name,
+  with the kind (Gmail, WhatsApp group, WhatsApp chat) as a small label beside it and the whole
+  title with the ids in the row's tooltip; the user and the EA read it there, the EA in its
+  `get_task` lines for the agent asked about. The agent that follows the thread reads it in its
+  own `get_task` and as `thread_name` on each update from that thread in its turn, so its runtime
+  session holds it. The user's transcript names the thread of such an update by the title, as in
+  `Dana replied in the WhatsApp group "Team lunch"`, read from the follow when the card is shown.
+  The stored update keeps the generic place (`replied in a Gmail thread`), so other agents' tools,
+  the EA's waiting-update notices, transcript readers and mods never get the title; for other
+  agents, mods and paired devices a follow's title is empty, and audit records keep the ids alone.
+  Without a title a follow reads as before, and a Slack follow keeps its channel name.
 
 ## 11. Pull requests
 

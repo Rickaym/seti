@@ -42,10 +42,12 @@ import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { plainLine } from '@/components/markdown-text/parsed'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useFollowedThread } from '@/hooks/useFollowedThread'
 import { navigate } from '@/lib/route'
 import { subtaskRouteId } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { FoldedBody } from '@/panels/tasks/FoldedBody'
+import { namedUpdateTitle } from '@/panels/tasks/thread-place'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
@@ -203,13 +205,16 @@ function ChannelEntry({ input, queued }: { input: ChannelInput; queued: boolean 
 }
 
 /** A reply in a thread outside Seti the agent posted in: who, where, the first words and a link. */
-function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean }) {
+function ThreadEntry({ taskId, input, queued }: { taskId: string; input: ThreadInput; queued: boolean }) {
+  const title = namedUpdateTitle(input, useFollowedThread(taskId, input.follow_id))
   return (
     <div className={BOX} data-kind="input" data-input="thread">
       <div className={HEAD}>
         <MessageSquareReply className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 text-foreground">
-          <span className="font-medium">{input.title}</span>
+          <span className="font-medium" data-testid="thread-update-title">
+            {title}
+          </span>
           {input.body !== '' && (
             <Hint slow text={plainLine(input.body)}>
               <MarkdownLine text={input.body} className="line-clamp-2 break-words text-muted-foreground" />
@@ -222,7 +227,7 @@ function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean })
             href={input.url}
             target="_blank"
             rel="noreferrer"
-            aria-label={`Open the thread of ${input.title}`}
+            aria-label={`Open the thread of ${title}`}
             className="relative shrink-0 text-muted-foreground hover:text-foreground touch-hit"
           >
             <ExternalLink className="size-3.5" />
@@ -348,7 +353,7 @@ function SourceEntry({ taskId, input, queued }: { taskId: string; input: TaskInp
     case 'channel':
       return <ChannelEntry input={input} queued={queued} />
     case 'thread':
-      return <ThreadEntry input={input} queued={queued} />
+      return <ThreadEntry taskId={taskId} input={input} queued={queued} />
     case 'pr':
       return <PrEntry taskId={taskId} input={input} queued={queued} />
     case 'agent':

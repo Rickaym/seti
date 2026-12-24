@@ -76,8 +76,9 @@ async function nameChat(jid: string, name: string): Promise<void> {
 }
 
 /**
- * An agent following a named WhatsApp group, a named direct chat and a Gmail thread; returns the
- * agent and the Gmail thread id, whose subject the page's answer supplies.
+ * An agent following a named WhatsApp group, a named direct chat and a Gmail thread, with one
+ * reply update from the group; returns the agent and the Gmail thread id, whose subject the
+ * page's answer supplies.
  */
 export async function seedTitledFollows(title: string, tail: string): Promise<{ id: string; mail: string }> {
   const id = await seedFollower(title, `C0E2ETITLE${tail}`)
@@ -106,6 +107,18 @@ export async function seedTitledFollows(title: string, tail: string): Promise<{ 
       at,
     )
   }
+  await db.run(
+    `INSERT INTO task_message (task_id, kind, payload, outward, created_at)
+     SELECT f.task_id, 'input', json_build_object('source', 'thread', 'kind', 'reply', 'subject', 'Dana',
+       'title', 'Dana replied in a WhatsApp group', 'body', 'Thursday works', 'url', NULL, 'service', 'whatsapp',
+       'channel', f.container, 'thread', f.thread, 'message', '3EB0E2E000000001', 'from', '491700000099',
+       'bot', false, 'follow_id', f.id, 'received_at', ?::text)::text, '[]', ?
+     FROM thread_follow f WHERE f.task_id = ? AND f.container = ?`,
+    at,
+    at,
+    id,
+    group,
+  )
   await db.close()
   return { id, mail }
 }
@@ -139,4 +152,12 @@ export async function expectTitledFollows(page: Page, follows: { id: string; mai
     await expect(page.getByRole('tooltip')).toContainText(`Gmail: ${subject}. The thread ${follows.mail}`)
   }
   await expect(threads.getByRole('button', { name: 'Stop following Team lunch' })).toBeVisible()
+}
+
+/** The reply update from the named group reads by the group's name in the agent's transcript. */
+export async function expectNamedReply(page: Page, id: string): Promise<void> {
+  await page.goto(`/#agents/${id}`)
+  const update = page.getByRole('main').locator('[data-kind="input"][data-input="thread"]')
+  await expect(update.getByTestId('thread-update-title')).toHaveText('Dana replied in the WhatsApp group "Team lunch"')
+  await shot(page, 'thread-reply-named')
 }
