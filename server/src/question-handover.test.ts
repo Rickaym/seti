@@ -68,11 +68,15 @@ const listed = async (taskId: string) => sendOk<Question[]>('GET', `/questions?t
 
 const reads = () => sdk.fake.prompts.filter((text) => text.includes('<seti-answer'))
 
-/** Holds a turn of the agent until it is stopped. */
+/**
+ * Holds a turn of the agent until it is stopped, once the runtime has read the turn's prompt, so
+ * what comes later is queued for the turn rather than read with its prompt.
+ */
 async function holding(task: Task): Promise<void> {
+  const before = sdk.fake.prompts.length
   void runTurn(task.id, 'hold on while I work')
-  await vi.waitFor(async () => {
-    expect((await tasks.get(task.id))?.status).toBe('running')
+  await vi.waitFor(() => {
+    expect(sdk.fake.prompts.slice(before).some((text) => text.includes('hold on while I work'))).toBe(true)
   })
 }
 
@@ -90,7 +94,6 @@ describe("an ask_question's hand-over that cannot go", () => {
     await holding(task)
     const open = await ask(task)
     await answer(open)
-    expect(await messages.page(task.id, 20)).toBeDefined()
     await sendOk('POST', `/tasks/${task.id}/stop`, {})
     await waitIdle(task.id)
     const before = reads().length

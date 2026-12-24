@@ -58,6 +58,15 @@ const answerItem = (question: Question) => ({
   item: { action: 'answer' as const, id: question.id, selected: ['Yes'], other: null },
 })
 
+/**
+ * The agent's updates that carry answers; the second app this test builds in one process also
+ * reports edits to the shared workspace, which are updates of another kind.
+ */
+const answerUpdates = async (taskId: string) =>
+  (await messages.page(taskId, 50)).messages.filter(
+    (row) => row.kind === 'input' && row.payload.source === 'seti' && row.payload.kind === 'answered',
+  )
+
 const reads = (header: string) =>
   sdk.fake.prompts.filter((text) => text.includes('<seti-answer') && text.includes(`${header} now?`))
 
@@ -78,15 +87,16 @@ describe('answers across a restart, through the startup path', () => {
     const tag = await ask(task, 'Tag')
     await settleAll([answerItem(ship)], 'user')
     await questions.answer(tag.id, { selected: ['No'], other: null }, 'user')
-    expect((await messages.page(task.id, 50)).messages.filter((row) => row.kind === 'input')).toHaveLength(1)
+    expect(await answerUpdates(task.id)).toHaveLength(1)
 
     await restart(task.id)
     expect(reads('Ship')).toHaveLength(1)
     expect(reads('Tag')).toHaveLength(1)
-    expect((await messages.page(task.id, 50)).messages.filter((row) => row.kind === 'input')).toHaveLength(2)
+    expect(await answerUpdates(task.id)).toHaveLength(2)
 
     await restart(task.id)
     expect(reads('Ship')).toHaveLength(1)
     expect(reads('Tag')).toHaveLength(1)
+    expect(await answerUpdates(task.id)).toHaveLength(2)
   })
 })
