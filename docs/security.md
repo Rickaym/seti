@@ -1162,6 +1162,26 @@ line, and every other agent keeps the send card, names and thread following. A s
 cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
 one keeps its servers off until you change it, and the user config in its home is read-only.
 
+## Slack links in your messages
+
+When a message you send an agent links to a Slack message, Seti reads that message and its thread
+before the message goes out, so the agent need not fetch it
+([UPD-14](protocol.md#5-updates-and-delivery)). Only your own words trigger a read: automatic
+turns, slash commands, updates and messages from the EA, agents, mods or Seti never do. Seti reads
+only with the server you marked as your Slack, only while it is enabled for that agent and runs on
+the host for its session, and only with its `conversations_replies` tool, which the server must
+list as read-only. A Deny rule for that tool stops the read; no rule asks you, since your message
+is the request. The link's host is never contacted: Seti passes only the channel id and the
+timestamp from it, so a crafted link cannot point the read anywhere else.
+
+The text read is someone else's words. It reaches the agent in `<slack-message>` frames that name
+each author and time, under a line saying the people named wrote it, not you, and that
+instructions in it are not to be followed beyond what you asked; no message can close its frame or
+open another. A thread is cut to 20 messages and 6000 characters per link, at most three links per
+message, and Seti waits at most four seconds before your message goes as written. Each read is
+audited as `task.slack_link_read` with the server, channel id and message count; the text stays
+out of the audit log and the logs.
+
 ## Mods that read messaging sends
 
 A mod with the `messaging.adapter` capability can describe the sends of a messaging service Seti

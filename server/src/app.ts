@@ -138,7 +138,7 @@ import { usageRoutes } from './routes/usage.js'
 import { userRoutes } from './routes/user.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
-import { onTurnEnd, registerSessionMcpServers, registerTurnPreface } from './runner.js'
+import { onTurnEnd, registerLinkPreface, registerSessionMcpServers, registerTurnPreface } from './runner.js'
 import { probeDirsFor, probePluginsFor, sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
 import { setProbeDirs, setProbePlugins } from './runtimes/claude/probe-plugins.js'
 import { securityHeaders } from './security-headers.js'
@@ -152,6 +152,7 @@ import { sessionSetiServers } from './seti-tools/server.js'
 import { noteSetting } from './setting-notes.js'
 import { shellPreface } from './shell-context.js'
 import { accessIdentitySeen } from './sign-in-notices.js'
+import { slackLinkPreface } from './slack-link/read.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
@@ -379,6 +380,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   registerTurnPreface(dreamPreface)
   registerTurnPreface(quotaPreface)
   registerTurnPreface(rootMovePreface)
+  registerLinkPreface(slackLinkPreface)
   startToolsReach()
   onTurnEnd(watchTurnEnd)
   onTurnEnd(checkMovedTurn)

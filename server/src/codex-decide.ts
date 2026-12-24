@@ -87,6 +87,12 @@ async function readCall(call: ToolCall, ctx: PolicyContext): Promise<PolicyCall>
   return resolved.size === 0 ? given : { ...given, resolved }
 }
 
+/** Whether the user's rules for the task refuse this call outright, decided without asking anyone. */
+export async function rulesDeny(task: Task, call: ToolCall): Promise<boolean> {
+  const ctx = await contextOf(task, false)
+  return decideWithin(await readCall(call, ctx), ctx).verdict === 'deny'
+}
+
 /** A call's input as a permission request shows it: the command, the files and diff, or the input. */
 function shownInput(call: ToolCall): Record<string, unknown> {
   if (call.shell?.command !== undefined) {

@@ -26,6 +26,15 @@ export function registerTurnPreface(provider: TurnPrefaceProvider): void {
   prefaceProviders.push(provider)
 }
 
+/** Reads what links in the user's own message point to, for the agent beside it; null for none. */
+type LinkPrefaceProvider = (taskId: string, prompt: string) => Promise<TurnPreface | null>
+
+const linkProviders: LinkPrefaceProvider[] = []
+
+export function registerLinkPreface(provider: LinkPrefaceProvider): void {
+  linkProviders.push(provider)
+}
+
 const USER_FOLLOWS = 'The message from the user follows.'
 const AUTO_ACT = [
   'Act on them as this task requires, the way the user would expect.',
@@ -60,6 +69,15 @@ async function prefaces(taskId: string, { prompt, held }: Prefaced): Promise<Tur
   return found.filter((preface) => preface !== null)
 }
 
+/** Reads links only in the user's own words: never updates, a slash command or another's message. */
+async function linkPrefaces(taskId: string, { prompt, from }: Pick<NextMessage, 'prompt' | 'from'>) {
+  if (prompt === null || from !== undefined || prompt.trimStart().startsWith('/')) {
+    return []
+  }
+  const found = await Promise.all(linkProviders.map(async (provider) => provider(taskId, prompt).catch(() => null)))
+  return found.filter((preface) => preface !== null)
+}
+
 const prefaceCount = (found: readonly TurnPreface[]) => found.reduce((sum, preface) => sum + preface.count, 0)
 
 /** How many items the prefaces would hand the agent with this prompt now. */
@@ -85,7 +103,8 @@ export async function promptFor(
   queued: boolean,
 ): Promise<{ payload: PromptPayload; text: string }> {
   const { prompt, interrupted, retry, attachments = [], client_id: clientId, from } = next
-  const found = await prefaces(taskId, next)
+  const [outside, linked] = await Promise.all([prefaces(taskId, next), linkPrefaces(taskId, next)])
+  const found = [...outside, ...linked]
   const count = prefaceCount(found)
   const payload: PromptPayload = {
     text: prompt ?? '',

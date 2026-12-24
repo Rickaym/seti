@@ -68,6 +68,24 @@ export async function openHostServers(
 export const isHostServer = (taskId: string, server: string) => open.get(taskId)?.has(server) === true
 
 /**
+ * Runs a read for Seti itself on the task's open host server: only a tool that server's own
+ * listing marks read-only, never a send, and the result passes the secret scrubber.
+ */
+export async function callHostRead(
+  taskId: string,
+  call: { server: string; tool: string; args: Record<string, unknown> },
+  signal: AbortSignal,
+): Promise<unknown> {
+  const hosted = open.get(taskId)?.get(call.server)
+  const listed = hosted?.process.tools.find((tool) => tool.name === call.tool)
+  // MCP gives destructiveHint meaning only for tools that are not read-only.
+  if (hosted === undefined || listed?.annotations?.readOnlyHint !== true) {
+    throw new Error(`Seti reads only a tool ${call.server} lists as read-only`)
+  }
+  return scrubValue(await hosted.process.call(call.tool, call.args, signal))
+}
+
+/**
  * Runs one call of a host server: Seti decides it on these arguments first, and the result
  * passes the secret scrubber like any tool result. A host path a result names stays a string.
  */

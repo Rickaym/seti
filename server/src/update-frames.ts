@@ -25,6 +25,7 @@ const FRAME_TAGS = [
   'thread-reply',
   'agent-turn',
   'seti-answer',
+  'slack-message',
   SECOND_OPINION_TAG,
   HANDOVER_TAG,
 ]

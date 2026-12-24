@@ -245,6 +245,7 @@ QUIET_KINDS = frozenset(
         "task.subtask_pr_unlinked",
         "task.thread_followed",
         "task.thread_stopped",
+        "task.slack_link_read",
         "task.message_sent",
         "task.shell_run",
         "task.shell_stopped",

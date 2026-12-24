@@ -3,7 +3,8 @@ import path from 'node:path'
 
 /**
  * A stdio MCP server in plain Node, which notes each call it gets in `log`: `echo` says its text
- * back, `env` names the variables it started with, `cwd` says where it runs.
+ * back, `env` names the variables it started with, `cwd` says where it runs, as
+ * does `look`, which it lists as read-only.
  */
 const SOURCE = `
 const fs = require('node:fs')
@@ -12,6 +13,7 @@ const tools = [
   { name: 'echo', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } },
   { name: 'env', inputSchema: { type: 'object', properties: {} } },
   { name: 'cwd', inputSchema: { type: 'object', properties: {} } },
+  { name: 'look', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true, destructiveHint: true } },
 ]
 const text = (name, args) =>
   name === 'echo' ? 'echo: ' + String(args.text) : name === 'env' ? Object.keys(process.env).sort().join(',') : process.cwd()
