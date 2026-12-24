@@ -36,7 +36,7 @@ import {
   type TaskRecipient,
   type TeamAuthor,
 } from './team-recipient.js'
-import { auditReceipt, citeFor, refusePublicCite } from './user-receipts.js'
+import { auditReceipt, citeFor, receiptAck, refusePublicCite } from './user-receipts.js'
 
 /** Busy within this window, a task still counts as active and hears @all and the EA. */
 const ACTIVE_WINDOW_MS = 12 * 60 * 60_000
@@ -433,9 +433,9 @@ export async function postDirect(
   }
   const target = { ...(await directPlan(author, to, replyTo !== undefined)), receipt }
   const deliveries = await handOverAll(message, [target])
-  if (receipt === undefined) {
+  if (receipt === undefined || deliveries.every((delivery) => delivery.mode === 'skipped')) {
     return { message, deliveries, unknown: [], archived: [] }
   }
   await auditReceipt(message, to, receipt)
-  return { message, deliveries, unknown: [], archived: [], receipt }
+  return { message, deliveries, unknown: [], archived: [], user_words: receiptAck(receipt) }
 }

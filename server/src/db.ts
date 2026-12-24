@@ -163,6 +163,10 @@ async function insertTask(db: Db, task: ImportedTask, extras: readonly ExtraRepo
   }
 }
 
+/** A prompt copied from another session's history is marked, since Seti cannot tell who typed it. */
+const markImported = (body: MessageBody): MessageBody =>
+  body.kind === 'prompt' ? { ...body, payload: { ...body.payload, imported: true } } : body
+
 export const repos = {
   list: async () => [...(await sql<Repo[]>`SELECT * FROM repo ORDER BY slug`)],
   get: async (id: string) => (await sql<Repo[]>`SELECT * FROM repo WHERE id = ${id}`).at(0),
@@ -217,7 +221,8 @@ export const tasks = {
       await insertTask(tx, task, [], 'import')
       const fallback = now()
       for (const row of history) {
-        await insertMessage(tx, { taskId: task.id, body: row.body, outward: [], createdAt: row.at ?? fallback })
+        const body = markImported(row.body)
+        await insertMessage(tx, { taskId: task.id, body, outward: [], createdAt: row.at ?? fallback })
       }
     })
   },

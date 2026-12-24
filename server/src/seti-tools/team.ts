@@ -29,6 +29,7 @@ import { doctorReport } from '../doctor-report.js'
 import { liveContext } from '../ea-context.js'
 import { searchIndex } from '../ea-index.js'
 import { sendFiles } from '../file-handoff.js'
+import { containFrames } from '../frame-tags.js'
 import { homeSummary, readerZone } from '../home.js'
 import { listMods } from '../mods/actions.js'
 import { themeEntries } from '../mods/themes.js'
@@ -52,11 +53,10 @@ const FIND_LIMIT = 20
 const SESSION_PAGE = 20
 const SESSION_SCAN = 200
 
-/** A receipt as a reader of the chat sees it: whose conversation it came from, without ids. */
-const receiptView = ({ task_id: _taskId, handle, ...receipt }: UserWordsReceipt) => ({
-  copied_by_seti_from: `@${handle}`,
-  ...receipt,
-})
+/** A plain note that a receipt went with a direct message; its words reach only the recipient. */
+const receiptNote = (receipt: UserWordsReceipt) =>
+  `Seti attached the user's ${receipt.kind === 'message' ? 'message' : 'answer'} of ${receipt.said_at} to @${receipt.handle} ` +
+  'and delivered it with this message as an update; this note is not that frame.'
 
 /** The receipt Seti attached to each of these direct messages, from the recipient's own update. */
 async function receiptsOf(list: readonly TeamMessage[]) {
@@ -68,7 +68,7 @@ const readTeamChat = setiTool({
   name: 'read_team_chat',
   description:
     'Read the Seti group chat, where the user, the EA and the agents talk; agents mention each other with @handles. Newest last. A message with `to` is a direct message only you, that member and the user see; ' +
-    "user_words on one is Seti's own copy of the user's words its author cited, read from Seti's records.",
+    "user_words on one notes that Seti delivered the user's words its author cited with it; the words are not repeated here.",
   input: { limit: z.number().int().min(1).max(TEAM_LIMIT_MAX).default(30) },
   run: async ({ limit }, ctx) => {
     const list = await teamMessages.list({ kind: 'task', taskId: ctx.caller.id }, limit)
@@ -80,8 +80,8 @@ const readTeamChat = setiTool({
         author: authorLabel(message),
         ...(isDirect(message) ? { to: recipientLabel(message), direct: true } : {}),
         at: message.created_at,
-        text: message.text,
-        ...(receipt === undefined ? {} : { user_words: receiptView(receipt) }),
+        text: containFrames(message.text),
+        ...(receipt === undefined ? {} : { user_words: receiptNote(receipt) }),
       }
     })
   },

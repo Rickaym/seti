@@ -392,6 +392,8 @@ export interface PromptPayload {
   client_id?: string
   /** Who wrote a new agent's first message when it was not the user: the EA, or an agent. */
   from?: string
+  /** Copied from an imported session or agent file, so Seti cannot tell who typed it. */
+  imported?: boolean
 }
 
 export interface MessageBase {

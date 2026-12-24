@@ -97,6 +97,7 @@ const promptPayload = z.looseObject({
   retry: z.boolean().optional(),
   attachments: z.array(z.looseObject({ name: text, path: text, reference: text })).optional(),
   client_id: text.optional(),
+  imported: z.boolean().optional(),
 })
 
 const setiPayload = z.looseObject({

@@ -1,7 +1,8 @@
 import type { TaskInput } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
+import { containTags, tagAttribute } from './frame-tags.js'
 import { plannerRequest } from './planner.js'
-import { containTags, describeInput, tagAttribute } from './update-frames.js'
+import { describeInput } from './update-frames.js'
 
 const HOSTILE_BODY = [
   'Looks good.',

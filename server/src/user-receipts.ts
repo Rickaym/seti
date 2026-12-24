@@ -2,16 +2,20 @@ import {
   agentTexts,
   CITE_MAX_AGE_MS,
   CITE_PART_MIN_CHARS,
-  CITED_CLIP_MARK,
-  CITED_TEXT_CHARS,
+  citedText,
   oneLine,
   rowEvents,
+  splitHandover,
+  USER_TEXT_CHARS,
+  userTextOf,
   withoutHidden,
   type TeamMessage,
+  type UserWordsAck,
   type UserWordsReceipt,
 } from '@seti/shared'
 import { audit } from './audit.js'
-import { tasks } from './db.js'
+import { now, tasks } from './db.js'
+import { containFrames } from './frame-tags.js'
 import { HttpError } from './http.js'
 import { redactCredentials, redactSecrets } from './scrub.js'
 import { teamMembers } from './store/team.js'
@@ -21,8 +25,6 @@ import type { Recipient, TaskRecipient, TeamAuthor } from './team-recipient.js'
 /** How many of the user's newest messages and answers an excerpt is matched against. */
 const SCAN_MESSAGES = 200
 const SCAN_ANSWERS = 100
-/** The longest message a receipt carries; it carries the whole message or nothing. */
-const WORDS_CHARS = 6000
 const BEFORE_ROWS = 40
 const MIN_FOLDED = 2
 
@@ -34,9 +36,9 @@ export const CITE_REFUSALS = {
   short: 'Give at least 2 visible characters of the words to cite.',
   none:
     "No message or answer the user gave you contains those words. Quote the user's own words exactly; " +
-    "words the EA relayed, other agents' messages and updates cannot be cited. Nothing was sent.",
+    "words the EA relayed, other agents' messages, imported history and updates cannot be cited. Nothing was sent.",
   old: "The user's words that match are older than 24 hours, so they cannot be cited. Ask the user again; nothing was sent.",
-  long: 'That message of the user is longer than 6000 characters, and a receipt carries all of it or nothing. Nothing was sent.',
+  long: `That message of the user is longer than ${String(USER_TEXT_CHARS)} characters as the other agent would read it, and a receipt carries all of it or nothing. Nothing was sent.`,
 } as const
 
 const ambiguous = (count: number) =>
@@ -46,7 +48,10 @@ const ambiguous = (count: number) =>
 /** A message or an answer the user gave the citing agent, as an excerpt is matched against it. */
 type Candidate = { kind: 'message'; row: UserMessageRow } | { kind: 'answer'; row: UserAnswerRow }
 
-const clean = (text: string) => redactSecrets(redactCredentials(text))
+export const clean = (text: string) => redactSecrets(redactCredentials(text))
+
+/** The user's own part of a message; a brief Seti appended to a first message is never theirs. */
+export const ownPart = (text: string) => splitHandover(text)?.prompt ?? text
 
 /** Text as excerpts compare: no hidden characters, whitespace folded to one space, lower case. */
 const fold = (text: string) => oneLine(withoutHidden(text).text).toLowerCase()
@@ -98,13 +103,13 @@ const wordsKey = (found: Candidate) => partsOf(found).map(fold).join('\n')
 
 const saidAt = (found: Candidate) => found.row.said_at
 
-async function candidates(taskId: string): Promise<Candidate[]> {
+async function candidates(taskId: string, at: string): Promise<Candidate[]> {
   const [said, answered] = await Promise.all([
-    userWords.messages(taskId, SCAN_MESSAGES),
-    userWords.answers(taskId, SCAN_ANSWERS),
+    userWords.messages(taskId, SCAN_MESSAGES, at),
+    userWords.answers(taskId, SCAN_ANSWERS, at),
   ])
   const all: Candidate[] = [
-    ...said.map((row) => ({ kind: 'message' as const, row })),
+    ...said.map((row) => ({ kind: 'message' as const, row: { ...row, text: ownPart(row.text) } })),
     ...answered.map((row) => ({ kind: 'answer' as const, row })),
   ]
   return all.sort((a, b) => Date.parse(saidAt(b)) - Date.parse(saidAt(a)))
@@ -127,22 +132,14 @@ function pick(found: readonly Candidate[], excerpt: string, at: number): Candida
   if (distinct > 1) {
     throw new HttpError(409, ambiguous(distinct))
   }
-  const length = partsOf(newest).reduce((sum, part) => sum + part.length, 0)
-  if (length > WORDS_CHARS) {
-    throw new HttpError(409, CITE_REFUSALS.long)
-  }
   return newest
 }
 
-/** The citing agent's last text before row `id`, clipped from its start with a visible mark. */
+/** The citing agent's last text before row `id` in the same session, its middle clipped. */
 async function textBefore(taskId: string, id: number): Promise<string | undefined> {
   const rows = await userWords.agentRowsBefore(taskId, id, BEFORE_ROWS)
   const text = rows.map((row) => agentTexts(rowEvents(row)).join('\n')).find((words) => words.trim() !== '')
-  if (text === undefined) {
-    return undefined
-  }
-  const safe = clean(text).trim()
-  return safe.length <= CITED_TEXT_CHARS ? safe : `${CITED_CLIP_MARK} ${safe.slice(-CITED_TEXT_CHARS).trimStart()}`
+  return text === undefined ? undefined : citedText(clean(text).trim())
 }
 
 async function receiptOf(found: Candidate, citing: { taskId: string; handle: string }): Promise<UserWordsReceipt> {
@@ -150,7 +147,7 @@ async function receiptOf(found: Candidate, citing: { taskId: string; handle: str
     task_id: citing.taskId,
     handle: citing.handle,
     said_at: found.row.said_at,
-    later: await userWords.laterThan(citing.taskId, found.row.said_at),
+    later: await userWords.laterCount(citing.taskId, found.row.said_at),
   }
   if (found.kind === 'message') {
     const { id, text, files } = found.row
@@ -165,13 +162,17 @@ async function receiptOf(found: Candidate, citing: { taskId: string; handle: str
     }
   }
   const { id, header, prompt, options, answer } = found.row
+  const shown = options.map(({ label, description }) => ({
+    label: clean(label),
+    description: description === null ? null : clean(description),
+  }))
   return {
     ...base,
     kind: 'answer',
     source_id: id,
     words: clean(answer.other ?? ''),
     picked: answer.selected.map(clean),
-    question: { header: clean(header), prompt: clean(prompt), options: options.map((option) => clean(option.label)) },
+    question: { header: clean(header), prompt: clean(prompt), options: shown },
   }
 }
 
@@ -193,9 +194,13 @@ export async function citeFor(author: TeamAuthor, to: Recipient, excerpt: string
   if (citing.workspace_id !== to.task.workspace_id) {
     throw new HttpError(409, CITE_REFUSALS.workspace)
   }
-  const found = pick(await candidates(citing.id), excerpt, Date.now())
+  const found = pick(await candidates(citing.id, now()), excerpt, Date.now())
   const handle = (await teamMembers.get(citing.id))?.handle ?? citing.id
-  return receiptOf(found, { taskId: citing.id, handle })
+  const receipt = await receiptOf(found, { taskId: citing.id, handle })
+  if (containFrames(userTextOf(receipt)).length > USER_TEXT_CHARS) {
+    throw new HttpError(409, CITE_REFUSALS.long)
+  }
+  return receipt
 }
 
 /** A public post carries no receipt. */
@@ -205,9 +210,18 @@ export function refusePublicCite(cite: string | undefined): void {
   }
 }
 
-/** A receipt is audited with ids, times and its length, never the user's words. */
+const lengthOf = (receipt: UserWordsReceipt) => userTextOf(receipt).length
+
+/** What the citing agent learns: that the receipt went, of which kind and time, and its length. */
+export const receiptAck = (receipt: UserWordsReceipt): UserWordsAck => ({
+  kind: receipt.kind,
+  said_at: receipt.said_at,
+  characters: lengthOf(receipt),
+})
+
+/** A receipt delivered is audited with ids, times and its length, never the user's words. */
 export async function auditReceipt(message: TeamMessage, to: TaskRecipient, receipt: UserWordsReceipt): Promise<void> {
-  const length = receipt.words.length + (receipt.picked ?? []).reduce((sum, label) => sum + label.length, 0)
+  const length = lengthOf(receipt)
   const what = receipt.kind === 'message' ? 'message' : 'answer'
   await audit.record({
     actor: 'agent',

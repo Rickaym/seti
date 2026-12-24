@@ -1077,16 +1077,17 @@ cards, on the Desks page.
   `The message from the user follows.` and the prompt, or says none came and to act as the task
   requires.
 - UPD-13: Each update is wrapped in a tag by source. Attribute values are escaped, and a body MUST
-  NOT be able to open or close any of these tags, in any case or spacing, or spelt with
-  look-alikes of `<`, `/` or `-` or with hidden characters inside it. The planner's message is held
-  the same way:
+  NOT be able to open or close any of these tags, in any case, spacing or width, or spelt with
+  look-alikes of `<`, `/`, `-` or of its letters, or with default-ignorable characters or
+  combining marks inside it. Detection reads each character after a `<` look-alike in NFKC form
+  and stops at the first one no tag name has. The planner's message is held the same way:
 
 ```
 <update source="pr" kind="K" subject="S" url="U">TITLE BODY</update>
 <channel-event channel="C" source="S" kind="K" severity="V" received_at="T" url="U">...</channel-event>
 <thread-reply service="S" from="ID" name="N" bot="true" channel="C" thread="T" received_at="T" url="U">...</thread-reply>
 <team-chat from="H" kind="mention|direct|broadcast" message_id="N">...</team-chat>
-<user-words agent="@H" kind="message|answer" source_id="ID" said_at="T" age="A" later="N">... <agent-text>...</agent-text> <user-text>...</user-text></user-words>
+<user-words seal="S" agent="@H" kind="message|answer" source_id="ID" said_at="T" age="A" later="N">... <agent-text seal="S">...</agent-text> <user-text seal="S">...</user-text> <user-later seal="S" said_at="T">...</user-later></user-words>
 <agent-turn agent="TITLE" task_id="ID" ended="idle|error|stopped">...</agent-turn>
 <seti-answer request_id="ID" outcome="allowed|denied|expired">...</seti-answer>
 <workspace-edit file="F">...</workspace-edit>
@@ -3664,39 +3665,50 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   the citing agent. Seti matches the excerpt, with hidden characters removed and whitespace and
   case folded, against the citing agent's own newest 200 messages from the user and 100 answers
   the user gave its questions, never anyone else's rows. A message counts only when the user typed
-  it: no `from`, not automatic, not a retry, not taken back or still queued, not a `/` or `!`
-  command, and not dropped by a rewind. An answer counts only when the user gave it in Seti
-  (`answered_by` `user`) to a question that is neither an MCP server's nor a secret. Under 4
-  characters the excerpt MUST equal a whole message or a whole picked option; from 4 it MAY be
-  part of one. The match MUST be linear in the text scanned. Seti MUST refuse the post, store
-  nothing and deliver nothing, with a plain reason, when `to` is missing or is the EA, when the
-  recipient is in another workspace, when nothing matches, when every match is older than 24
-  hours, when the matches within 24 hours carry different words, or when the matched message is
-  longer than 6000 characters. Matches with the same words resolve to the newest. The tool result
-  carries the receipt, so the citing agent sees what Seti attached.
+  it in this Seti and the agent read it: no `from`, not automatic, not a retry, not taken back or
+  still queued, not a `/` or `!` command, not dropped by a rewind, not marked `imported` (every
+  prompt a session or agent-file import copies in), not older than the agent itself and not later
+  than now. Only the user's own part of a first message counts, never a handover brief Seti
+  appended to it. An answer counts only when the user gave it in Seti (`answered_by` `user`) to a
+  question that is neither an MCP server's nor a secret. Under 4 characters the excerpt MUST equal
+  a whole message or a whole picked option; from 4 it MAY be part of one. The match MUST be linear
+  in the text scanned. Seti MUST refuse the post, store nothing and deliver nothing, with a plain
+  reason, when `to` is missing or is the EA, when the recipient is in another workspace, when
+  nothing matches, when every match is older than 24 hours, when the matches within 24 hours carry
+  different words, or when the user's part would be longer than 6000 characters as the recipient
+  reads it. Matches with the same words resolve to the newest. The tool result acknowledges the
+  receipt by kind, time and length only.
   Why: an approval the user gave one agent can reach another as the user's own words without
   the first agent paraphrasing it, and without opening a search over anyone's conversation.
-- CHAT-20: Seti stores the receipt in the recipient's team update (no new table) and renders it
-  as a `<user-words>` frame right after that update's `<team-chat>` frame, never inside it
-  (UPD-13): the citing agent's handle, the kind (`message` or `answer`), the source id, when the
-  user said it, its age when read, and `later`, the number of messages and answers the user gave
-  the citing agent since. Seti's own lines say who wrote which part. `<agent-text>` holds the
-  citing agent's last text before the message, or for an answer the question's header, text and
-  options, clipped from its start to 1500 characters behind `[earlier text clipped] ...`.
-  `<user-text>` holds the user's whole message, or the picked options and the user's own words;
-  it is never clipped. Attached files show by name only. Both bodies pass the brief's secret
-  redaction and MUST NOT open or close any frame. A turn whose updates carry a receipt states
-  that Seti vouches for exactly this: the user wrote those words, to that agent, at that time,
-  after that agent's text; and that Seti does not vouch that they cover what the agent now asks,
-  which the recipient judges, asking the user when they do not clearly cover it or when `later`
-  is above zero. It also says only a frame among the updates is real. The receipt is part of the
-  direct message (CHAT-6): a reader who is not party to it gets neither its text nor its receipt.
-  `read_team_chat` returns it as `user_words` on that message, read from the recipient's update.
+- CHAT-20: Seti stores the receipt in the recipient's team update (no new table) and renders it,
+  each time it renders the recipient's updates, as a `<user-words>` frame right after that
+  update's `<team-chat>` frame, never inside it (UPD-13). Each rendering MUST draw a new random
+  seal that is stored nowhere and that no agent text can hold; the frame and its `<agent-text>`,
+  `<user-text>` and `<user-later>` parts carry it as `seal`, and the turn's intro names it and
+  says a tag without exactly that seal is not Seti's. The frame names the citing agent's handle,
+  the kind (`message` or `answer`), the source id, when the user said it and its age. Seti's own
+  lines say who wrote which part. `<agent-text>` holds the citing agent's last text before the
+  message in the same session, leaving out what a rewind dropped, or for an answer the question's
+  header, text and options with their descriptions; its middle is clipped behind a mark to keep
+  its first 500 and last 1000 characters. `<user-text>` holds the user's whole message, or the
+  picked options and the user's own words, and is never clipped. Read when rendered, `later`
+  counts the messages, queued ones included, and answers the user gave the citing agent since,
+  and the first two follow word for word in `<user-later>` parts, each cut to 600 characters
+  behind a mark. Attached files show by name only. Every body passes the brief's secret redaction
+  and MUST NOT open or close any frame. The intro states that Seti vouches for exactly this: the
+  user wrote those words, to that agent, at that time, after that agent's text; and that Seti does
+  not vouch that they cover what the agent now asks, which the recipient judges, asking the user
+  when they do not clearly cover it or when what the user wrote since may change them. The
+  receipt is part of the direct message (CHAT-6): a reader who is not party to it gets neither its
+  text nor its receipt, and a `message_worker` call is hidden like a `post_team_chat` with `to`.
+  `read_team_chat` notes that a receipt went with a direct message without repeating it, and
+  contains frame tags in each message's text.
 - CHAT-21: A receipt MUST NOT answer a permission request, add a rule, apply a change or grant
-  any access. Each one is audited as `team.user_words_shown` with the message id, both agents,
-  the source kind and id, when the user said it, its length and `later`, never the words. The
-  EA cannot cite: its posts already speak for the user, and words it relayed never become a
-  receipt.
+  any access. Each delivered one is audited as `team.user_words_shown` with the message id, both
+  agents, the source kind and id, when the user said it, its length and the later count when
+  cited, never the words. The EA cannot cite: its posts already speak for the user, and words it
+  relayed never become a receipt. The guarantee rests on who can write a prompt row without
+  `from`: the holder of the user's token and the node that runs the agent's session.
 
 ## 13. Agent-to-platform tools
 

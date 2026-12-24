@@ -2,12 +2,12 @@ import { PLANNED_TITLE_MAX, plannerOutput, type PlannerOutput } from '@seti/shar
 import { z } from 'zod'
 import { probeEnv, withTimeout } from './capabilities.js'
 import { errorText } from './error-text.js'
+import { containTags } from './frame-tags.js'
 import { mcpCatalog } from './mcp-selection.js'
 import { checkPlan, type PlannerAnswer, type PlannerCatalog, type PlanPins } from './planner-rules.js'
 import { titleFor } from './planner-title.js'
 import { askOnce } from './runtimes/claude/probes.js'
 import { contextPacks } from './store/context.js'
-import { containTags } from './update-frames.js'
 
 const PLANNER_MODEL = 'haiku'
 const PLANNER_TIMEOUT_MS = 8000

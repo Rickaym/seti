@@ -1,23 +1,34 @@
-import type { MessageRow, QuestionAnswer, QuestionOption } from '@seti/shared'
+import type { MessageRow, PromptPayload, QuestionAnswer, QuestionOption } from '@seti/shared'
 import { rowFilter, sql, toMessage, type MessageRecord } from '../db.js'
 import { readPayload } from '../stored-rows.js'
 import { REWOUND_AWAY } from './own-messages.js'
 
 /**
- * Row `m` is a message the user wrote and the agent read: no other author, not automatic, not a
- * retry, not taken back or still queued, not a command, and not dropped by a rewind.
+ * Row `m` is a message the user typed in this Seti: no other author, not automatic, not a
+ * retry, not a command, not copied in by an import, not older than its agent, not rewound away.
  */
-const USERS_OWN = sql`m.kind = 'prompt'
+const TYPED = sql`m.kind = 'prompt'
   AND (m.payload::json ->> 'from') IS NULL
   AND COALESCE(m.payload::json ->> 'auto', 'false') = 'false'
   AND COALESCE(m.payload::json ->> 'retry', 'false') = 'false'
-  AND COALESCE(m.payload::json ->> 'queued', 'delivered') = 'delivered'
+  AND COALESCE(m.payload::json ->> 'imported', 'false') = 'false'
   AND left(COALESCE(m.payload::json ->> 'text', ''), 1) NOT IN ('', '/', '!')
+  AND m.created_at >= (SELECT t.created_at FROM task t WHERE t.id = m.task_id)
   AND NOT ${REWOUND_AWAY}`
+
+/** The agent read it: not taken back and not still waiting in its queue. */
+const READ = sql`COALESCE(m.payload::json ->> 'queued', 'delivered') = 'delivered'`
+
+/** Not taken back; a message still waiting in the queue counts, as the user wrote it. */
+const NOT_TAKEN_BACK = sql`COALESCE(m.payload::json ->> 'queued', '') <> 'removed'`
 
 /** Row `q` is an answer the user gave in Seti to the agent's own question, not a secret. */
 const USERS_ANSWER = sql`q.status = 'answered' AND q.answered_by = 'user' AND q.server IS NULL
   AND q.kind <> 'secret' AND q.answer IS NOT NULL AND q.settled_at IS NOT NULL`
+
+/** A session note after which the agent no longer holds what came before. */
+const SESSION_BREAK = sql`s.kind = 'seti'
+  AND ((s.payload::json ->> 'session') IN ('restarted', 'fresh') OR (s.payload::json ->> 'runtime_was') IS NOT NULL)`
 
 /** A message the user wrote to the agent. */
 export interface UserMessageRow {
@@ -63,37 +74,68 @@ const toAnswer = (row: AnswerRecord): UserAnswerRow => ({
   said_at: row.settled_at,
 })
 
+const toMessageRow = (row: MessageRecord, payload: PromptPayload): UserMessageRow => ({
+  id: row.id,
+  text: payload.text,
+  files: (payload.attachments ?? []).map((file) => file.name),
+  said_at: row.created_at,
+})
+
+function messageRows(rows: readonly MessageRecord[]): UserMessageRow[] {
+  return rows.flatMap((row) => {
+    const payload = readPayload(row, 'prompt', row.payload)
+    return payload === null ? [] : [toMessageRow(row, payload)]
+  })
+}
+
 export const userWords = {
-  /** The user's newest `limit` messages to the agent, newest first. */
-  messages: async (taskId: string, limit: number): Promise<UserMessageRow[]> => {
-    const rows = await sql<MessageRecord[]>`SELECT m.* FROM task_message m
-      WHERE m.task_id = ${taskId} AND ${USERS_OWN} ORDER BY m.id DESC LIMIT ${limit}`
-    return rows.flatMap((row) => {
-      const payload = readPayload(row, 'prompt', row.payload)
-      const files = (payload?.attachments ?? []).map((file) => file.name)
-      return payload === null ? [] : [{ id: row.id, text: payload.text, files, said_at: row.created_at }]
-    })
-  },
-  /** The user's newest `limit` answers to the agent's questions, newest first. */
-  answers: async (taskId: string, limit: number): Promise<UserAnswerRow[]> =>
+  /** The user's newest `limit` messages the agent read, none later than `at`, newest first. */
+  messages: async (taskId: string, limit: number, at: string): Promise<UserMessageRow[]> =>
+    messageRows(
+      await sql<MessageRecord[]>`SELECT m.* FROM task_message m
+        WHERE m.task_id = ${taskId} AND ${TYPED} AND ${READ} AND m.created_at <= ${at}
+        ORDER BY m.id DESC LIMIT ${limit}`,
+    ),
+  /** The user's newest `limit` answers to the agent's questions, none later than `at`, newest first. */
+  answers: async (taskId: string, limit: number, at: string): Promise<UserAnswerRow[]> =>
     (
       await sql<AnswerRecord[]>`SELECT q.id, q.header, q.prompt, q.options, q.answer, q.settled_at FROM question q
-        WHERE q.task_id = ${taskId} AND ${USERS_ANSWER} ORDER BY q.settled_at DESC LIMIT ${limit}`
+        WHERE q.task_id = ${taskId} AND ${USERS_ANSWER} AND q.settled_at <= ${at}
+        ORDER BY q.settled_at DESC LIMIT ${limit}`
     ).map(toAnswer),
-  /** How many messages and answers the user gave the agent after `since`. */
-  laterThan: async (taskId: string, since: string): Promise<number> => {
+  /** How many messages, queued ones too, and answers the user gave the agent after `since`. */
+  laterCount: async (taskId: string, since: string): Promise<number> => {
     const [row] = await sql<{ later: number }[]>`SELECT ((
-      SELECT count(*) FROM task_message m WHERE m.task_id = ${taskId} AND ${USERS_OWN} AND m.created_at > ${since}
+      SELECT count(*) FROM task_message m
+      WHERE m.task_id = ${taskId} AND ${TYPED} AND ${NOT_TAKEN_BACK} AND m.created_at > ${since}
     ) + (
       SELECT count(*) FROM question q WHERE q.task_id = ${taskId} AND ${USERS_ANSWER} AND q.settled_at > ${since}
     ))::int AS later`
     return row?.later ?? 0
   },
-  /** The agent's own rows that may hold its text, just before row `id`, newest first. */
+  /** The user's first `limit` messages, queued ones too, and answers after `since`, oldest first. */
+  laterFirst: async (taskId: string, since: string, limit: number) => {
+    const [said, answered] = await Promise.all([
+      sql<MessageRecord[]>`SELECT m.* FROM task_message m
+        WHERE m.task_id = ${taskId} AND ${TYPED} AND ${NOT_TAKEN_BACK} AND m.created_at > ${since}
+        ORDER BY m.id LIMIT ${limit}`,
+      sql<AnswerRecord[]>`SELECT q.id, q.header, q.prompt, q.options, q.answer, q.settled_at FROM question q
+        WHERE q.task_id = ${taskId} AND ${USERS_ANSWER} AND q.settled_at > ${since}
+        ORDER BY q.settled_at LIMIT ${limit}`,
+    ])
+    return { messages: messageRows(said), answers: answered.map(toAnswer) }
+  },
+  /**
+   * The agent's own rows that may hold its text, just before row `id` and after the last session
+   * break, leaving out what a rewind dropped; newest first.
+   */
   agentRowsBefore: async (taskId: string, id: number, limit: number): Promise<MessageRow[]> =>
     (
-      await sql<MessageRecord[]>`SELECT * FROM task_message
-        WHERE task_id = ${taskId} AND id < ${id} AND kind = 'sdk' AND ${rowFilter.agentRow} AND ${rowFilter.ownThread}
-        ORDER BY id DESC LIMIT ${limit}`
+      await sql<MessageRecord[]>`SELECT m.* FROM task_message m
+        WHERE m.task_id = ${taskId} AND m.id < ${id} AND m.kind = 'sdk'
+          AND ${rowFilter.agentRow} AND ${rowFilter.ownThread} AND NOT ${REWOUND_AWAY}
+          AND m.id > COALESCE((SELECT MAX(s.id) FROM task_message s
+            WHERE s.task_id = ${taskId} AND s.id < ${id} AND ${SESSION_BREAK}), 0)
+        ORDER BY m.id DESC LIMIT ${limit}`
     ).map(toMessage),
 }
