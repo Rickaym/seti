@@ -1,5 +1,6 @@
 import { inBackground } from './background.js'
 import { controlLink } from './node-link.js'
+import { callWaitsOn } from './question-calls.js'
 import { permissionRequests } from './store/permissions.js'
 import { questions } from './store/questions.js'
 import { setStall, stalledBy } from './task-blocked.js'
@@ -29,9 +30,12 @@ export function silentReason(session: Watched, now: number, limit = SILENT_MS): 
     : `Claude API failing for ${minutes(quiet)}: ${session.retrying.replaceAll('_', ' ')}`
 }
 
-/** Whether the agent waits on the user's answer to a permission request or a question. */
+/**
+ * Whether the agent waits on the user's answer to a permission request or to a question a call
+ * waits on. A question no call waits on holds nothing up, so the agent's silence still counts.
+ */
 const waitsOnAnswer = async (taskId: string): Promise<boolean> =>
-  (await permissionRequests.pending(taskId)).length > 0 || (await questions.openList(taskId)).length > 0
+  (await permissionRequests.pending(taskId)).length > 0 || (await questions.openList(taskId)).some(callWaitsOn)
 
 /**
  * Marks each running session that went quiet too long, and clears the ones that spoke since. Time

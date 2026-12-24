@@ -39,6 +39,7 @@ import {
   vapidKeys,
   type Delivery,
 } from './push-send.js'
+import { reasonIsNews } from './question-pushes.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { notificationSettings, pushDevices, type PushRecipient } from './store/notifications.js'
 import { attentionOf } from './task-attention.js'
@@ -103,6 +104,9 @@ async function pushAgent(task: Task, push: AgentPush, at: number): Promise<numbe
   if (task.notifications_muted || task.archived_at !== null || !firstTime(task, push.mark)) {
     return 0
   }
+  if (push.mark === 'needs_you' && !(await reasonIsNews(task))) {
+    return 0
+  }
   if (await eaCarries(task.id)) {
     return 0
   }
@@ -165,7 +169,10 @@ export function notifyTurnEnd(taskId: string, status: TaskStatus): void {
   inBackground('notifications', async () => notifyStatus(taskId, status))
 }
 
-/** Pushes a blocked agent's reason; one push per reason, as the task's update time marks it. */
+/**
+ * Pushes a blocked agent's reason: one push per reason, as the task's update time marks it, and
+ * one per question group.
+ */
 async function notifyBlocked(taskId: string): Promise<void> {
   const task = await tasks.get(taskId)
   if (task !== undefined && task.blocked !== null) {
