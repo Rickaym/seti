@@ -381,4 +381,19 @@ describe('the shape rules fixed for output an agent acts on', () => {
     expect(redactCredentials(line)).toBe(line)
     expect(credentialFindings(line)).toEqual([])
   })
+
+  it('exempts only a whole placeholder or marker, never a value that starts with one', () => {
+    const secret = fake('Pw', '9xQ2vL7mN4kR8sT1')
+    expect(redactCredentials('API_KEY="[hidden by Seti: AWS secret key]"')).toBe(
+      'API_KEY="[hidden by Seti: AWS secret key]"',
+    )
+    for (const line of [
+      `API_KEY="[hidden by Seti: x] ${secret}"`,
+      `API_KEY=seti-secret-${secret}`,
+      `API_KEY=${placeholder}${secret}`,
+      `curl -H "X-Api-Key: [hidden by Seti: x] ${secret}" https://api.example.com`,
+    ]) {
+      expect(redactCredentials(line), line).not.toContain(secret)
+    }
+  })
 })

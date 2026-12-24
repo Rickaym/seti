@@ -1,6 +1,7 @@
 import { clip, oneLine, type AuditDetail } from '@seti/shared'
 import {
   applyRules,
+  isSetiText,
   REDACTED,
   redactSessions,
   scrubField,
@@ -73,12 +74,12 @@ const CREDENTIAL_RULES: ScrubRule[] = [
 
 const ENV_LINE = /^([ \t]*(?:export[ \t]+)?)([A-Z][A-Z0-9_]*)=("[^"\n]*"|'[^'\n]*'|[^\s#]+)/gm
 const SECRET_NAME = /KEY|TOKEN|SECRET|PASSW(?:OR)?D|CREDENTIAL/
-const PLACEHOLDER = /^["']?(?:[$<{/~.]|seti-secret-|\[hidden by Seti: )/
+const PLACEHOLDER = /^["']?[$<{/~.]/
 const ENV_VALUE_MIN = 8
 const ENV_KIND = 'secret in an env line'
 
 const isSecretEnv = (name: string, value: string) =>
-  SECRET_NAME.test(name) && value.length >= ENV_VALUE_MIN && !PLACEHOLDER.test(value)
+  SECRET_NAME.test(name) && value.length >= ENV_VALUE_MIN && !PLACEHOLDER.test(value) && !isSetiText(value)
 
 /** `NAME=value` lines of env files and shell exports whose name says the value is a secret. */
 function redactEnvLines(text: string, mark: Mark, tally?: Tally): string {

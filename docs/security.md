@@ -1647,29 +1647,39 @@ Redaction is a second line of defence. A session or key an agent printed has alr
 agent and its model provider, so revoke it (sign the session out, rotate the key) even when Seti
 shows `[redacted]`.
 
-Transcript rows also have the exact secret values the agent's credential reaches replaced with
-`[redacted]`: its connections' values, the custom endpoint's key, its GitHub tokens, and the
-tokens and AWS credentials Seti served its proxy in the last day.
+Transcript rows, and the history an import brings in, also have the exact secret values the
+agent's credential reaches replaced with `[redacted]`: its connections' values, the custom
+endpoint's key, its GitHub tokens, and the tokens and AWS credentials Seti served its proxy in the
+last day. Only strong values are matched this way (Scrub output below gives the rule).
 
 ## Scrub output
 
 Scrub output is a switch in each agent's access, off by default. Only you turn it on; the EA,
-agents and mods are refused. While it is on, Seti hides secrets in tool output before the agent's
-model reads it, which matters most when that model runs on a server you host and log yourself.
-It covers the MCP results Seti relays to the agent: its own tools and the servers that run on the
-host. It hides values by their shape, as transcript
-redaction does, and by exact match with the values the agent's credential reaches and the values
-Seti served its proxy, also in base64, URL-encoded and JSON-escaped form. Values shorter than 8
-characters are left alone. Each hidden value reads `[hidden by Seti: <kind>]`, and placeholders
-such as `seti-secret-stripe-...` stay as they are. The values never leave the control plane: a
-session host sends the text there and gets the cleaned text back.
+agents and mods are refused. A worker that the agent starts begins with it on too. While it is
+on, Seti hides secrets in the results of tools it relays to the agent before the agent's model
+reads them: Seti's own tools and the MCP servers that run on the host. Output of the agent's own
+shell, file reads and MCP servers inside its sandbox is not scrubbed.
 
-Scrub output reduces accidental exposure, such as an agent running `cat .env` or `env`. It is not
-a boundary against a hostile agent. An agent can base64 a file, print it one character per line,
+Seti hides exact values first and then values by their shape, as transcript redaction does. Exact
+values are the values the agent's credential reaches and the values Seti served its proxy, also in
+base64, URL-encoded and JSON-escaped form. A value is matched exactly only when it has at least
+16 characters, 8 of them distinct, and three of lower case, upper case, digits and other
+characters, or at least 24 characters and two of them. An exact match reads
+`[hidden by Seti: secret]` and does not say which connection it came from; a shape match names
+the kind, such as `[hidden by Seti: AWS secret key]`. Placeholders such as
+`seti-secret-stripe-...` stay as they are. The values never leave the control plane.
+
+Scrub output reduces accidental exposure, such as an MCP server echoing a key back. It is not a
+boundary against a hostile agent. An agent can base64 a file, print it one character per line,
 compress it, or write a script whose output no rule knows, and an exact match misses a value that
 is split or re-encoded. The boundary stays what it was: no secrets in the sandbox, and values
 added by the proxy on their hosts only. It can also hide text the agent needs, which is why it
 starts off.
+
+Exact matching has one residual risk. An agent or the EA that can put a guess into a relayed
+result or a stored row can learn whether the guess equals a secret by seeing it hidden. The
+strength rule keeps this to values too long and varied to guess; a weak value, such as a short
+password, is never matched exactly, so keep strong values in connections.
 
 ## What dreams keep out of memory
 

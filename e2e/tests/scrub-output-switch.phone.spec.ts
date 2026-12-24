@@ -20,7 +20,7 @@ test('the Scrub output switch fits a phone, starts off and turns on with a tap',
   const row = access.getByRole('region', { name: 'Scrub output' })
   await row.scrollIntoViewIfNeeded()
   await expect(row).toBeInViewport()
-  await expect(row).toContainText('The model reads output as printed')
+  await expect(row).toContainText('Relayed results reach the model as is')
   await expectFitsPhone(page, 'access dialog with the Scrub output switch')
   const toggle = row.getByRole('switch', { name: 'Scrub output' })
   await expect(toggle).not.toBeChecked()

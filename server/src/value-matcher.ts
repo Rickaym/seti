@@ -1,12 +1,25 @@
 import type { Mark, Tally } from './scrub-session.js'
 
-/** Values shorter than this are left alone, since they would match ordinary text. */
-export const MIN_VALUE_LENGTH = 8
+/** What the marker calls every exact match, so a hidden value never names its connection. */
+export const VALUE_KIND = 'secret'
 
-/** A secret value Seti holds, with what the marker calls it. */
-export interface KnownValue {
-  value: string
-  kind: string
+const MIN_LENGTH = 16
+const MIN_DISTINCT = 8
+const LONG_LENGTH = 24
+const CLASSES = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/]
+
+/**
+ * Whether a value is strong enough to match exactly: at least 16 characters with 8 distinct,
+ * and 3 of the 4 classes (lower, upper, digit, other), or 24 characters with 2. A weaker value
+ * is left to the shape rules, so seeing it hidden cannot confirm a guess.
+ */
+export function strongValue(value: string): boolean {
+  const classes = CLASSES.filter((each) => each.test(value)).length
+  return (
+    value.length >= MIN_LENGTH &&
+    new Set(value).size >= MIN_DISTINCT &&
+    (classes >= 3 || (classes >= 2 && value.length >= LONG_LENGTH))
+  )
 }
 
 const NONE = -1
@@ -107,7 +120,6 @@ class Automaton {
 interface Span {
   start: number
   end: number
-  pattern: number
 }
 
 /** The forms a value takes in output: as is, base64, URL-encoded and JSON-escaped. */
@@ -120,23 +132,21 @@ function valueForms(value: string): string[] {
     encodeURIComponent(value),
     JSON.stringify(value).slice(1, -1),
   ]
-  return [...new Set(forms)].filter((form) => form.length >= MIN_VALUE_LENGTH)
+  return [...new Set(forms)]
 }
 
 /** Finds exact secret values in text in one pass, however many values it holds. */
 export class ValueMatcher {
   private readonly automaton = new Automaton()
-  private readonly kinds: string[] = []
   private readonly lengths: number[] = []
 
-  constructor(values: readonly KnownValue[]) {
+  constructor(values: Iterable<string>) {
     const seen = new Set<string>()
-    for (const { value, kind } of values) {
-      for (const form of value.length < MIN_VALUE_LENGTH ? [] : valueForms(value)) {
+    for (const value of values) {
+      for (const form of strongValue(value) ? valueForms(value) : []) {
         if (!seen.has(form)) {
           seen.add(form)
-          this.automaton.insert(form, this.kinds.length)
-          this.kinds.push(kind)
+          this.automaton.insert(form, this.lengths.length)
           this.lengths.push(form.length)
         }
       }
@@ -144,9 +154,9 @@ export class ValueMatcher {
     this.automaton.link()
   }
 
-  /** True when no value is long enough to match. */
+  /** True when no value is strong enough to match. */
   get empty(): boolean {
-    return this.kinds.length === 0
+    return this.lengths.length === 0
   }
 
   /** The places values appear, merged where they overlap, in text order. */
@@ -157,7 +167,7 @@ export class ValueMatcher {
       state = this.automaton.step(state, text.charCodeAt(i))
       const pattern = this.automaton.longestAt(state)
       if (pattern !== NONE) {
-        this.merge(spans, { start: i + 1 - (this.lengths[pattern] ?? 0), end: i + 1, pattern })
+        this.merge(spans, { start: i + 1 - (this.lengths[pattern] ?? 0), end: i + 1 })
       }
     }
     return spans
@@ -167,8 +177,7 @@ export class ValueMatcher {
     let next = found
     let top = spans.at(-1)
     while (top !== undefined && top.end > next.start) {
-      const longer = top.end - top.start >= next.end - next.start ? top.pattern : next.pattern
-      next = { start: Math.min(top.start, next.start), end: next.end, pattern: longer }
+      next = { start: Math.min(top.start, next.start), end: next.end }
       spans.pop()
       top = spans.at(-1)
     }
@@ -177,7 +186,7 @@ export class ValueMatcher {
 
   /** The text with each value written by `mark`, each place told to `tally`. */
   hide(text: string, mark: Mark, tally?: Tally): string {
-    if (this.empty || text.length < MIN_VALUE_LENGTH) {
+    if (this.empty || text.length < MIN_LENGTH) {
       return text
     }
     const spans = this.spans(text)
@@ -187,9 +196,8 @@ export class ValueMatcher {
     let out = ''
     let last = 0
     for (const span of spans) {
-      const kind = this.kinds[span.pattern] ?? 'secret'
-      tally?.(kind)
-      out += text.slice(last, span.start) + mark(kind)
+      tally?.(VALUE_KIND)
+      out += text.slice(last, span.start) + mark(VALUE_KIND)
       last = span.end
     }
     return out + text.slice(last)

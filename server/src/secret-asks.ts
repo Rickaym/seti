@@ -64,22 +64,13 @@ async function mint(
 /** The connection's value while the agent's credential still carries it; read again each time. */
 async function connectionValueOf(taskId: string, ask: NodeAsk<'connection.value'>): Promise<string | null> {
   const row = (await taskConnections(await taskOf(taskId))).find((each) => each.id === ask.connection)
-  const value = row === undefined ? null : await connectionToken(row, ask.refused)
-  return served(taskId, value, `${row?.name ?? 'connection'} token`)
-}
-
-const MINT_KINDS: Record<NodeAsk<'secret.mint'>['kind'], string> = {
-  codex: 'ChatGPT token',
-  claude: 'Claude token',
-  github: 'GitHub token',
-  connector: 'Claude connectors token',
-  mcp: 'MCP token',
+  return served(taskId, row === undefined ? null : await connectionToken(row, ask.refused))
 }
 
 /** Notes a value handed to the agent's node, so output repeating it is scrubbed; then returns it. */
-function served(taskId: string, value: string | null, kind: string): string | null {
+function served(taskId: string, value: string | null): string | null {
   if (value !== null) {
-    noteServedValues(taskId, [{ value, kind }])
+    noteServedValues(taskId, [value])
   }
   return value
 }
@@ -95,11 +86,7 @@ async function minted(taskId: string, ask: NodeAsk<'secret.mint'>): Promise<Node
 function awsServed(taskId: string, answer: NodeAnswer<'aws.credentials'>): NodeAnswer<'aws.credentials'> {
   const creds = answer.credentials
   if (creds !== null) {
-    noteServedValues(taskId, [
-      { value: creds.AccessKeyId, kind: 'AWS access key' },
-      { value: creds.SecretAccessKey, kind: 'AWS secret key' },
-      { value: creds.Token, kind: 'AWS session token' },
-    ])
+    noteServedValues(taskId, [creds.AccessKeyId, creds.SecretAccessKey, creds.Token])
   }
   return answer
 }
@@ -108,7 +95,7 @@ function awsServed(taskId: string, answer: NodeAnswer<'aws.credentials'>): NodeA
 export const secretAnswers = {
   'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> => {
     const answer = await minted(taskId, ask)
-    served(taskId, answer.token, MINT_KINDS[ask.kind])
+    served(taskId, answer.token)
     return answer
   },
   'aws.credentials': async (taskId: string): Promise<NodeAnswer<'aws.credentials'>> =>

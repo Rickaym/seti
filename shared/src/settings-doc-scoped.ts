@@ -73,7 +73,7 @@ export const AGENT_SETTINGS = settingsSection({
       credential: 'The credential it carries, by name',
       seti_control: 'How far its seti tools reach: off, self or full',
       workers: 'It may start its own Seti agents at Seti control Self or Full',
-      scrub_output: 'Seti hides secrets in tool output before its model reads it; off by default',
+      scrub_output: 'Seti hides secrets in the tool results it relays to it; off by default',
       bypass_until: 'Until when it runs in bypass; null for never',
       allowed_hosts: 'Hosts it may reach besides the shared list',
       rules: 'Permission rules for it alone, by what they decide',

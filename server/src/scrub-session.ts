@@ -37,7 +37,13 @@ const NAME = `${STRONG_NAME}|${WEAK_NAME}`
 const STRONG = new RegExp(`^(?:${STRONG_NAME})$`, 'i')
 const WEAK = new RegExp(`^(?:${WEAK_NAME})$`, 'i')
 
-const PLACEHOLDER = /^(?:\$|<|\{\{|%\(|\.\.\.|\*{3}|\[redacted\]|\[hidden by Seti: )/i
+const PLACEHOLDER = /^(?:\$|<|\{\{|%\(|\.\.\.|\*{3}|\[redacted\])/i
+/** A whole value that is Seti's own text: a full connection placeholder or a hidden-value marker. */
+const SETI_TEXT =
+  /^(["'\x60]?)(?:seti-secret-[a-z][a-z0-9_]{1,62}-[0-9a-f]{32}|\[hidden by Seti: [^\]\r\n"'\x60]{1,60}\])\1$/
+
+/** Whether the whole value, quotes aside, is a Seti placeholder or marker; a prefix never counts. */
+export const isSetiText = (value: string): boolean => SETI_TEXT.test(value)
 /** Identifiers, attribute paths and words, which code passes where a literal secret would go. */
 const CODE_LIKE = [
   /^[A-Za-z_$][\w$]{0,30}(?:\.[A-Za-z_$][\w$]{0,30}){1,8}$/,
@@ -52,7 +58,8 @@ const dropLeadingQuote = (value: string) => value.replace(/^\\{0,3}["'[{]?/, '')
 const isCodeLike = (value: string) => CODE_LIKE.some((shape) => shape.test(value))
 
 /** Whether a value is a placeholder, a variable or a redaction rather than a literal secret. */
-const isPlaceholder = (value: string) => PLACEHOLDER.test(dropLeadingQuote(value)) || PLACEHOLDER.test(value)
+const isPlaceholder = (value: string) =>
+  PLACEHOLDER.test(dropLeadingQuote(value)) || PLACEHOLDER.test(value) || isSetiText(value)
 
 /** A long generated value: base64 or hex-like, with lower and upper case letters and digits. */
 const isTokenShaped = (value: string) =>

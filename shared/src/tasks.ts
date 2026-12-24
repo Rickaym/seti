@@ -166,7 +166,7 @@ export const updateTaskInput = z
     workers: z.boolean().optional(),
     /** Gives the agent a container engine of its own behind its sandbox; only the user. */
     docker: z.boolean().optional(),
-    /** Scrubs secrets from tool output before the agent's model reads it; only the user. */
+    /** Scrubs secrets from the tool results Seti relays to the agent; only the user. */
     scrub_output: z.boolean().optional(),
     /** A preset name or a hex; null clears it. */
     color: agentColorInput.nullable().optional(),

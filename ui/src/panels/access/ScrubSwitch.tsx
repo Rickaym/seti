@@ -7,11 +7,11 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
 
 const HINT =
-  'Hides secrets in tool output before the model reads it: known token shapes and the values its ' +
-  'credential reaches. It may hide text the agent needs, and it does not stop an agent that tries ' +
-  'to read a secret.'
+  'Hides secrets in the results of tools Seti relays to the agent, its own tools and MCP servers ' +
+  'that run on the host, before the model reads them. It may hide text the agent needs, and it ' +
+  'does not stop an agent that tries to read a secret.'
 
-/** Whether Seti hides secrets in the tool output the agent reads; off until the user turns it on. */
+/** Whether Seti hides secrets in the tool results it relays; off until the user turns it on. */
 export function ScrubRow({ task, on, onSaved }: { task: Task; on: boolean; onSaved: (on: boolean) => void }) {
   const id = useId()
   const [busy, setBusy] = useState(false)
@@ -37,7 +37,7 @@ export function ScrubRow({ task, on, onSaved }: { task: Task; on: boolean; onSav
         <label htmlFor={id} className="min-w-0 flex-1">
           <span className="block font-medium">Scrub output</span>
           <span className="block text-meta text-muted-foreground">
-            {on ? 'Hides secrets from the model' : 'The model reads output as printed'}
+            {on ? 'Hides secrets in relayed results' : 'Relayed results reach the model as is'}
           </span>
         </label>
       </Hint>

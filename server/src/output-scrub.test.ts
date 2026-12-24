@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hiddenMark, scrubOutput, scrubOutputJson } from './output-scrub.js'
-import { MIN_VALUE_LENGTH, ValueMatcher } from './value-matcher.js'
+import { strongValue, VALUE_KIND, ValueMatcher } from './value-matcher.js'
 
 /** Fake credentials are assembled at run time, so secret scanners do not flag this file. */
 const fake = (...parts: string[]) => parts.join('')
@@ -41,6 +41,8 @@ const LOG = [
   'commit 9fceb02d0ae598e95dc970b74767f19372d61af8',
 ].join('\n')
 
+const SECRET = hiddenMark(VALUE_KIND)
+
 describe('scrubOutput', () => {
   it('leaves code, diffs and ordinary logs exactly as they are', () => {
     for (const text of [DIFF, LOG]) {
@@ -75,12 +77,9 @@ describe('scrubOutput', () => {
     ])
   })
 
-  it('hides exact values in their raw, base64, URL and JSON forms', () => {
+  it('hides exact values in their raw, base64, URL and JSON forms, naming no connection', () => {
     const password = `${DB_PASSWORD}/"x"`
-    const values = new ValueMatcher([
-      { value: STRIPE_KEY, kind: 'stripe key' },
-      { value: password, kind: 'db password' },
-    ])
+    const values = new ValueMatcher([STRIPE_KEY, password])
     const text = [
       `key: ${STRIPE_KEY}`,
       `b64: ${Buffer.from(STRIPE_KEY).toString('base64url')}`,
@@ -89,46 +88,74 @@ describe('scrubOutput', () => {
     ].join('\n')
     const out = scrubOutput(text, values)
     expect(out.text).toBe(
-      [
-        'key: [hidden by Seti: stripe key]',
-        'b64: [hidden by Seti: stripe key]',
-        'url: https://db.test/?pw=[hidden by Seti: db password]',
-        'json: {"pw":"[hidden by Seti: db password]"}',
-      ].join('\n'),
+      [`key: ${SECRET}`, `b64: ${SECRET}`, `url: https://db.test/?pw=${SECRET}`, `json: {"pw":"${SECRET}"}`].join('\n'),
     )
-    expect(out.findings).toEqual([
-      { kind: 'stripe key', count: 2 },
-      { kind: 'db password', count: 2 },
-    ])
+    expect(out.findings).toEqual([{ kind: VALUE_KIND, count: 4 }])
   })
 
-  it('never hides a Seti placeholder, even one a value or rule would match', () => {
-    const values = new ValueMatcher([{ value: PLACEHOLDER.slice(12, 40), kind: 'odd' }])
+  it('hides a known value whole before a shape rule could hide part of it', () => {
+    const composite = `${GH_TOKEN}:Tail9-Secret-Part`
+    const out = scrubOutput(`creds ${composite} end`, new ValueMatcher([composite]))
+    expect(out.text).toBe(`creds ${SECRET} end`)
+    expect(out.findings).toEqual([{ kind: VALUE_KIND, count: 1 }])
+  })
+
+  it('hides the private key of a key file, JSON-escaped as the file holds it', () => {
+    const pem = [
+      '-----BEGIN PRIVATE KEY-----',
+      'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC',
+      '-----END PRIVATE KEY-----',
+      '',
+    ].join('\n')
+    const values = new ValueMatcher([pem])
+    const file = JSON.stringify({ type: 'service_account', private_key: pem, client_email: 'bot@example.test' })
+    expect(scrubOutput(file, values).text).toBe(
+      `{"type":"service_account","private_key":"${SECRET}","client_email":"bot@example.test"}`,
+    )
+  })
+
+  it('never hides a full Seti placeholder, even one a value or rule would match', () => {
+    const values = new ValueMatcher([PLACEHOLDER.slice(12, 44)])
     const text = `curl -H "Authorization: Bearer ${PLACEHOLDER}" https://api.example.com\nKEY=${PLACEHOLDER}`
     expect(scrubOutput(text, values)).toEqual({ text, findings: [] })
   })
 
-  it('ignores values too short to match safely', () => {
-    const short = 'x'.repeat(MIN_VALUE_LENGTH - 1)
-    const values = new ValueMatcher([{ value: short, kind: 'short' }])
+  it('does not let a marker or a placeholder prefix shield the secret after it', () => {
+    const secret = fake('Pw', '9xQ2vL7mN4kR8sT1')
+    for (const line of [
+      `API_KEY="[hidden by Seti: x] ${secret}"`,
+      `API_KEY=seti-secret-${secret}`,
+      `curl -H "X-Api-Key: [hidden by Seti: x] ${secret}" https://api.example.com`,
+    ]) {
+      expect(scrubOutput(line, NONE).text, line).not.toContain(secret)
+    }
+  })
+
+  it('matches only strong values, so a weak one cannot be confirmed by guessing', () => {
+    for (const weak of ['hunter2hunter2', 'correcthorsebatterystaple', 'Aaaaaaaaaaaaaaa1', '0123456789abcdef']) {
+      expect(strongValue(weak), weak).toBe(false)
+    }
+    for (const strong of [STRIPE_KEY, '0f1e2d3c4b5a69780f1e2d3c', fake('Corr3ct', 'Horse9Batt')]) {
+      expect(strongValue(strong), strong).toBe(true)
+    }
+    const values = new ValueMatcher(['hunter2hunter2'])
     expect(values.empty).toBe(true)
-    expect(scrubOutput(`value ${short} here`, values).text).toBe(`value ${short} here`)
+    expect(scrubOutput('pw hunter2hunter2', values).text).toBe('pw hunter2hunter2')
   })
 
   it('hides overlapping values as one span', () => {
-    const values = new ValueMatcher([
-      { value: 'abcdefgh12', kind: 'one' },
-      { value: 'gh12345678', kind: 'two' },
-    ])
-    expect(scrubOutput('[abcdefgh12345678]', values).text).toBe(`[${hiddenMark('one')}]`)
-    expect(scrubOutput('abcdefgh12 gh12345678', values).text).toBe(`${hiddenMark('one')} ${hiddenMark('two')}`)
+    const one = 'abcdefGH12345678'
+    const two = 'GH12345678ijklMN'
+    const values = new ValueMatcher([one, two])
+    expect(scrubOutput('[abcdefGH12345678ijklMN]', values).text).toBe(`[${SECRET}]`)
+    expect(scrubOutput(`${one} ${two}`, values).text).toBe(`${SECRET} ${SECRET}`)
   })
 })
 
 describe('scrubOutputJson', () => {
   it('scrubs the text of an MCP result, keeps its shape and leaves image data alone', () => {
     const image = Buffer.from(GH_TOKEN).toString('base64')
-    const values = new ValueMatcher([{ value: STRIPE_KEY, kind: 'stripe key' }])
+    const values = new ValueMatcher([STRIPE_KEY])
     const result = {
       content: [
         { type: 'text', text: `found ${STRIPE_KEY} in config` },
@@ -139,40 +166,51 @@ describe('scrubOutputJson', () => {
     const { value, findings } = scrubOutputJson(result, values)
     expect(value).toEqual({
       content: [
-        { type: 'text', text: 'found [hidden by Seti: stripe key] in config' },
+        { type: 'text', text: `found ${SECRET} in config` },
         { type: 'image', data: image, mimeType: 'image/png' },
       ],
       isError: false,
     })
-    expect(findings).toEqual([{ kind: 'stripe key', count: 1 }])
+    expect(findings).toEqual([{ kind: VALUE_KIND, count: 1 }])
     const clean = { content: [{ type: 'text', text: 'nothing here' }] }
     expect(scrubOutputJson(clean, values).value).toBe(clean)
   })
 })
 
-describe('exact matching at scale', () => {
-  const randomValue = (seed: number) =>
-    Array.from(
-      { length: 40 },
-      (_, i) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[(seed * 7919 + i * 104729) % 62],
-    ).join('') + String(seed)
-
-  it('stays linear with thousands of values over megabytes of text', () => {
-    const values = new ValueMatcher(Array.from({ length: 3000 }, (_, i) => ({ value: randomValue(i), kind: 'key' })))
-    const text = `${DIFF}\n${LOG}\n`.repeat(1100)
-    const planted = `${text}${randomValue(1234)}\n`
+/** The fastest of a few runs, in milliseconds, so one slow run does not decide a ratio. */
+function fastest(run: () => void): number {
+  let best = Number.POSITIVE_INFINITY
+  for (let i = 0; i < 3; i += 1) {
     const started = performance.now()
-    const out = scrubOutput(planted, values)
-    const took = performance.now() - started
-    expect(out.findings).toEqual([{ kind: 'key', count: 1 }])
+    run()
+    best = Math.min(best, performance.now() - started)
+  }
+  return best
+}
+
+describe('exact matching at scale', () => {
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  const randomValue = (seed: number) =>
+    Array.from({ length: 40 }, (_, i) => ALPHABET[(seed * 7919 + i * 104729) % 62]).join('') + String(seed)
+
+  it('scales linearly with thousands of values over megabytes of text', () => {
+    const values = new ValueMatcher(Array.from({ length: 3000 }, (_, i) => randomValue(i)))
+    const text = `${DIFF}\n${LOG}\n`.repeat(600)
+    const out = scrubOutput(`${text}${randomValue(1234)}\n`, values)
+    expect(out.findings).toEqual([{ kind: VALUE_KIND, count: 1 }])
     expect(out.text.startsWith(text)).toBe(true)
-    expect(took).toBeLessThan(5000)
+    const once = fastest(() => scrubOutput(text, values))
+    const twice = fastest(() => scrubOutput(text + text, values))
+    expect(twice).toBeLessThan(once * 3)
   })
 
-  it('stays linear on text built to defeat naive matching', () => {
-    const values = new ValueMatcher([{ value: `${'a'.repeat(4000)}b`, kind: 'long' }])
-    const started = performance.now()
-    expect(scrubOutput('a'.repeat(2_000_000), values).findings).toEqual([])
-    expect(performance.now() - started).toBeLessThan(5000)
+  it('scales linearly on text built to defeat naive matching', () => {
+    const unit = 'aB3$cD4%'
+    const values = new ValueMatcher([`${unit.repeat(500)}Z`])
+    const text = unit.repeat(125_000)
+    expect(scrubOutput(text, values).findings).toEqual([])
+    const once = fastest(() => scrubOutput(text, values))
+    const twice = fastest(() => scrubOutput(text + text, values))
+    expect(twice).toBeLessThan(once * 3)
   })
 })

@@ -376,8 +376,9 @@ const askSchemas = {
   },
   /**
    * Tool output the agent's model is about to read, scrubbed where the agent's Scrub output is on:
-   * the shape rules and the exact values its credential reaches, which never leave the control
-   * plane. With the switch off the texts come back as sent. Findings hold kinds and counts only.
+   * the exact values its credential reaches, which never leave the control plane, then the shape
+   * rules. Only for an agent whose session this node has open; with the switch off the texts come
+   * back as sent. Findings hold kinds and counts only.
    */
   'output.scrub': {
     ask: z.object({ texts: outputTexts }),
@@ -402,6 +403,9 @@ export const VALUE_ASKS: ReadonlySet<NodeAskType> = new Set<NodeAskType>([
   'ssh.keys',
   'ssh.passwords',
 ])
+
+/** The asks whose answers the control plane forgets once sent: value asks, and tool output. */
+export const UNKEPT_ASKS: ReadonlySet<NodeAskType> = new Set<NodeAskType>([...VALUE_ASKS, 'output.scrub'])
 
 /** What a node asks the control plane and waits for, with the answer each ask gets. */
 export const NODE_ASKS: {

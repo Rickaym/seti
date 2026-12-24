@@ -28,7 +28,7 @@ class Findings {
 }
 
 function scrubPiece(text: string, values: ValueMatcher, tally: Tally): string {
-  return values.hide(scrubShapes(text, hiddenMark, tally), hiddenMark, tally)
+  return scrubShapes(values.hide(text, hiddenMark, tally), hiddenMark, tally)
 }
 
 /** One text scrubbed between placeholders, which no rule or value ever touches. */
@@ -43,8 +43,9 @@ function scrubText(text: string, values: ValueMatcher, tally: Tally): string {
 }
 
 /**
- * Output a model is about to read with credentials hidden: the shape-only rules, then the exact
- * values Seti holds. Placeholders stay; findings carry kinds and counts, never a value.
+ * Output a model is about to read with credentials hidden: the exact values Seti holds first, so
+ * no shape rule can leave part of one, then the shape-only rules. Placeholders stay; findings
+ * carry kinds and counts, never a value.
  */
 export function scrubOutput(text: string, values: ValueMatcher): { text: string; findings: OutputFinding[] } {
   const findings = new Findings()
