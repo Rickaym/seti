@@ -105,11 +105,13 @@ const MAX_CALL_S = 24 * 60 * 60
  * is an enum, a boolean or a bounded integer; a free string is never one (ANL-2).
  */
 export const ANALYTICS_EVENTS = {
-  request_asked: z.strictObject({ kind: z.enum(REQUEST_CLASSES) }),
+  request_asked: z.strictObject({ kind: z.enum(REQUEST_CLASSES), repeat: z.boolean().default(false) }),
   request_settled: z.strictObject({
     kind: z.enum(REQUEST_CLASSES),
     outcome: z.enum(REQUEST_OUTCOMES),
     wait_ms: z.number().int().min(0).max(MAX_WAIT_MS),
+    agent_running: z.boolean().nullable().default(null),
+    ended_turn_soon: z.boolean().nullable().default(null),
   }),
   ea_call_ended: z.strictObject({
     ended: eaCallEndInput.shape.reason,

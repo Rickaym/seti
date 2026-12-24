@@ -428,7 +428,7 @@ between two steps; an interrupt; a hook at subagent start.
 | Entity                                                                                   | States                                                      | Holds agent | Settled by                                   |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
 | Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
-| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
+| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | ATT-4       | user; EA relays, not `secret`; Away (AWAY-3) |
 | Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`, `desk`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
 | Knowledge note                                                                           | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
 | Delegate ask (EA or mod)                                                                 | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
@@ -446,7 +446,7 @@ between two steps; an interrupt; a hook at subagent start.
 | `channel`   | free text from the event                                                      | yes                     |
 | `thread`    | `reply`                                                                       | yes, a bot's never      |
 | `agent`     | `idle`, `error`, `stopped`                                                    | yes                     |
-| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6)                               | yes                     |
+| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6), `answered` (LVL-24)          | yes                     |
 | `team`      | `mention`, `direct`, `broadcast`                                              | by CHAT rules           |
 | `workspace` | `rejected`                                                                    | no                      |
 
@@ -1143,10 +1143,11 @@ interrupted only for that.
   EA notice.
 - ATT-4: `blocked` is the first non-empty of: pending permission request; open questions that hold
   the agent; pending change request; resume hold (RES-8); stall. An open question holds the agent
-  while a call waits on its group (a secret's, an MCP server's, or an ask that waits for its
-  answers), and every open question holds it once its turn is not running. An agent that works on
-  while no call waits on its open questions is not blocked. Seti works the line out again when a
-  turn starts and when it ends.
+  while a call waits on its group (a secret's, an MCP server's, or a runtime's own question call),
+  and every open question holds it once its turn is not running. No call ever waits on an
+  `ask_question` (LVL-8), so an agent that works on with one open is not blocked, is not in Needs
+  you and sends no push; it enters Needs you when its turn ends, and a stop keeps it there. Seti
+  works the line out again when a turn starts and when it ends.
 
 | Cause                     | Reason line                                                                        | Clears when                    |
 | ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
@@ -1232,7 +1233,11 @@ interrupted only for that.
   notified, the EA carries the agent, or the router did not return `push`. A reason line from open
   questions pushes once per question group, when the agent first enters Needs you for it: a
   refresh, a restart, or leaving and entering Needs you again sends no second push for that group,
-  and a group asked before a restart counts as told. A failed turn pushes as its own news.
+  and a group behind the reason line a restart left counts as told. A group an agent asked while it
+  worked on was never pushed, so it pushes once that agent's turn ends idle on it, before or after
+  a restart. At a turn's end the reason line is worked out before the push is chosen, so the agent
+  gets one push, as needing the user or as finished, never both. A failed turn pushes as its own
+  news.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
   workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its
@@ -1277,8 +1282,9 @@ interrupted only for that.
 
 ### 6.5 Notifications
 
-- ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
-  tool call, plan, change request or question call) that arrived after the browser first watched,
+- ATT-29: A page MUST show a notification for each request that holds an agent or that an agent
+  asked with `ask_question` (ENT-20, one per tool call, plan, change request or question call)
+  that arrived after the browser first watched,
   unless its agent is on screen, a card of the request was in view, the notification was
   dismissed, the agent's notifications are muted, or the device does not hear about the agent (ATT-16). It names the
   agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
@@ -1405,14 +1411,16 @@ interrupted only for that.
   shows; it adds no rule and touches no other request. What decides before a request is raised
   (rules, built-ins, the classifier, Bypass, a call the user allowed before a restart) decides as
   it would without Away.
-- AWAY-3: While Away is on, an agent's question is answered at once with the message, recorded as
-  answered by Away (`answered_by` `away`) and never as a pick among its options. A change request
+- AWAY-3: While Away is on, an agent's question stays open for the user and is never answered with
+  the message; `ask_question` returns at once as always (LVL-8) with "[Away] <message>" beside its
+  result, so the agent keeps to work the answers cannot change. A change request
   is filed and stays pending in Requests, out of Needs you, with the message as the tool's
   answer. A secret question, an MCP server's question (PERM-27) and a tool server's sign-in,
   which cannot outlive their call, are shelved: refused at once with the message and listed for
   the user's return. A plain confirmation the user's own Allow answers (PERM-27) is unchanged.
 - AWAY-4: Turning Away on answers what already waits the same way: pending calls are denied,
-  open questions answered or shelved, and pending change requests shelved out of Needs you.
+  secret and MCP server questions shelved, pending change requests shelved out of Needs you, and
+  the agents' own questions left open.
 - AWAY-5: The first answer Away gives to each ask within one Away is audited as
   `task.away_answered` by `system` with reason `away`, and noted in the agent's transcript. The
   same ask again (the same call, question or prompt) gets the message and "Do not ask again until
@@ -1428,7 +1436,7 @@ interrupted only for that.
 - AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
   agent requests, and Away leaves them alone.
 - AWAY-8: Every request Seti answers in the user's place leaves a row in Requests under Missed
-  until the user acknowledges it: what Away denied, answered or shelved (AWAY-3), a call denied at
+  until the user acknowledges it: what Away denied or shelved (AWAY-3), a call denied at
   its timeout (PERM-8), a change request expired after `chg_expiry` (CHG-3), and an MCP server's question
   cancelled at the request timeout (PERM-27). A row shows on one line the outcome's icon, the
   agent, the plain words of what was asked (cut, with the whole text in a tooltip), a count when
@@ -1459,8 +1467,9 @@ interrupted only for that.
   holds, repeats, paths outside the agent's folders, web fetches, sends and posts, pushes, merges,
   comments, deploys and publishes, shell lines Seti cannot account for, anything but reads on an
   unsandboxed agent, unproved MCP tools, and anything else. Flow adds no rule, never allows what
-  a Deny rule refuses, shelves what only the user approves as Hold does, and answers questions with
-  the message. It allows at most 20 calls of one agent and 60 across agents an hour, then holds.
+  a Deny rule refuses, shelves what only the user approves as Hold does, and leaves the agents'
+  questions open as Hold does. It allows at most 20 calls of one agent and 60 across agents an
+  hour, then holds.
   Each allow is audited as `task.away_allowed` by `system` with mode `flow`, leaves a row with its
   own mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
   "[Away; only low-stakes calls run] Allowed once while the user is away."; what Flow holds reads
@@ -4009,18 +4018,45 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   option is first and its label ends `(Recommended)`. The control room's tools are the
   runtime-neutral way for an agent to reach the user: a runtime's own question tool is not relied
   on and is turned off where the runtime allows it, and a call of one that still arrives is held as
-  the same group (up to 8 options). `ask_question` needs no permission request. Its result is the
-  answers keyed by question text; a stopped turn expires the group and tells the agent to ask
-  again; across a restart the group stays open and its answers resume the agent, and a node that
-  sends the same call again waits on it.
+  the same group (up to 8 options). `ask_question` needs no permission request and returns at once,
+  on every runtime and with no option to wait: its result says the questions are posted, that the
+  answers reach the agent later as a message from Seti, that until then it does only work the
+  answers cannot change, never acts on what it asked about and takes no step that depends on the
+  answers and cannot be undone or acts outward, and that it ends its turn when nothing else is
+  left; it names the group the answers will name. Questions the agent already has open are not
+  recorded again; a call with nothing new says they still wait. A node that sends the same call
+  again after a restart gets the same result and records nothing. A stop, a session restart,
+  compaction and Continue on leave the questions open; archiving the agent and a rewind that takes
+  back the turn that asked expire them (`task.question_expired`); nothing else does. The agent
+  neither edits nor withdraws a question. A runtime's own question call that still arrives is
+  held until answered; a stopped turn expires its group and tells the agent to ask again, and
+  across a restart the group stays open and its answers resume the agent.
 - LVL-10: Answers arrive as one batch,
   `{items: [{action: answer, id, selected, other} | {action: dismiss, id}]}`, all validated before
-  any is stored; questions closed meanwhile are skipped. The agent gets its input plus `answers`
-  keyed by question text. A dismissal says so; a group only dismissed is a denial telling it to use
-  its judgement. A stopped turn or ended session expires the group.
+  any is stored; questions closed meanwhile are skipped. A runtime's own question call gets its
+  input plus `answers` keyed by question text; a dismissal says so, and a group only dismissed is a
+  denial telling it to use its judgement. A stopped turn or ended session expires that group. An
+  `ask_question` group's answers go to the agent as LVL-24 says.
+- LVL-24: Once every question of an `ask_question` group is settled, Seti records a `seti` update
+  of kind `answered` in the same transaction as the last answer and hands it to the agent at once,
+  whatever its update mode and with no wake delay or burst pause, together with the updates held
+  for the user's next message: it joins the running turn at its next step on Claude Code and
+  Codex, comes after the running turn on Gemini CLI, and starts a turn when the agent is idle.
+  Groups settled by one send go in one message. The agent reads each question in a `seti-answer`
+  frame naming the group in `ask` and who answered in `answered_by` (the user, or the EA on the
+  user's word), with the header, the question and the option labels and descriptions as its own
+  words and the user's picks and own words, or that the user dismissed it, as the user's; the
+  frame's body is JSON, and no text inside it can open or close a frame. The update is read
+  exactly once, as any update is (ENT-22): a restart before the agent read it hands it over at
+  startup, and a message taken back from the queue, as a stop does, leaves it for the next turn.
+  While questions of the agent stay open, each turn starts with one line naming them, and Claude
+  Code's compaction instructions name them too. An answer the user gave stays citable (CHAT-19)
+  until a rewind takes back the turn that asked it.
 - LVL-13: Every agent is told: no go-ahead questions on reversible work in scope; take and name a
   clear recommendation; ask only when a choice is irreversible, outward, changes scope or is
-  balanced; ask with `ask_question`, never on a prose question at a turn's end; ask for secrets
+  balanced; ask with `ask_question`, never on a prose question at a turn's end, and while it waits
+  do only work the answers cannot change and end the turn when nothing else is left; before an
+  outward or irreversible action ask one Yes or No question, then end the turn; ask for secrets
   only with `ask_secret`. Every
   agent and, by the subagent start hook, every subagent gets the house rules: no foreground sleep
   or polling; stop processes by exact PID; recursive delete only on literal paths in own folders;
@@ -5189,9 +5225,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   asked it (an agent, the EA or a mod), and once when it is settled, where it is decided. It names
   the request by its kind alone (a permission request's, a question's or a change request's), with
   its outcome (`allowed`, `denied`, `answered`, `dismissed`, `timed_out`, `expired`, `cancelled`)
-  and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
-  its end reason, whether it joined on its own, whether the page was in the background, and its
-  length.
+  and how long it waited. An `ask_question` that repeats only questions already open is counted as
+  a repeat; an answer or dismissal of one says whether its agent was running, and whether it had
+  ended its turn within a minute of asking. It also counts the EA's typed messages and the end of
+  each EA call, with its end reason, whether it joined on its own, whether the page was in the
+  background, and its length.
 - ANL-10: The user's own client MAY report browser events, and only those (ANL-14 adds more):
   the app's opening (browser, installed app or Android app, and whether it came back after 30
   minutes away), each

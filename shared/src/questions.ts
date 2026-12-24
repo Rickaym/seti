@@ -190,7 +190,7 @@ export interface AnswerQuestionsResult {
   dismissed: number
   /** Questions that were no longer open, as when their agent stopped waiting. */
   skipped: number
-  /** Agents whose every question is now settled, so their tool call went back to them. */
+  /** Agents whose settled questions went back to them: to the waiting call, or as Seti's update. */
   resumed: { task_id: string; task_title: string }[]
 }
 

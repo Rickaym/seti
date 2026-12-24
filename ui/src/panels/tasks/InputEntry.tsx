@@ -27,6 +27,7 @@ import {
   GitMerge,
   GitPullRequestClosed,
   Lock,
+  MessageCircleQuestion,
   MessageSquare,
   MessageSquareReply,
   MessageSquareText,
@@ -152,6 +153,7 @@ const SETI_STYLES: Record<SetiInput['kind'], { icon: LucideIcon; className: stri
   denied: { icon: CircleX, className: 'border-border text-muted-foreground' },
   expired: { icon: Clock, className: 'border-border text-muted-foreground' },
   back: { icon: Plane, className: 'border-primary text-primary' },
+  answered: { icon: MessageCircleQuestion, className: 'border-primary text-primary' },
 }
 
 function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {

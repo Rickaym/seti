@@ -125,11 +125,12 @@ export interface AgentInput extends InputBase {
 
 /**
  * How the user answered a change the agent asked for, with `request_id` and the change as
- * subject; or, as `back`, that the user returned from Away, with `request_id` naming that Away.
+ * subject; as `back`, that the user returned from Away, with `request_id` naming that Away; or,
+ * as `answered`, that the user settled an ask_question call, `request_id` naming its group.
  */
 export interface SetiInput extends InputBase {
   source: 'seti'
-  kind: 'allowed' | 'denied' | 'expired' | 'back'
+  kind: 'allowed' | 'denied' | 'expired' | 'back' | 'answered'
   request_id: string
 }
 

@@ -1,7 +1,9 @@
 import type { APIRequestContext } from '@playwright/test'
-import type { Task } from '@seti/shared'
+import type { Envelope, Question, Task } from '@seti/shared'
+import { ANSWERS_REPLY, WORK_ON_PROMPT } from './fake-answers.js'
 import { setiPrompt } from './fake-claude.js'
-import { askingAgent, lastToolResult } from './questions.js'
+import { apiData, expect, unique } from './fixtures.js'
+import { askingAgent, lastReply } from './questions.js'
 
 export const SHIP_QUESTION = 'Ship the release now?'
 export const CHECKS_QUESTION = 'Which checks should run first?'
@@ -22,12 +24,30 @@ const CHECKS = {
   options: [{ label: 'Unit' }, { label: 'Lint' }, { label: 'E2E' }],
 }
 
-/** Starts an agent that asks through Seti's ask_question and waits until it holds the agent. */
+/**
+ * Starts an agent that asks through Seti's ask_question and ends its turn, and waits until that
+ * puts it in Needs you.
+ */
 export const setiAsker = async (request: APIRequestContext, name: string, both = false): Promise<Task> =>
   askingAgent(request, name, setiPrompt('ask_question', { questions: both ? [SHIP, CHECKS] : [SHIP] }))
 
-/** What the agent's ask_question call returned, once it did. */
+/**
+ * Starts an agent that asks through ask_question and works on until the answers join its turn,
+ * and waits until its question is open while it runs out of Needs you.
+ */
+export async function workingAsker(request: APIRequestContext, name: string): Promise<Task> {
+  const prompt = `${WORK_ON_PROMPT}, then ${setiPrompt('ask_question', { questions: [SHIP] })}`
+  const response = await request.post('/api/tasks', { data: { title: unique(name), prompt, sandbox: false } })
+  expect(response.ok(), 'POST /api/tasks').toBe(true)
+  const task = ((await response.json()) as Envelope<Task>).data
+  await expect.poll(async () => (await apiData<Question[]>(request, `/questions?task_id=${task.id}`)).length).toBe(1)
+  const working = await apiData<Task>(request, `/tasks/${task.id}`)
+  expect(working).toMatchObject({ status: 'running', blocked: null })
+  return working
+}
+
+/** The answers Seti's message brought the agent, by question, once its reply used them. */
 export async function setiAnswers(request: APIRequestContext, taskId: string): Promise<unknown> {
-  const text = await lastToolResult(request, taskId)
-  return text === '' ? null : (JSON.parse(text) as unknown)
+  const reply = await lastReply(request, taskId)
+  return reply.startsWith(ANSWERS_REPLY) ? { answers: JSON.parse(reply.slice(ANSWERS_REPLY.length)) as unknown } : null
 }

@@ -6,7 +6,8 @@ import type {
   QuestionOption,
   QuestionSecret,
 } from '@seti/shared'
-import { now, sql } from '../db.js'
+import { now, sql, type Db } from '../db.js'
+import { QUESTION_REWOUND } from './user-words.js'
 
 type QuestionRecord = Omit<Question, 'options' | 'answer' | 'secret'> & {
   options: string
@@ -92,6 +93,18 @@ export const questions = {
         : await sql<QuestionRecord[]>`${SELECT} WHERE q.status = 'open' AND q.task_id = ${taskId}
             ORDER BY q.created_at, q.group_id, q.position`,
     ),
+  /** The agent's open questions asked inside a span of its conversation a rewind dropped. */
+  openRewound: async (taskId: string): Promise<Question[]> =>
+    list(
+      await sql<QuestionRecord[]>`${SELECT} WHERE q.status = 'open' AND q.task_id = ${taskId} AND ${QUESTION_REWOUND}
+        ORDER BY q.created_at, q.group_id, q.position`,
+    ),
+  /** Whether the agent of a question runs a turn now, and when its last turn ended. */
+  askerOf: async (taskId: string): Promise<{ status: string; turn_ended_at: string | null } | undefined> =>
+    (
+      await sql<{ status: string; turn_ended_at: string | null }[]>`SELECT status, turn_ended_at FROM task
+        WHERE id = ${taskId}`
+    ).at(0),
   /** One agent's latest questions in every status, newest first. */
   forTask: async (taskId: string): Promise<Question[]> =>
     list(
@@ -110,10 +123,15 @@ export const questions = {
     list(await sql<QuestionRecord[]>`${SELECT} WHERE q.id = ANY(${[...ids]})`),
   group: async (groupId: string): Promise<Question[]> =>
     list(await sql<QuestionRecord[]>`${SELECT} WHERE q.group_id = ${groupId} ORDER BY q.position`),
-  /** Answers an open question; undefined when it was not open any more. */
-  answer: async (id: string, answer: QuestionAnswer, by: QuestionAnswerer): Promise<Question | undefined> =>
+  /** Answers an open question, in `db`'s transaction if given; undefined when it was not open. */
+  answer: async (
+    id: string,
+    answer: QuestionAnswer,
+    by: QuestionAnswerer,
+    db: Db = sql,
+  ): Promise<Question | undefined> =>
     list(
-      await sql<QuestionRecord[]>`UPDATE question
+      await db<QuestionRecord[]>`UPDATE question
         SET status = 'answered', answer = ${JSON.stringify(answer)}, answered_by = ${by}, settled_at = ${now()}
         WHERE id = ${id} AND status = 'open' ${RETURNING}`,
     ).at(0),
@@ -123,10 +141,10 @@ export const questions = {
       await sql<QuestionRecord[]>`UPDATE question SET status = 'answered', answered_by = 'user', settled_at = ${now()}
         WHERE id = ${id} AND status = 'open' AND kind = 'secret' ${RETURNING}`,
     ).at(0),
-  /** Dismisses an open question; undefined when it was not open any more. */
-  dismiss: async (id: string, by: QuestionAnswerer): Promise<Question | undefined> =>
+  /** Dismisses an open question, in `db`'s transaction if given; undefined when it was not open. */
+  dismiss: async (id: string, by: QuestionAnswerer, db: Db = sql): Promise<Question | undefined> =>
     list(
-      await sql<QuestionRecord[]>`UPDATE question SET status = 'dismissed', answered_by = ${by}, settled_at = ${now()}
+      await db<QuestionRecord[]>`UPDATE question SET status = 'dismissed', answered_by = ${by}, settled_at = ${now()}
         WHERE id = ${id} AND status = 'open' ${RETURNING}`,
     ).at(0),
   /** Expires the group's open questions, as when the agent stops waiting; returns them. */

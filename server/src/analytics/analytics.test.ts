@@ -93,7 +93,7 @@ describe('usage analytics', () => {
     expect(record?.distinct_id).toMatch(RANDOM_ID)
     expect(record?.properties.install).toMatch(RANDOM_ID)
     const keys = Object.keys(record?.properties ?? {}).sort((a, b) => a.localeCompare(b))
-    expect(keys).toEqual(['actor', 'install', 'kind', 'surface'])
+    expect(keys).toEqual(['actor', 'install', 'kind', 'repeat', 'surface'])
   })
 
   it('drops and counts an event whose properties do not fit the catalogue', async () => {

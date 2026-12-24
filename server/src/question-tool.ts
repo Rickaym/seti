@@ -1,15 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { AskQuestionInput, Task } from '@seti/shared'
 import { refuseArchived } from './archive-guard.js'
-import { askQuestions } from './questions.js'
-import { ToolRefusal } from './seti-tools/tool.js'
+import { askAsync } from './question-asks.js'
 
 /** Seti's own tool for asking the user, which agents on every runtime get. */
 export const QUESTION_TOOL = 'ask_question'
-
-const DROPPED =
-  'Your questions were dropped before the user answered, as your turn was stopped or Seti restarted. ' +
-  'Ask again with ask_question if you still need the answers.'
 
 /** The questions as Claude Code's AskUserQuestion holds them, the shape Seti records. */
 const recorded = (input: AskQuestionInput) => ({
@@ -22,18 +17,11 @@ const recorded = (input: AskQuestionInput) => ({
 })
 
 /**
- * Records an agent's ask_question call as the same question group a native question makes, and
- * holds the call until the user or the EA settles it. The call gets each question's answer by
- * its text: the picked labels and any words of the user's own.
+ * Records an agent's ask_question call as the same question group a native question makes and
+ * returns at once; the answers reach the agent later as Seti's update, in its running turn or in
+ * a new one. The group carries the runtime's call id, so the transcript shows it at the call.
  */
-export async function askThroughSeti(task: Task, input: AskQuestionInput, signal?: AbortSignal, callId?: string) {
+export async function askThroughSeti(task: Task, input: AskQuestionInput, callId?: string): Promise<string> {
   refuseArchived(task)
-  const wait = signal ?? new AbortController().signal
-  const id = `${QUESTION_TOOL}:${callId ?? randomUUID()}`
-  const options = { signal: wait, toolUseID: id, requestId: id, suggestions: [] }
-  const result = await askQuestions(task.id, recorded(input), options, wait)
-  if (result.behavior !== 'allow') {
-    throw new ToolRefusal(result.interrupt === true ? DROPPED : result.message)
-  }
-  return { answers: result.updatedInput?.answers ?? {} }
+  return askAsync(task, recorded(input), callId ?? randomUUID())
 }

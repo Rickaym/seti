@@ -249,14 +249,36 @@ export function wakeWhenUnblocked(): void {
 }
 
 /**
- * Hands over updates that waited through a restart, for every task that wakes on them. Tasks in
- * `resuming` are left out: the message that resumes their cut turn brings their updates along.
+ * Hands over updates that waited through a restart: answers to an agent's questions whatever its
+ * update mode, as they would have gone at once, and other updates to every task that wakes on
+ * them. Tasks in `resuming` are left out: the message that resumes their cut turn brings their
+ * updates along.
  */
 export async function wakeWaiting(resuming: readonly string[] = []): Promise<void> {
   for (const task of await tasks.list()) {
-    if (task.input_mode === 'wake' && !resuming.includes(task.id)) {
+    if (resuming.includes(task.id)) {
+      continue
+    }
+    if (await taskInputs.answersWaiting(task.id)) {
+      await handAnswers(task.id, 'system')
+    } else if (task.input_mode === 'wake') {
       await wakeTask(task.id)
     }
+  }
+}
+
+/**
+ * Hands the agent the answers to its questions now, whatever its update mode: joining its running
+ * turn at the next step, or starting a turn when it is idle. The answers are the user's own act,
+ * so no wake delay or burst pause applies, and updates held for the user's next message go along.
+ * True when they went.
+ */
+export async function handAnswers(taskId: string, actor: 'user' | 'system'): Promise<boolean> {
+  try {
+    return (await deliverPending(taskId, actor, { priority: 'next', held: true })) > 0
+  } catch (e) {
+    process.stderr.write(`could not hand answers to task ${taskId}: ${errorText(e)}\n`)
+    return false
   }
 }
 

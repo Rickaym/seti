@@ -42,6 +42,11 @@ function permissionLine(pending: readonly PermissionRequest[]): string | null {
   return `${clip(line, LINE_CHARS)}${more}${soon}`
 }
 
+const QUESTION_LINE = /^Asks (a question|\d+ questions): /
+
+/** Whether a reason line comes from open questions, as questionLine writes it. */
+export const isQuestionLine = (line: string | null): boolean => line !== null && QUESTION_LINE.test(line)
+
 /** The reason line of the agent's open questions, with the first one's text. */
 function questionLine(open: readonly Question[]): string | null {
   const [first] = open
@@ -80,10 +85,9 @@ function stallLine(taskId: string): string | null {
   return source === undefined ? null : (own?.get(source) ?? null)
 }
 
-/** A question group behind a reason line: its id and when the agent asked it. */
+/** A question group behind a reason line. */
 interface ReasonGroup {
   id: string
-  asked_at: string
 }
 
 /** The question groups behind each task's reason line at its last refresh, none for another cause. */
@@ -93,10 +97,7 @@ const reasons = new Map<string, readonly ReasonGroup[]>()
 export const reasonGroupsOf = (taskId: string): readonly ReasonGroup[] | undefined => reasons.get(taskId)
 
 const groupsOf = (asked: readonly Question[]): ReasonGroup[] =>
-  [...new Map(asked.map((question) => [question.group_id, question.created_at]))].map(([id, at]) => ({
-    id,
-    asked_at: at,
-  }))
+  [...new Set(asked.map((question) => question.group_id))].map((id) => ({ id }))
 
 /**
  * The open questions that hold the agent: those a call waits on, and every one once its turn has

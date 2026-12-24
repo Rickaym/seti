@@ -82,8 +82,20 @@ async function receipts(sent: readonly SentDirect[]): Promise<Map<number, UserWo
   return found
 }
 
+/** A `seti` update that carries the answers to one of the agent's ask_question groups. */
+const ANSWERS = sql`(payload::json ->> 'source') = 'seti' AND (payload::json ->> 'kind') = 'answered'`
+
 export const taskInputs = {
   receipts,
+  /** Whether an update already carries the answers to question group `groupId`. */
+  answerNoted: async (taskId: string, groupId: string): Promise<boolean> =>
+    (
+      await sql`SELECT 1 FROM task_message WHERE task_id = ${taskId} AND kind = 'input' AND ${ANSWERS}
+        AND (payload::json ->> 'request_id') = ${groupId} LIMIT 1`
+    ).length > 0,
+  /** Whether answers to the agent's questions wait for it, unread. */
+  answersWaiting: async (taskId: string): Promise<boolean> =>
+    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId)} AND ${ANSWERS} LIMIT 1`).length > 0,
   /** Counts one more read of the receipt on team message `messageId`; null once `limit` were made. */
   countReceiptRead: async (taskId: string, messageId: number, at: string, limit: number): Promise<number | null> => {
     const reads = sql`COALESCE((payload::jsonb #>> '{receipt,reads}')::int, 0)`

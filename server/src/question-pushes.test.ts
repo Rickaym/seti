@@ -5,9 +5,11 @@ import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { resetAttention } from './ea-attention.js'
 import { browser, decrypt, subscription } from './fake-push.js'
+import { notifyTurnEnd } from './notifications.js'
 import { resetPresence } from './presence.js'
-import { reasonIsNews, restartQuestionPushes } from './question-pushes.js'
+import { noteToldAtStart, reasonIsNews, restartQuestionPushes } from './question-pushes.js'
 import { questions } from './store/questions.js'
+import { turnOrigins } from './store/turn-origin.js'
 import { refreshBlocked, setStall } from './task-blocked.js'
 import { publish } from './task-events.js'
 import { userApi } from './test-api.js'
@@ -125,16 +127,28 @@ describe('whether a needs-you push about questions is news', () => {
     expect(await reasonIsNews(await taskOf(id))).toBe(true)
   })
 
-  it('counts a group asked before a restart as pushed, and a later one as news', async () => {
+  it('counts a group behind the line a restart left as pushed, and a later one as news', async () => {
     const id = await mutedTask()
     await openGroup(id, 'Deploy to staging?')
     await refreshBlocked(id)
-    await new Promise((resolve) => setTimeout(resolve, 5))
     restartQuestionPushes()
+    await noteToldAtStart()
     expect(await reasonIsNews(await taskOf(id))).toBe(false)
     await openGroup(id, 'Tag the release?')
     await refreshBlocked(id)
     expect(await reasonIsNews(await taskOf(id))).toBe(true)
+  })
+
+  it('still pushes for a group a working agent asked before a restart, once its turn ends on it', async () => {
+    const id = await mutedTask('running')
+    await openGroup(id, 'Deploy to staging?')
+    expect(await refreshBlocked(id)).toBeNull()
+    restartQuestionPushes()
+    await noteToldAtStart()
+    await tasks.setStatus(id, 'idle', null)
+    expect(await refreshBlocked(id)).toBe('Asks a question: Deploy to staging?')
+    expect(await reasonIsNews(await taskOf(id))).toBe(true)
+    expect(await reasonIsNews(await taskOf(id))).toBe(false)
   })
 })
 
@@ -157,6 +171,7 @@ describe('needs-you pushes for questions', () => {
     expect(pushes).toHaveLength(1)
 
     restartQuestionPushes()
+    await noteToldAtStart()
     await wakeAndRest(id)
     await settled()
     expect(pushes).toHaveLength(1)
@@ -166,5 +181,23 @@ describe('needs-you pushes for questions', () => {
     await vi.waitFor(() => {
       expect(pushes).toHaveLength(2)
     })
+  })
+
+  it('push once, as needing the user, when a turn the user started ends on an open ask_question, whatever runs first', async () => {
+    const desk = browser()
+    const device = { subscription: subscription(desk), label: desk.id }
+    expect((await sendRaw('PUT', `/notifications/devices/${desk.id}`, device)).status).toBe(200)
+    const id = await newTask('running')
+    await openGroup(id, 'Ship the release?')
+    expect(await refreshBlocked(id)).toBeNull()
+    await turnOrigins.record(id, 'user')
+    await tasks.setStatus(id, 'idle', null)
+    notifyTurnEnd(id, 'idle')
+    await vi.waitFor(() => {
+      expect(pushes).toHaveLength(1)
+    })
+    await settled()
+    expect(pushes).toHaveLength(1)
+    expect(decrypt(desk, pushes[0] ?? Buffer.alloc(0)).body).toBe('Asks a question: Ship the release?')
   })
 })
