@@ -3,7 +3,7 @@ import { SHARED_TOOL_SERVER, type Task, type ToolCall } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
 import { decideRelayedCall } from './codex-decide.js'
 import { startHostProcess, type HostProcess } from './mcp-host-process.js'
-import { hostedEntries, type HostEntry } from './mcp-host.js'
+import { fingerprint, hostedEntries, type HostEntry } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { gatedServers } from './relay-gate.js'
 import { scrubValue } from './scrub.js'
@@ -13,6 +13,8 @@ import type { RelayedServer } from './tool-relay.js'
 interface Hosted {
   process: HostProcess
   gated: RelayedServer
+  /** The pin of the config entry the process was started from. */
+  pin: string
 }
 
 /** Each task's host servers, by name, for the session its process was handed them in. */
@@ -58,7 +60,7 @@ export async function openHostServers(
     const decide = async (call: ToolCall, signal: AbortSignal) => decideRelayedCall(task.id, call, signal)
     const [gated] = gatedServers([relayed], decide, `${session}-${entry.name}`)
     if (gated !== undefined) {
-      servers.set(entry.name, { process: started, gated })
+      servers.set(entry.name, { process: started, gated, pin: fingerprint(entry) })
     }
   }
   return [...servers.entries()].map(([name, { process }]) => ({ name, tools: process.tools }))
@@ -66,6 +68,28 @@ export async function openHostServers(
 
 /** True when the task's session has this server running on the host. */
 export const isHostServer = (taskId: string, server: string) => open.get(taskId)?.has(server) === true
+
+/** The pin of the entry the task's session started this host server from; null when none runs. */
+export const hostServerPin = (taskId: string, server: string): string | null =>
+  open.get(taskId)?.get(server)?.pin ?? null
+
+/**
+ * Runs a read for Seti itself on the task's open host server: only a tool that server's own
+ * listing marks read-only, never a send, and the result passes the secret scrubber.
+ */
+export async function callHostRead(
+  taskId: string,
+  call: { server: string; tool: string; args: Record<string, unknown> },
+  signal: AbortSignal,
+): Promise<unknown> {
+  const hosted = open.get(taskId)?.get(call.server)
+  const listed = hosted?.process.tools.find((tool) => tool.name === call.tool)
+  // MCP gives destructiveHint meaning only for tools that are not read-only.
+  if (hosted === undefined || listed?.annotations?.readOnlyHint !== true) {
+    throw new Error(`Seti reads only a tool ${call.server} lists as read-only`)
+  }
+  return scrubValue(await hosted.process.read(call.tool, call.args, signal))
+}
 
 /**
  * Runs one call of a host server: Seti decides it on these arguments first, and the result

@@ -94,4 +94,29 @@ describe('rescrubStoredRows', () => {
     expect(await sql`SELECT * FROM scrub_backfill`).toHaveLength(0)
     expect(await rescrubStoredRows(2, 0)).toBeNull()
   })
+
+  it('redacts the message a reply answers in a stored request and keeps clean words as they are', async () => {
+    const replying = {
+      kind: 'reply',
+      where: 'Plan',
+      from: 'Dana',
+      at: null,
+      excerpt: 'use password: horse-battery-staple',
+    }
+    const leaked = JSON.stringify({ actions: [{ text: 'Reply' }], replying })
+    const clean = JSON.stringify({ actions: [{ text: 'Reply' }], replying: { ...replying, excerpt: 'Ready?' } })
+    await sql`INSERT INTO permission_request (id, task_id, tool_name, summary, input, plain, created_at) VALUES
+      ('rescrub-replying', ${TASK}, 'mcp__mail__reply', 'reply', '{}', ${leaked}, '2026-11-01T00:00:00.000Z'),
+      ('rescrub-replying-clean', ${TASK}, 'mcp__mail__reply', 'reply', '{}', ${clean}, '2026-11-01T00:00:00.000Z')`
+    await sql`DELETE FROM scrub_backfill`
+    await sql`INSERT INTO scrub_backfill (target, after_id) VALUES ('permission_request', '')`
+
+    await rescrubStoredRows(10, 0)
+
+    const rows = await sql<{ id: string; plain: string }[]>`SELECT id, plain FROM permission_request
+      WHERE id IN ('rescrub-replying', 'rescrub-replying-clean') ORDER BY id`
+    expect(rows[0]?.plain).not.toContain('horse-battery-staple')
+    expect(rows[0]?.plain).toContain('[redacted]')
+    expect(rows[1]?.plain).toBe(clean)
+  })
 })

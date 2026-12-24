@@ -6,11 +6,13 @@ import {
   type PermissionDecision,
   type PermissionRequest,
   type Question,
+  type RequestPlain,
 } from '@seti/shared'
 import { Check, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { PlainWords } from '@/components/requests/PlainWords'
+import { ReplyingTo } from '@/components/requests/ReplyingTo'
 import { Button } from '@/components/ui/button'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
@@ -132,6 +134,9 @@ function useAnswer(onAnswered: () => void) {
   return { busy, send }
 }
 
+/** What an email answers, which its plain words leave to their own block; Slack's they show. */
+const emailReplying = (plain: RequestPlain | null) => ((plain?.email ?? null) === null ? undefined : plain?.replying)
+
 /** A tool call or plan the agent waits on, answered for this agent alone with Allow or Deny. */
 function DeskPermission({ request, onAnswered }: { request: PermissionRequest; onAnswered: () => void }) {
   const { busy, send } = useAnswer(onAnswered)
@@ -149,6 +154,7 @@ function DeskPermission({ request, onAnswered }: { request: PermissionRequest; o
       {!plan && request.plain !== null && (
         <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
       )}
+      {!plan && <ReplyingTo replying={emailReplying(request.plain)} />}
       <AgentSays text={request.description} />
       {plan ? (
         <AgentPlan request={request} />

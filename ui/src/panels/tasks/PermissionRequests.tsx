@@ -15,6 +15,7 @@ import { Hint } from '@/components/Hint'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
+import { ReplyingTo } from '@/components/requests/ReplyingTo'
 import { RewordedMark } from '@/components/requests/RewordedMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,7 +85,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
         <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />
       )}
       {email === null && draft !== null && shown !== null && (
-        <MessageEditor draft={draft} shown={shown} tool={request.tool_name} onSubmit={onSend} />
+        <EditableSend plain={plain} draft={draft} shown={shown} tool={request.tool_name} onSend={onSend} />
       )}
       {request.description !== null && (
         <Hint text={request.description}>
@@ -92,6 +93,24 @@ function CallLines({ request, draft, onSend }: LinesProps) {
         </Hint>
       )}
       <RequestCall request={request} folded={false} />
+    </>
+  )
+}
+
+interface SendProps {
+  plain: RequestPlain | null
+  draft: MessageDraft
+  shown: string
+  tool: string
+  onSend: () => void
+}
+
+/** A Slack or other send's message to edit in place, after the message it answers. */
+function EditableSend({ plain, draft, shown, tool, onSend }: SendProps) {
+  return (
+    <>
+      <ReplyingTo replying={plain?.replying} />
+      <MessageEditor draft={draft} shown={shown} tool={tool} onSubmit={onSend} />
     </>
   )
 }

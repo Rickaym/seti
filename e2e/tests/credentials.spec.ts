@@ -55,7 +55,7 @@ test.describe('credentials', () => {
     await expect(main.getByRole('button', { name: 'Rename credential' })).toHaveCount(0)
     await expect(main.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
 
-    const github = main.getByRole('region', { name: 'GitHub tokens' })
+    const github = main.getByRole('region', { name: 'GitHub', exact: true })
     await github.getByLabel('Default GitHub token').fill(GITHUB)
     await github.getByRole('button', { name: 'Save' }).first().click()
     await expect(toasts(page).filter({ hasText: 'GitHub token saved' })).toBeVisible()

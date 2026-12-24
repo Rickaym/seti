@@ -9,6 +9,7 @@ import { asAgent } from './access.js'
 import type * as AwsAccess from './aws-access.js'
 import { tasks } from './db.js'
 import { editedRunNote } from './edit-notes.js'
+import { callHostRead } from './host-relay.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import { hostStates, setHostServer } from './mcp-host.js'
 import { answerPermission } from './permission-rules.js'
@@ -101,7 +102,7 @@ describe('an MCP server Seti runs on the host', () => {
     const { servers } = await listSessionTools(task)
     const listed = servers.find((server) => server.name === SERVER)
     expect(listed?.decided).toBe(true)
-    expect(listed?.tools.map((tool) => tool.name)).toEqual(['echo', 'env', 'cwd'])
+    expect(listed?.tools.map((tool) => tool.name)).toEqual(['echo', 'env', 'cwd', 'look'])
     expect(await hostStates()).toEqual(new Map([[SERVER, 'on']]))
   })
 
@@ -164,6 +165,17 @@ describe('an MCP server Seti runs on the host', () => {
       })
       expect((await call('echo', { text: 'again' })).content[0]?.text).toBe('echo: again')
     })
+  })
+
+  it('runs a read for Seti itself only of a tool the server lists as read-only, asking no one', async () => {
+    await listSessionTools(task)
+    const read = async (tool: string) => callHostRead(TASK, { server: SERVER, tool, args: {} }, signal)
+    await expect(read('echo')).rejects.toThrow(/read-only/)
+    await expect(read('missing')).rejects.toThrow(/read-only/)
+    expect(callsOf(log)).toEqual([])
+    expect(await read('look')).toMatchObject({ content: [{ type: 'text', text: served }] })
+    expect(callsOf(log)).toEqual([{ tool: 'look', args: {} }])
+    expect(await permissionRequests.pending(TASK)).toEqual([])
   })
 
   it("lets Claude Code's own ask through for its tools, so the call is decided once, in the relay", async () => {

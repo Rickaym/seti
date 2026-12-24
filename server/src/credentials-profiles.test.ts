@@ -131,6 +131,7 @@ describe('credential profiles', () => {
       builtin: false,
       agents: 1,
       access_items: 0,
+      github_app: null,
     })
   })
 })

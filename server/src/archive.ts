@@ -28,6 +28,7 @@ import { endAgentDocker } from './docker-switch.js'
 import { refuseAgent, refuseOnSelf } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
+import { forgetGmailReads } from './gmail/reads.js'
 import { HttpError } from './http.js'
 import { forgetFolderServers } from './mcp-folder-servers.js'
 import { removeRootLinks } from './root-move-links.js'
@@ -214,6 +215,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
   forgetSubtasks(task.id)
   forgetChunks(task.id)
   forgetFolderServers(task.id)
+  forgetGmailReads(task.id)
   publish(task.id, { type: 'archived', archived: true })
   const report: ArchiveReport = {
     task_id: task.id,

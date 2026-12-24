@@ -6,8 +6,8 @@ import { useSystem } from '@/hooks/useSystem'
 import { navigate } from '@/lib/route'
 
 const TOKEN: Record<GitHubTokenMode, string> = {
-  agent: 'GitHub: the fine-grained token, added by the proxy.',
-  none: 'GitHub: no token.',
+  agent: "GitHub: the credential's token or GitHub App, added by the proxy.",
+  none: 'GitHub: no token or GitHub App.',
 }
 
 const FAILED = { title: 'Agents cannot start', Icon: ShieldAlert }
