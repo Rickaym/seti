@@ -1684,7 +1684,8 @@ last day. Only strong values are matched this way (Scrub output below gives the 
 Scrub output is a switch in each agent's access, off by default. Only you turn it on; the EA,
 agents and mods are refused. A worker that the agent starts begins with it on too. While it is
 on, Seti hides secrets in the results of tools it relays to the agent before the agent's model
-reads them: Seti's own tools and the MCP servers that run on the host. Output of the agent's own
+reads them: Seti's own tools, the MCP servers that run on the host, and the Slack thread text Seti
+reads for a link and puts in the agent's prompt. Output of the agent's own
 shell, file reads and MCP servers inside its sandbox is not scrubbed.
 
 Seti hides exact values first and then values by their shape, as transcript redaction does. Exact

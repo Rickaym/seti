@@ -102,9 +102,9 @@ describe('scrubOutput', () => {
 
   it('hides the private key of a key file, JSON-escaped as the file holds it', () => {
     const pem = [
-      '-----BEGIN PRIVATE KEY-----',
-      'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC',
-      '-----END PRIVATE KEY-----',
+      fake('-----BEGIN PRIVATE', ' KEY-----'),
+      fake('MIIEvQIBADANBg', 'kqhkiG9w0BAQEFAASC'),
+      fake('-----END PRIVATE', ' KEY-----'),
       '',
     ].join('\n')
     const values = new ValueMatcher([pem])
@@ -135,7 +135,7 @@ describe('scrubOutput', () => {
     for (const weak of ['hunter2hunter2', 'correcthorsebatterystaple', 'Aaaaaaaaaaaaaaa1', '0123456789abcdef']) {
       expect(strongValue(weak), weak).toBe(false)
     }
-    for (const strong of [STRIPE_KEY, '0f1e2d3c4b5a69780f1e2d3c', fake('Corr3ct', 'Horse9Batt')]) {
+    for (const strong of [STRIPE_KEY, fake('0f1e2d3c', '4b5a6978', '0f1e2d3c'), fake('Corr3ct', 'Horse9Batt')]) {
       expect(strongValue(strong), strong).toBe(true)
     }
     const values = new ValueMatcher(['hunter2hunter2'])
