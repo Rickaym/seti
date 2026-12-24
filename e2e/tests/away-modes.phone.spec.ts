@@ -10,7 +10,7 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('on a phone, Flow is picked as Away turns on, and Missed shows what it allowed and held', async ({
+test('on a phone, Flow is picked as Away turns on, and Missed shows every call it allowed', async ({
   page,
   request,
 }) => {
@@ -19,6 +19,11 @@ test('on a phone, Flow is picked as Away turns on, and Missed shows what it allo
   const pick = page.getByRole('dialog')
   await pick.getByRole('radio', { name: 'Flow' }).tap()
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
+  await expect(
+    pick.getByText(
+      'Allows every request once while you are away, except lasting access changes. Deny rules still apply.',
+    ),
+  ).toBeVisible()
   await expectFitsPhone(page, 'the Away mode picker')
   await page.screenshot({ path: test.info().outputPath('phone-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).tap()
@@ -29,12 +34,14 @@ test('on a phone, Flow is picked as Away turns on, and Missed shows what it allo
   const reads = await started(request, 'Flow read', `${COMMAND_PROMPT} git log --oneline`)
   const deploys = await started(request, 'Flow deploy', `Please ${PERMISSION_PROMPT}`)
   await expect.poll(async () => transcriptText(request, reads.id)).toContain('Deployed.')
-  await expect.poll(async () => transcriptText(request, deploys.id)).toContain('[Away; only low-stakes calls run]')
+  await expect.poll(async () => transcriptText(request, deploys.id)).toContain('Deployed.')
 
   await on.tap()
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   await expect(missed.getByRole('button', { name: /^Allowed once while you were away: Bash: git log/ })).toBeVisible()
-  await expect(missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })).toBeVisible()
+  await expect(
+    missed.getByRole('button', { name: /^Allowed once while you were away: Bash: make deploy/ }),
+  ).toBeVisible()
   await expectFitsPhone(page, 'Missed with a Flow allow')
   await page.screenshot({ path: test.info().outputPath('phone-flow-missed.png') })
 })

@@ -1,6 +1,7 @@
 import { AWAY_MODES, type AwayMode } from '@seti/shared'
 import { Hand, Waves, type LucideIcon } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { AWAY_MODE_LINES } from '@/components/away/mode-lines'
 import { Button } from '@/components/ui/button'
 
 const MODES: Record<AwayMode, { label: string; icon: LucideIcon; hint: string }> = {
@@ -9,11 +10,7 @@ const MODES: Record<AwayMode, { label: string; icon: LucideIcon; hint: string }>
     icon: Hand,
     hint: 'Seti allows nothing: held calls are denied with your message, questions answered, proposals shelved',
   },
-  flow: {
-    label: 'Flow',
-    icon: Waves,
-    hint: 'Seti allows once the calls it can prove are low-stakes (reads, and edits in the agent folders) and holds the rest, builds and tests included',
-  },
+  flow: { label: 'Flow', icon: Waves, hint: AWAY_MODE_LINES.flow },
 }
 
 /** Hold or Flow as one small segmented control, each with its consequence in a tooltip. */

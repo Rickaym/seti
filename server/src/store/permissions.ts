@@ -55,6 +55,7 @@ type RequestRecord = Omit<PermissionRequest, 'suggestions' | 'edited' | 'prs' | 
   plain: string | null
   input_hash: string | null
   shape: string | null
+  away_allowed: boolean
 }
 
 function readStrings(text: string): string[] {
@@ -84,7 +85,12 @@ function readPlain(text: string | null): RequestPlain | null {
   }
 }
 
-const toRequest = ({ input_hash: _hash, shape: _shape, ...row }: RequestRecord): PermissionRequest => ({
+const toRequest = ({
+  input_hash: _hash,
+  shape: _shape,
+  away_allowed: _away,
+  ...row
+}: RequestRecord): PermissionRequest => ({
   ...row,
   suggestions: readStrings(row.suggestions),
   edited: readStrings(row.edited),
@@ -235,12 +241,13 @@ export const permissionRequests = {
     id: string,
     state: Exclude<PermissionRequestState, 'pending'>,
     message: string | null,
-    answer: { input?: string | undefined; edited?: readonly string[] } = {},
+    answer: { input?: string | undefined; edited?: readonly string[]; away?: boolean } = {},
   ): Promise<PermissionRequest | undefined> =>
     requests(
       await sql<RequestRecord[]>`UPDATE permission_request
         SET state = ${state}, message = ${message}, decided_at = ${now()},
-          input = COALESCE(${answer.input ?? null}, input), edited = ${JSON.stringify(answer.edited ?? [])}
+          input = COALESCE(${answer.input ?? null}, input), edited = ${JSON.stringify(answer.edited ?? [])},
+          away_allowed = ${answer.away === true}
         WHERE id = ${id} AND state = 'pending' RETURNING *`,
     ).at(0),
   /** Denies a pending request whose time ran out by `at`; undefined when it was answered or retimed. */
@@ -299,11 +306,11 @@ export const permissionRequests = {
       await sql<{ id: string; task_id: string }[]>`UPDATE permission_request SET editable = false
         WHERE state = 'pending' AND id <> ALL(${waited}::text[]) RETURNING id, task_id`
     ).map((row) => ({ ...row })),
-  /** How many of the agent's calls with this narrowest rule the user allowed as they were. */
+  /** How many of the agent's calls with this narrowest rule the user, not Away, allowed unedited. */
   allowedLike: async (taskId: string, shape: string): Promise<number> =>
     (
       await sql<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM permission_request
-        WHERE task_id = ${taskId} AND shape = ${shape} AND state = 'allowed' AND edited = '[]'`
+        WHERE task_id = ${taskId} AND shape = ${shape} AND state = 'allowed' AND edited = '[]' AND NOT away_allowed`
     ).at(0)?.count ?? 0,
   /** The hash of the request's exact call; null for one recorded before hashes. */
   hashOf: async (id: string): Promise<string | null> =>

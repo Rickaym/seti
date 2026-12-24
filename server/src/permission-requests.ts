@@ -9,13 +9,13 @@ import {
 } from '@seti/shared'
 import { trackPermissionAsked, trackPermissionSettled } from './analytics/requests.js'
 import { askRuleOf } from './ask-rule-held.js'
-import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
-import { flowAllow } from './away-flow-gate.js'
+import { answerAway, awayNow, FLOW_ALLOWED_TEXT } from './away-answers.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
 import { editedDenial, type EditedValues } from './edit-notes.js'
-import { signInMessage, signInServer } from './mcp-stand-in.js'
+import { flowHolds, forgetStakes, heldStakes, keepStakes, type FlowStake } from './flow-stakes.js'
+import { signInServer } from './mcp-stand-in.js'
 import { narrowOffer } from './narrow-rule.js'
 import { askBeingAnswered } from './node-link.js'
 import { INPUT_CHARS, isEditable } from './permission-edits.js'
@@ -30,8 +30,9 @@ import { describe, reasonOf, summarize } from './request-text.js'
 import { stoppingForRestart } from './restart-state.js'
 import { adapterFor, DEFAULT_RUNTIME } from './runtimes/registry.js'
 import { scrubValue } from './scrub.js'
+import { signInNeeded } from './sign-in-needed.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
-import { setStall, refreshBlocked } from './task-blocked.js'
+import { refreshBlocked } from './task-blocked.js'
 import { publish } from './task-events.js'
 
 /** Sets the task's reason line from its pending requests and tells its views about the request. */
@@ -43,6 +44,8 @@ export async function announce(request: PermissionRequest): Promise<void> {
 interface Answer {
   result: PermissionResult
   note?: string
+  /** Away answered in the user's place, so the answer is not the user's. */
+  away?: true
 }
 
 /** Answers waiting for the user, by request id; each resolves the agent's tool call. */
@@ -53,10 +56,14 @@ export const waitsFor = (requestId: string) => waiting.has(requestId)
 
 /** Hands the agent the user's answer, and any note of their edits; false when no session waits. */
 export async function resolveRequest(request: PermissionRequest, result: PermissionResult, note?: string) {
+  return resolveWith(request, note === undefined ? { result } : { result, note })
+}
+
+async function resolveWith(request: PermissionRequest, answer: Answer): Promise<boolean> {
   const resolve = waiting.get(request.id)
   waiting.delete(request.id)
   await announce(request)
-  resolve?.(note === undefined ? { result } : { result, note })
+  resolve?.(answer)
   return resolve !== undefined
 }
 
@@ -173,6 +180,8 @@ interface Ask {
   sender?: Sender
   /** Minutes before the request times out, where it waits less than the install's timeout. */
   timeoutMinutes?: number
+  /** What the call puts at stake beyond itself, which Away in Flow may hold as Hold does. */
+  stakes?: readonly FlowStake[]
 }
 
 /** How long the request waits: its own timeout, else the install's. */
@@ -189,6 +198,7 @@ async function allowedAlready(taskId: string, ask: Ask, hash: string): Promise<A
 /** Waits again on a request a node's ask recorded before this control plane restarted. */
 async function waitAgain(request: PermissionRequest, ask: Ask, signals: readonly AbortSignal[]) {
   inputs.set(request.id, ask.input)
+  keepStakes(request.id, ask.stakes)
   const answer = answerOf(request.id, signals)
   ask.opened?.(request.id)
   try {
@@ -196,6 +206,7 @@ async function waitAgain(request: PermissionRequest, ask: Ask, signals: readonly
     return await answer
   } finally {
     inputs.delete(request.id)
+    forgetStakes(request.id)
     waiting.delete(request.id)
   }
 }
@@ -215,12 +226,13 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   if (known?.state === 'pending') {
     return waitAgain(known, ask, signals)
   }
-  const away = await awayDenial(taskId, ask, hash)
+  const away = await awayAnswer(taskId, ask, hash)
   if (away !== null) {
     return away
   }
   const id = asked !== null && known === undefined ? asked : randomUUID()
   inputs.set(id, ask.input)
+  keepStakes(id, ask.stakes)
   const answer = answerOf(id, signals)
   try {
     const { plain, caution } = await wordsOf(taskId, ask)
@@ -254,34 +266,31 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
     return await answer
   } finally {
     inputs.delete(id)
+    forgetStakes(id)
     waiting.delete(id)
   }
 }
 
 /**
  * Away answers a call that would wait for the user before any request shows: Hold denies it, and
- * Flow allows once what away-flow.ts proves low-stakes and denies the rest.
+ * Flow allows it once in the user's place, audited first, unless its stakes hold it as Hold does.
+ * Neither adds a rule, and neither answer counts as the user's.
  */
-async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
+async function awayAnswer(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
   const on = await awayNow()
   if (on === null) {
     return null
   }
   const summary = await summarize(ask.tool, ask.input)
   const what = summary === '' ? ask.tool : `${ask.tool}: ${summary}`
-  const call = {
-    tool: ask.tool,
-    input: ask.input,
-    kind: ask.kind,
-    caution: ask.caution,
-    cwd: ask.shell?.cwd ?? undefined,
+  const key = `permission:${hash}`
+  const task = on.mode === 'flow' && !flowHolds(ask.stakes) ? await tasks.get(taskId) : undefined
+  if (task !== undefined) {
+    const note = await answerAway(taskId, on, { outcome: 'allowed', key, what })
+    return { result: allowed({ tool_name: ask.tool }, ask.input, await permissionModeOf(task)), note, away: true }
   }
-  const note = await flowAllow(taskId, on, call, what)
-  if (note !== null) {
-    return { result: { behavior: 'allow', updatedInput: ask.input }, note }
-  }
-  const text = await answerAway(taskId, on, { outcome: 'denied', key: `permission:${hash}`, what })
-  return { result: { behavior: 'deny', message: text } }
+  const text = await answerAway(taskId, on, { outcome: 'denied', key, what })
+  return { result: { behavior: 'deny', message: text }, away: true }
 }
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
@@ -330,16 +339,6 @@ function cautionOf(held: string | null, blockedPath: string | undefined): { caut
   return blockedPath === undefined ? {} : { caution: 'folder' }
 }
 
-/** Asks the user to sign in to the server, or shelves the sign-in while they are away. */
-async function signInNeeded(taskId: string, server: string): Promise<string> {
-  const what = `Sign in to the ${server} MCP server`
-  const shelved = await answerIfAway(taskId, { outcome: 'shelved', key: askKey('sign_in', server), what })
-  if (shelved === null) {
-    await setStall(taskId, 'mcp', `${what} in Seti`)
-  }
-  return shelved === null ? signInMessage(server) : `${signInMessage(server)} ${shelved}`
-}
-
 /** Decides each tool call Claude Code would ask about: the user answers a request or a question. */
 export const canUseToolFor =
   (taskId: string, session: AbortSignal) =>
@@ -368,6 +367,7 @@ export const canUseToolFor =
       suggestions: held === null ? alwaysRules(tool, input, options) : [],
       ...(command === undefined || cwd === undefined ? {} : { shell: { command, cwd } }),
       ...(sender === null ? {} : { sender }),
+      stakes: heldStakes(heldBy),
     }
     return askUser(taskId, ask, [options.signal, session])
   }
@@ -421,15 +421,15 @@ export const askAboutEgressWrite = async (
   taskId: string,
   asked: Pick<
     Ask,
-    'tool' | 'input' | 'reason' | 'plain' | 'shell' | 'caution' | 'opened' | 'timeoutMinutes' | 'suggestions'
+    'tool' | 'input' | 'reason' | 'plain' | 'shell' | 'caution' | 'opened' | 'timeoutMinutes' | 'suggestions' | 'stakes'
   >,
   signals: readonly AbortSignal[],
 ): Promise<PermissionResult> => (await askUser(taskId, { ...asked, kind: 'egress', rewrites: false }, signals)).result
 
 /** What the user answered a request, or that the session dropped it before they did. */
 export type UserAnswer =
-  | { allow: true; input?: Record<string, unknown>; context?: string }
-  | { allow: false; message: string; dropped: boolean }
+  | { allow: true; input?: Record<string, unknown>; context?: string; away?: true }
+  | { allow: false; message: string; dropped: boolean; away?: true }
 
 /**
  * Asks the user about a call of an agent without Claude Code's engine: Allow and Deny only, since
@@ -438,7 +438,10 @@ export type UserAnswer =
  */
 export async function askCodexUser(
   taskId: string,
-  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'caution' | 'opened' | 'shell' | 'description'> & {
+  call: Pick<
+    Ask,
+    'tool' | 'callId' | 'input' | 'reason' | 'caution' | 'opened' | 'shell' | 'description' | 'stakes'
+  > & {
     review: boolean
     rewrites?: boolean
   },
@@ -447,39 +450,54 @@ export async function askCodexUser(
   const kind = call.review ? 'review' : 'tool'
   const rewrites = call.rewrites === true
   const ask: Ask = { ...call, kind, suggestions: [], rewrites }
-  const { result, note } = await askUser(taskId, ask, signals)
+  const { result, note, away } = await askUser(taskId, ask, signals)
+  const by = away === undefined ? {} : { away }
   if (result.behavior === 'allow') {
     if (!rewrites || result.updatedInput === undefined) {
-      return { allow: true }
+      return { allow: true, ...by }
     }
-    return { allow: true, input: result.updatedInput, ...(note === undefined ? {} : { context: note }) }
+    return { allow: true, input: result.updatedInput, ...(note === undefined ? {} : { context: note }), ...by }
   }
-  return { allow: false, message: result.message, dropped: result.interrupt === true }
+  return { allow: false, message: result.message, dropped: result.interrupt === true, ...by }
 }
 
 /**
- * Settles a request Seti's rules now decide, unless the user answered it or its session stopped
- * waiting first; the stored state is the one answer the agent gets. `won` runs before the agent
- * gets it. Returns the request, or undefined.
+ * Settles a request Seti's rules now decide, or Away in the user's place, unless the user
+ * answered it or its session stopped waiting first; the stored state is the one answer the
+ * agent gets. `won` runs before the agent gets it. An allow by Away is marked so it never reads
+ * as the user's, and an approved plan leaves plan mode as the user's approval does. Returns the
+ * request, or undefined.
  */
 export async function answerByRules(
   id: string,
   answer: UserAnswer,
   won: () => void,
+  by: 'rules' | 'away' = 'rules',
 ): Promise<PermissionRequest | undefined> {
   if (!waitsFor(id)) {
     return undefined
   }
+  const away = by === 'away'
   const message = answer.allow ? null : answer.message
-  const settled = await permissionRequests.settle(id, answer.allow ? 'allowed' : 'denied', message)
+  const marked = { away: away && answer.allow }
+  const settled = await permissionRequests.settle(id, answer.allow ? 'allowed' : 'denied', message, marked)
   if (settled === undefined) {
     return undefined
   }
   trackPermissionSettled(settled)
   won()
-  const result: PermissionResult = answer.allow
-    ? { behavior: 'allow', updatedInput: waitingInput(id) }
-    : { behavior: 'deny', message: answer.message }
-  await resolveRequest(settled, result)
+  if (!answer.allow) {
+    await resolveWith(settled, {
+      result: { behavior: 'deny', message: answer.message },
+      ...(away ? { away: true as const } : {}),
+    })
+    return settled
+  }
+  const task = away ? await tasks.get(settled.task_id) : undefined
+  const result =
+    task === undefined
+      ? ({ behavior: 'allow', updatedInput: waitingInput(id) } as const)
+      : allowed(settled, waitingInput(id), await permissionModeOf(task))
+  await resolveWith(settled, away ? { result, note: FLOW_ALLOWED_TEXT, away: true } : { result })
   return settled
 }

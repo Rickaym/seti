@@ -80,7 +80,8 @@ export const frictionStore = {
       WHERE task_id = ${taskId} AND id >= ${fromId} AND kind IN ('sdk', 'prompt', 'seti') ORDER BY id LIMIT ${limit}`,
   requests: async (taskId: string, fromIso: string): Promise<FrictionRequestRow[]> =>
     sql<FrictionRequestRow[]>`SELECT call_id, tool_name, input, state, timed_out, created_at, decided_at
-      FROM permission_request WHERE task_id = ${taskId} AND created_at >= ${fromIso} ORDER BY created_at, id`,
+      FROM permission_request WHERE task_id = ${taskId} AND created_at >= ${fromIso} AND NOT away_allowed
+      ORDER BY created_at, id`,
   audits: async (taskId: string, fromIso: string): Promise<FrictionAuditRow[]> =>
     sql<FrictionAuditRow[]>`SELECT at, kind, detail FROM audit_event
       WHERE kind = ANY(${[...FRICTION_AUDIT_KINDS]}) AND subject_type = 'task' AND subject_id = ${taskId}

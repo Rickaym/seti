@@ -8,10 +8,8 @@ import {
   type McpMarkInput,
   type McpServer,
   type McpTool,
-  type Task,
 } from '@seti/shared'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flowContext, flowKind } from './away-flow.js'
 import { tasks } from './db.js'
 import { messagingService } from './mcp-identity.js'
 import { clearMark, setMark } from './mcp-marks.js'
@@ -228,19 +226,6 @@ describe.each(CHOOSERS)('$by only adds review', (chooser) => {
     expect(send).toMatchObject({ sends: true, quick: false, message: NOTE.body })
     const unsorted = await plainCall('t', 'mcp__chat__do_thing', NOTE)
     expect(unsorted).toMatchObject({ sends: true, quick: false })
-  })
-
-  it('never lets Flow take the server as identified, while the Slack client keeps its standing', async () => {
-    await chooser.apply()
-    await setMark('slack-user', { service: 'slack-client' }, offered)
-    const task = { id: 'flow-task', cwd: path.join(scratch, 'flow-task'), root: null, dirs: [], repos: [] }
-    const ctx = { ...flowContext(task as unknown as Task, true), readOnlyTool: () => true }
-    expect(await ctx.identify('chat')).toBeNull()
-    expect(await ctx.identify('slack-user')).toBe('slack-client')
-    const call = (name: string) => ({ tool: name, input: {}, kind: 'tool' as const })
-    expect(await flowKind(call('mcp__chat__list_rooms'), ctx)).toBe('mcp_other')
-    expect(await flowKind(call('mcp__chat__do_thing'), ctx)).toBe('sends')
-    expect(await flowKind(call('mcp__slack-user__channels_list'), ctx)).toBe('mcp_read')
   })
 
   it('cannot allow a call a deny rule refuses', async () => {

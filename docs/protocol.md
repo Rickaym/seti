@@ -427,7 +427,7 @@ between two steps; an interrupt; a hook at subagent start.
 
 | Entity                                                                                   | States                                                      | Holds agent | Settled by                                   |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
-| Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
+| Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies or Flow allows (AWAY-2)    |
 | Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
 | Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`, `desk`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
 | Knowledge note                                                                           | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
@@ -1357,9 +1357,10 @@ interrupted only for that.
   it as "[Away] <message>".
   Why: the owner wanted agents to keep to reversible work while he is out, instead of waiting on
   him or acting on what only he may approve.
-- AWAY-2: Away MUST never grant. While it is on, a call that would wait for the user (PERM-2,
-  whatever runtime, rule, guard or check raised it) is denied with the message before any request
-  shows; it adds no rule and touches no other request. What decides before a request is raised
+- AWAY-2: Away in Hold MUST never grant; Away in Flow grants only once per call, in the user's
+  place (AWAY-9). While Hold is on, a call that would wait for the user (PERM-2, whatever runtime,
+  rule, guard or check raised it) is denied with the message before any request shows; it adds no
+  rule and touches no other request. What decides before a request is raised
   (rules, built-ins, the classifier, Bypass, a call the user allowed before a restart) decides as
   it would without Away.
 - AWAY-3: While Away is on, an agent's question is answered at once with the message, recorded as
@@ -1368,8 +1369,9 @@ interrupted only for that.
   answer. A secret question, an MCP server's question (PERM-27) and a tool server's sign-in,
   which cannot outlive their call, are shelved: refused at once with the message and listed for
   the user's return. A plain confirmation the user's own Allow answers (PERM-27) is unchanged.
-- AWAY-4: Turning Away on answers what already waits the same way: pending calls are denied,
-  open questions answered or shelved, and pending change requests shelved out of Needs you.
+- AWAY-4: Turning Away on answers what already waits the same way: pending calls are denied in
+  Hold and allowed once in Flow, open questions answered or shelved, and pending change requests
+  shelved out of Needs you.
 - AWAY-5: The first answer Away gives to each ask within one Away is audited as
   `task.away_answered` by `system` with reason `away`, and noted in the agent's transcript. The
   same ask again (the same call, question or prompt) gets the message and "Do not ask again until
@@ -1405,28 +1407,38 @@ interrupted only for that.
 - AWAY-9: Away has two modes, picked where it turns on (Away's row in Status, whose tap opens Hold
   or Flow and Turn on, and the Away card), as a two-option segmented control; Hold is the default.
   The Away tool turns it on in the mode picked last.
-  Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, only a held call
-  of a kind `FLOW_KINDS` marks as allowed: a read inside the agent's folders or a shell line on
-  Seti's read-only list, a tool its server marks read-only and not destructive on a server Seti
-  identified, and an edit inside the agent's own folders on a sandboxed agent that touches no git config or
-  hook, `.gitattributes`, `.claude`, `.mcp.json`, `.codex`, `.gemini`, agent instruction file, CI
-  file, commit hook, `.envrc`, editor folder or Seti workspace file. Every other
-  call is held as in Hold: builds, tests, linters, package scripts and interpreters, which run the
-  repository's code with the agent's connections; plans and mode changes, calls an Ask or review rule or the push check
-  holds, repeats, paths outside the agent's folders, web fetches, sends and posts, pushes, merges,
-  comments, deploys and publishes, shell lines Seti cannot account for, anything but reads on an
-  unsandboxed agent, unproved MCP tools, and anything else. Flow adds no rule, never allows what
-  a Deny rule refuses, shelves what only the user approves as Hold does, and answers questions with
-  the message. It allows at most 20 calls of one agent and 60 across agents an hour, then holds.
-  Each allow is audited as `task.away_allowed` by `system` with mode `flow`, leaves a row with its
-  own mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
-  "[Away; only low-stakes calls run] Allowed once while the user is away."; what Flow holds reads
-  "[Away; only low-stakes calls run] <message>". Requests that already wait when Away turns on are
-  held as in Hold. The EA MAY turn Away on in Hold and off on the user's word; picking Flow, or
-  turning Away on while Flow is picked, is the user's alone, and the server MUST refuse the EA and
-  agents.
+  Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, every call that
+  would wait for the user, whatever it does: builds, tests, shell lines, edits, web fetches,
+  sends and posts, pushes, merges, deploys, MCP tools, plans and mode changes, repeats, and calls
+  an Ask or review rule or the push check holds. Flow allows one-off actions, never a lasting
+  grant of access, so it MUST answer as Hold does: a call a built-in Ask rule marked `lasting`
+  holds (edits of `.claude` settings and hooks, `.mcp.json`, git hooks, `~/.gitconfig` and the
+  shell startup files), and a GitHub change Seti holds in Bypass too (EGR-19: deleting a
+  repository, branch, tag, release or package, branch protection, visibility, access, deploy
+  keys, Actions secrets and variables, webhooks). Seti's safety checks and calls of tool servers
+  Seti runs on the host are allowed. A request that already waits when Away turns on in Flow is
+  allowed once while its call still waits, unless it waited longer than the request timeout (an
+  hour when requests never time out), a restart left it behind, or Flow holds it as above; those
+  are denied as in Hold. Flow adds no rule and answers only what would wait for the user, so what
+  a Deny rule or a built-in guard refuses before a request is raised, such as a read of Seti's
+  credentials, stays refused; it shelves what only the user approves (change requests, AWAY-3)
+  as Hold does, answers questions with the message and never answers a secret request. A plan
+  Flow approves leaves plan mode as the user's approval does. Each allow is audited as
+  `task.away_allowed` by `system` with mode `flow` before the call runs, leaves a row with its own
+  mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
+  "[Away] Allowed once while the user is away."; what Flow answers otherwise reads
+  "[Away] <message>" as in Hold. A Flow allow never counts as the user's answer: not in the
+  policy shadow, not toward a narrower rule's offer (PERM-35), not in the friction ledger, and it
+  never lets a GitHub write through as an answered call would. When the cap of AWAY-8 acknowledges
+  rows Flow allowed, its audit entry counts them. The EA MAY turn Away on in Hold and off on the
+  user's word; picking Flow, or turning Away on while Flow is picked, is the user's alone, and the
+  server MUST refuse the EA and agents. Where Flow is picked (Away's row in Status, the Away card
+  and the Away tool's tooltip) it says that it allows every request except lasting access changes
+  and that Deny rules still apply.
   Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
-  not, and Flow grants, so its table is fixed in code and every allow shows afterwards.
+  not; he wanted Flow to keep agents moving unattended and accepted that they push, send and
+  deploy without him, so Flow allows every held call except a lasting grant of access, and every
+  allow shows afterwards.
 - AWAY-10: The Away tool is a toggle button (`aria-pressed`) in the sidebar's row of tools, the
   rail's Tools menu and More's tiles. One click while off turns Away on with no dialog, in the mode picked last
   and for the length chosen last (Hold until turned off on a fresh install); one click while on
@@ -3302,12 +3314,11 @@ connections to one; NET-5 says how its reach shows that.
   Why: a chat or mail server Seti has no adapter for got neither the send card nor threads, and
   only the user can say what a third-party server's tools do.
 - TOOL-19: A mark (TOOL-18) only adds review. Every tool the mark sorts as a send, and every tool
-  it does not sort, is a send: its rule reads as `sends` (PERM-24), a starter set reviews it, and
-  Away in Flow holds it. A tool it sorts as a read, thread or manage call still reads as `sends`
+  it does not sort, is a send: its rule reads as `sends` (PERM-24) and a starter set reviews it. A
+  tool it sorts as a read, thread or manage call still reads as `sends`
   when its listing declares a send, and its call gets the send card when PERM-31 would read it as
-  a message. No call of a marked server is `quick`, so no notification answers it with one tap,
-  and Flow never takes a marked server as identified, so it allows none of its tools as a proved
-  MCP read. A starter set of a marked server allows only what the same server's set would allow
+  a message. No call of a marked server is `quick`, so no notification answers it with one tap.
+  A starter set of a marked server allows only what the same server's set would allow
   without the mark, and nothing when it would have none. Rules decide a marked server's calls
   exactly as any other's: a Deny refuses. A server a host or program proves (PERM-20, PERM-25)
   keeps that service whatever its mark. Without a mark, or once its entry differs, the server
@@ -5086,10 +5097,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   goes when its mod is turned off.
   Why: the services Seti words itself and the user's own choices must win over third-party code.
 - MOD-36: A mod adapter only adds review, exactly as a mark does (TOOL-19): every tool its `send`
-  patterns name and every tool it does not sort is a send, held by its rule (PERM-24), a starter
-  set and Flow; a tool it sorts otherwise still reads as `sends` when its listing declares a send
+  patterns name and every tool it does not sort is a send, held by its rule (PERM-24) and a starter
+  set; a tool it sorts otherwise still reads as `sends` when its listing declares a send
   and gets the send card when PERM-31 would read it as a message; no call of its server is
-  `quick`; Flow never takes its server as identified; a starter set allows only what the same
+  `quick`; a starter set allows only what the same
   server's set would allow without it; and rules decide its calls as any other's. Nothing a mod
   returns sets, matches or satisfies a rule or answers a request.
   Why: a mod's sorting is third-party code describing a server it may not control.

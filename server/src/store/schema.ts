@@ -269,4 +269,9 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'ssh_fresh_connection',
     sql: 'ALTER TABLE ssh_host ADD COLUMN fresh_connection BOOLEAN NOT NULL DEFAULT false',
   },
+  {
+    version: 238,
+    name: 'permission_request_away_allowed',
+    sql: 'ALTER TABLE permission_request ADD COLUMN away_allowed BOOLEAN NOT NULL DEFAULT false',
+  },
 ]

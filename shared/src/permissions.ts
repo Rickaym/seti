@@ -74,6 +74,8 @@ export interface BuiltInRule {
   behavior: ClaudeBehavior
   rule: string
   applies: BuiltInScope
+  /** An Ask guarding a file that changes what agents may do later; Away in Flow never allows it. */
+  lasting?: true | undefined
 }
 
 /**
@@ -325,6 +327,7 @@ const builtInSchema = z.object({
   behavior: z.enum(CLAUDE_BEHAVIORS),
   rule: z.string(),
   applies: z.enum(BUILT_IN_SCOPES),
+  lasting: z.literal(true).optional(),
 }) satisfies ResponseSchema<BuiltInRule>
 
 const inheritedSchema = z.object({

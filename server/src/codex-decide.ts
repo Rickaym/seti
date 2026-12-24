@@ -11,9 +11,11 @@ import { reasonForRef, userRuleAllowsCall } from './ask-rule-held.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import type { Ruled } from './egress-grants.js'
+import type { FlowStake } from './flow-stakes.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
 import { outsidePushes, type OutsidePush } from './outward-push.js'
 import { guardCommand } from './permission-guard.js'
+import { lastingAsk } from './permission-policy.js'
 import { answerByRules, askCodexUser, type UserAnswer } from './permission-requests.js'
 import { compareOutcomes } from './policy/compare.js'
 import { decideWithin, namedPathsWithin } from './policy/decide-within.js'
@@ -59,6 +61,13 @@ function shownOf(pushes: readonly OutsidePush[], decision: Decision, ruled: stri
   const pushed = pushReason(pushes)
   return askRule ? { reason: `${pushed}. ${ruled}`, caution: ASK_RULE } : { reason: pushed, caution: OUTWARD }
 }
+
+/** What a call Seti asks about puts at stake beyond itself, for Away in Flow (flow-stakes.ts). */
+const stakesOf = (decision: Decision, host: boolean): FlowStake[] => [
+  ...(lastingAsk(decision.rule) ? (['access'] as const) : []),
+  ...(decision.step === 'safety' ? (['safety'] as const) : []),
+  ...(host ? (['host'] as const) : []),
+]
 
 const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
 
@@ -274,7 +283,8 @@ export async function decideRuledCall(
   }
   const review = decision.verdict === 'review'
   const ruled = reasonLine(task, decision, ctx, host ? null : rulesDecide)
-  const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
+  const stakes = stakesOf(decision, host)
+  const shown = { review, rewrites: origin !== 'runtime', stakes, ...shownOf(pushes, decision, ruled) }
   return askAbout(task, { call, read, decision, slow }, shown, signal)
 }
 
@@ -294,7 +304,13 @@ interface Read {
 async function askAbout(
   task: Task,
   { call, read, decision, slow }: Read,
-  shown: { review: boolean; reason: string; rewrites: boolean; caution?: PermissionCaution },
+  shown: {
+    review: boolean
+    reason: string
+    rewrites: boolean
+    caution?: PermissionCaution
+    stakes: readonly FlowStake[]
+  },
   signal: AbortSignal,
 ): Promise<RuledVerdict> {
   const waits: WaitingCall = { taskId: task.id, call }
@@ -313,7 +329,7 @@ async function askAbout(
   }
   try {
     const result = await askCodexUser(task.id, ask, [signal])
-    const byUser = !answeredByRules.has(waits)
+    const byUser = !answeredByRules.has(waits) && result.away !== true
     if (byUser) {
       recordBeside(read, decision, result, slow)
     }

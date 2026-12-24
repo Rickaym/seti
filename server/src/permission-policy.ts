@@ -93,9 +93,17 @@ export function builtInRules(): BuiltInRule[] {
     ...CLOSED_TOOLS.map((tool) => rule('allow', tool, 'closed')),
     ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'outside')),
     rule('allow', HELD_MERGE, 'held'),
-    ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(${entry})`, 'unsandboxed')),
+    ...RUNS_UNSANDBOXED.map((entry) => ({ ...rule('ask', `Edit(${entry})`, 'unsandboxed'), lasting: true as const })),
     ...KILL_COMMANDS.map((command) => rule('deny', `Bash(${command}:*)`, 'all')),
   ]
+}
+
+const BUILT_IN_ASK = 'builtin:ask:'
+
+/** Whether a rule, in rule syntax or as a built-in's ref, is a built-in Ask marked `lasting`. */
+export function lastingAsk(rule: string | null): boolean {
+  const text = rule?.startsWith(BUILT_IN_ASK) === true ? rule.slice(BUILT_IN_ASK.length) : rule
+  return builtInRules().some((one) => one.lasting === true && one.rule === text)
 }
 
 /** The permissions settings Claude Code starts with, or takes mid-session when a rule changes. */

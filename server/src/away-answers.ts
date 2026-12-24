@@ -23,17 +23,14 @@ export async function awayNow(at = Date.now()): Promise<AwayOn | null> {
 
 const AGAIN = 'Do not ask again until the user is back.'
 
-/** How the agent's text marks Away's answer: Flow says in one clause that low-stakes calls run. */
-const MARKS: Record<AwayMode, string> = { hold: '[Away]', flow: '[Away; only low-stakes calls run]' }
-
 /** What the agent reads in place of the user's answer: the user's words, marked as Away's. */
-export const awayText = (message: string, repeats = 0, mode: AwayMode = 'hold') => {
-  const said = `${MARKS[mode]} ${message}`
+export const awayText = (message: string, repeats = 0) => {
+  const said = `[Away] ${message}`
   return repeats > 0 ? `${said} ${AGAIN}` : said
 }
 
 /** What the agent reads beside a call Flow allowed once. */
-const allowedText = () => `${MARKS.flow} Allowed once while the user is away.`
+export const FLOW_ALLOWED_TEXT = '[Away] Allowed once while the user is away.'
 
 /** One request Away answers: what it did, the same key for the same ask, and a few words of it. */
 export interface AwayAsk {
@@ -42,8 +39,6 @@ export interface AwayAsk {
   what: string
   /** A change request stays pending in Requests, so it leaves no row to acknowledge. */
   waits?: boolean
-  /** The kind of low-stakes call that let Flow allow it. */
-  flowKind?: string
 }
 
 /** A key for the same ask asked again, from its kind and its parts. */
@@ -66,7 +61,7 @@ const VERBS: Record<AwayOutcome, string> = {
   allowed: 'Allowed once',
 }
 
-/** Every call Flow allows is audited as Seti's, with the kind that let it through. */
+/** Every call Flow allows is audited as Seti's. */
 async function auditAllowed(taskId: string, ask: AwayAsk): Promise<void> {
   const title = (await tasks.get(taskId))?.title ?? taskId
   await audit.record({
@@ -75,14 +70,14 @@ async function auditAllowed(taskId: string, ask: AwayAsk): Promise<void> {
     subject_type: 'task',
     subject_id: taskId,
     summary: `Allowed once a call of task "${title}" while the user is away, in Flow: ${ask.what}`,
-    detail: { title, what: ask.what, reason: 'away', mode: 'flow', flow_kind: ask.flowKind ?? null },
+    detail: { title, what: ask.what, reason: 'away', mode: 'flow' },
   })
 }
 
 /**
  * Records that Away answered the agent's request in the user's place, and returns what the agent
  * reads. Hold never grants: it denies, answers with the user's away words, or shelves; Flow also
- * allows once a call away-flow.ts proves low-stakes. The first answer and the first repeat are
+ * allows once every held call in the user's place. The first answer and the first repeat are
  * audited as Seti's, never the user's, later repeats only counted; every Flow allow is audited.
  */
 export async function answerAway(taskId: string, on: AwayOn, ask: AwayAsk): Promise<string> {
@@ -93,7 +88,7 @@ export async function answerAway(taskId: string, on: AwayOn, ask: AwayAsk): Prom
     ask_key: ask.key,
     what: ask.what,
   })
-  const text = ask.outcome === 'allowed' ? allowedText() : awayText(on.message, repeats, on.mode)
+  const text = ask.outcome === 'allowed' ? FLOW_ALLOWED_TEXT : awayText(on.message, repeats)
   if (ask.waits !== true) {
     await recordAck({ task_id: taskId, reason: 'away', outcome: ask.outcome, ask_key: ask.key, what: ask.what })
   }

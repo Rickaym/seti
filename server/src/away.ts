@@ -131,7 +131,7 @@ async function setMode(mode: AwayMode, before: AwayMode): Promise<void> {
     actor: 'user',
     kind: 'system.away_changed',
     subject_type: 'system',
-    summary: mode === 'flow' ? 'Set Away to Flow: Seti allows low-stakes calls once' : 'Set Away to Hold',
+    summary: mode === 'flow' ? 'Set Away to Flow: Seti allows every held call once' : 'Set Away to Hold',
     detail: { mode, was: before },
   })
 }

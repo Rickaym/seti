@@ -81,7 +81,7 @@ first: what needs you?
 - **Find anything.** Ctrl+K opens the palette; start with `?` to search every agent's
   conversation.
 - **Away.** One click hands requests to Away while you are out: Hold only ever withholds, Flow
-  allows only reads and edits it can prove are low-stakes.
+  allows every held call once except lasting access changes, while Deny rules still apply.
 
 ## Security
 

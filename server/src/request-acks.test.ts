@@ -114,15 +114,19 @@ describe('requests Seti answered for the user', () => {
     expect(await acksOf(task.id)).toHaveLength(1)
   })
 
-  it('keeps at most the cap of rows waiting, acknowledging the oldest by Seti', async () => {
+  it('keeps at most the cap of rows waiting, acknowledging the oldest by Seti and naming Flow allows', async () => {
     const task = await newTask()
     await sendOk('POST', '/requests/acks/acknowledge', { all: true })
-    for (let n = 0; n <= ACK_CAP; n += 1) {
+    const what = 'Bash: step 0'
+    await recordAck({ task_id: task.id, reason: 'away', outcome: 'allowed', ask_key: `permission:${what}`, what })
+    for (let n = 1; n <= ACK_CAP; n += 1) {
       await denied(task.id, `Bash: step ${String(n)}`)
     }
     const listed = await sendOk<RequestAcks>('GET', `/requests/acks?task_id=${task.id}`)
     expect(listed.acks.length + listed.more).toBe(ACK_CAP)
     expect(listed.acks.map((ack) => ack.what)).not.toContain('Bash: step 0')
-    expect(await lastAudit('task.requests_acknowledged')).toMatchObject({ actor: 'system', detail: { by: 'cap' } })
+    const capped = await lastAudit('task.requests_acknowledged')
+    expect(capped).toMatchObject({ actor: 'system', detail: { by: 'cap', flow_allowed: 1 } })
+    expect(capped?.summary).toContain('1 of them calls Away in Flow allowed')
   })
 })

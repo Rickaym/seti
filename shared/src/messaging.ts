@@ -64,8 +64,7 @@ export type ThreadService = 'slack' | 'whatsapp' | 'gmail'
 /**
  * Who sorted a service's tools. Seti's own tables may read a tool as a read; the user's or a
  * mod's sorting only adds holds: a tool it names nowhere is a send, a read it names still counts
- * as a send when the tool declares one, Flow never takes its server as identified, and no call of
- * it is quick.
+ * as a send when the tool declares one, and no call of it is quick.
  */
 export type SortedBy = 'seti' | 'user' | 'mod'
 
@@ -93,8 +92,8 @@ export interface MessagingCall {
 
 /**
  * One messaging service behind Seti's seam. Every tool its `send` patterns name is a send, and a
- * send is always held for the user: its rules read as sends, a starter set reviews it, Flow never
- * lets it through, and nothing an adapter returns can mark a send otherwise or approve it.
+ * send is always held for the user: its rules read as sends and a starter set reviews it.
+ * Nothing an adapter returns can mark a send otherwise or approve it.
  */
 export interface MessagingAdapter extends MessagingProfile {
   /** Who, where and what a send says, each part null when the call does not give it. */

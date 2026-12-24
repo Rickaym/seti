@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { EgressWrite } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setAway } from './away.js'
 import { sql, tasks } from './db.js'
 import { grantCall } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
@@ -88,6 +89,7 @@ afterEach(async () => {
     await permissionRules.remove(ID, rule.id)
   }
   await sql`UPDATE task SET bypass_until = NULL WHERE id = ${ID}`
+  await setAway({ on: false, mode: 'hold' })
 })
 
 describe('a GitHub write the proxy reads, whichever process sent it', () => {
@@ -301,5 +303,21 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     expect(left, 'the other write still waits for its own answer').toHaveLength(1)
     await answerPermission(task, left[0]?.id ?? '', { decision: 'deny' })
     await expect(other).resolves.toMatchObject({ allow: false })
+  })
+})
+
+describe('a GitHub write while Away is on in Flow', () => {
+  it('denies a change of access Seti holds in Bypass too, and allows an ordinary write', async () => {
+    await setAway({ on: true, mode: 'flow' })
+    const key = { kind: 'deploy_key' as const, target: null, detail: null }
+    const visibility = { kind: 'visibility' as const, target: null, detail: null }
+    for (const write of [
+      api('POST', '/repos/my-org/app/keys', { danger: key }),
+      api('PATCH', '/repos/my-org/app', { danger: visibility }),
+    ]) {
+      expect(await decideEgressWrite(ID, write)).toMatchObject({ allow: false, status: 403 })
+    }
+    expect(await pending()).toEqual([])
+    expect(await decideEgressWrite(ID, api('POST', '/repos/my-org/app/issues/1/comments'))).toEqual({ allow: true })
   })
 })
