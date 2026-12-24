@@ -2475,18 +2475,26 @@ text/plain`), the message quoted as written and the format then; the card offers
   `mcpServer/elicitation/request`, and the host relay, where Seti is the client. A plain
   confirmation (no fields, one boolean field, or one choice field with exactly one option that
   reads "Allow once", which is the answer) of the one running call of that server is accepted
-  once when the user allowed that call in a request (or the EA allowed it on the user's own word),
-  or when an Allow rule the user keeps in Seti, global or the agent's own, naming the tool or its
-  server let the call run unasked. Seti notes the rule when it decides the call, from the agent's
-  rules as its evaluator reads them, where a deny, review or ask rule of any source wins over the
-  Allow rule as it does for the call; for a Claude Code agent that is the review hook before
-  Claude Code's own check, and a call Claude Code then asks about loses the note. A built-in
-  rule, Seti's read-only list, a rule from a Claude Code settings file, a permission mode such as
-  Bypass, an Away Flow allow, or a call no rule decided never accepts one alone. The audit records
-  `mcp.confirmation_answered` with the server, tool and call id and its `basis`: `user_allow`, or
-  `user_rule` with the rule's text; never the question or the call's input. Every other
-  question, a confirmation of a call no Allow of the user's ran included, or one asked while
-  several calls of that server run, becomes a question of the
+  once when the user allowed that call in a request (or the EA allowed it on the user's own
+  word). On a Claude Code agent, a pure confirmation (no fields, or the one "Allow once" choice;
+  never a boolean field) is also accepted when an Allow rule the user keeps in Seti, global or
+  the agent's own, naming exactly that tool let the call run unasked. A rule for a whole server
+  (`mcp__gmail`, `mcp__gmail__*`) never answers one, since the server's own check is then the
+  only check of each call. Seti notes the rule in the review hook, before Claude Code's own check,
+  from the agent's rules as its evaluator reads them, where a deny, review or ask rule of any
+  source wins over the Allow rule as it does for the call; it decides again when the server asks
+  and answers only if the same rule still lets the call run. A call Claude Code then asks about,
+  a call that ended, and every call of a turn that ended or was stopped lose the note, and a note
+  lapses after ten minutes. A built-in rule, Seti's read-only list, a rule from a Claude Code
+  settings file, a permission mode such as Bypass, an Away Flow allow, or a call no rule decided
+  never accepts one alone. Neither basis answers while the server's name, as tool names carry it,
+  could also be another of the task's servers' (`a` and `a__b`, `a.b` and `a_b`). Codex, Gemini
+  and servers on the host relay hand Seti no running call, so their questions always go to the
+  user. The audit records `mcp.confirmation_answered` with the server, tool and call id and its
+  `basis`: `user_allow`, or `user_rule` with the rule's text, id and scope (`global` or
+  `agent`); never the question or the call's input. Every other question, a confirmation of a
+  call no Allow of the user's ran included, or one asked while several calls of that server run,
+  becomes a question of the
   agent's (`server` set) that only the user answers: the server's words shown as plain text and
   marked as the server's, one field per question, Yes and No for a confirmation, Decline as
   dismiss, waiting at most the request timeout. A field that looks like a secret, or a form Seti

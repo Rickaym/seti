@@ -89,18 +89,17 @@ export async function askRuleHolds(
  * Whether a rule is the user's own: one they keep in Seti or in their own Claude Code settings,
  * never Seti's built-ins or a project's settings file, which whoever writes the repository sets.
  */
-const usersOwnRule = (ref: string) => ref.startsWith('rule:') || ref.startsWith('inherited:user:')
+const usersOwnRule = (rule: SourcedRule) => rule.ref.startsWith('rule:') || rule.ref.startsWith('inherited:user:')
 
-/** Whether a rule is one the user keeps in Seti, global or the agent's own. */
-const storedRule = (ref: string) => ref.startsWith('rule:')
+const STORED = /^rule:(\d+)$/
 
 const claudeCall = (call: { tool: string; input: Record<string, unknown>; id: string }) =>
   policyCall(claudeToolCall(call.id, call.tool, call.input))
 
 /** How the agent's rules alone decide a call, no classifier; `keeps` picks the allows it reads. */
-async function decidedByRules(task: Task, call: PolicyCall, keeps: (ref: string) => boolean = () => true) {
+async function decidedByRules(task: Task, call: PolicyCall, keeps: (rule: SourcedRule) => boolean = () => true) {
   const all = sourcedRules(await ruleSources(task))
-  const rules = all.filter((rule) => rule.behavior !== 'allow' || keeps(rule.ref))
+  const rules = all.filter((rule) => rule.behavior !== 'allow' || keeps(rule))
   const ctx = {
     mode: 'ask' as const,
     rules,
@@ -119,18 +118,19 @@ export async function userRuleAllowsCall(task: Task, call: PolicyCall): Promise<
 }
 
 /**
- * The text of the Allow rule the user keeps in Seti that lets a Claude Code tool call run, as
- * Seti reads it, or null: deny, review and ask rules of every source still win, as for the call.
+ * The id of the Allow rule the user keeps in Seti, global or the agent's own, that names exactly
+ * this Claude Code tool and lets the call run, as Seti reads it, or null. A rule for a whole
+ * server never counts, and deny, review and ask rules of every source still win, as for the call.
  */
 export async function storedRuleAllowing(
   task: Task,
   call: { tool: string; input: Record<string, unknown>; id: string },
-): Promise<string | null> {
-  const { rules, decision } = await decidedByRules(task, claudeCall(call), storedRule)
-  if (decision.verdict !== 'allow' || decision.step !== 'allow-rule') {
-    return null
-  }
-  return rules.find((one) => one.ref === decision.rule && storedRule(one.ref))?.text ?? null
+): Promise<number | null> {
+  const exact = (rule: SourcedRule) => STORED.test(rule.ref) && rule.text === call.tool
+  const { decision } = await decidedByRules(task, claudeCall(call), exact)
+  const id =
+    decision.verdict === 'allow' && decision.step === 'allow-rule' ? STORED.exec(decision.rule ?? '')?.[1] : null
+  return id === null || id === undefined ? null : Number(id)
 }
 
 /** Whether an allow rule of the user's own lets a Claude Code tool call run unasked. */
