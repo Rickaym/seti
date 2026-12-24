@@ -10,6 +10,7 @@ import {
 } from '@seti/shared'
 import { SETI_HOME } from './config.js'
 import { errorText } from './error-text.js'
+import { appToken } from './github-app-sign-in.js'
 import { githubTokens, secret, secrets } from './secrets.js'
 
 /** The env file that held the agent token before the secret store; imported once at startup. */
@@ -43,7 +44,7 @@ export async function importAgentTokenFile(file: string = LEGACY_AGENT_TOKEN_FIL
   }
 }
 
-/** Changes when a profile's GitHub token is set or cleared, so its sessions restart. */
+/** Changes when a profile's GitHub token or App is set or cleared, so its sessions restart. */
 export const agentTokenStamp = async (profileId: string = DEFAULT_PROFILE_ID) => githubTokens(profileId).stamp()
 
 async function openToken(name: StoredSecretName): Promise<string | null> {
@@ -59,17 +60,25 @@ async function openToken(name: StoredSecretName): Promise<string | null> {
 export const tokenOwner = (task: Pick<Task, 'repos'>) => task.repos[0]?.slug.split('/')[0] ?? null
 
 /**
- * The fine-grained token the egress proxy puts on sandboxed agents' GitHub requests, never the gh
- * login's: the profile's token for the owner when it has one, else its default; null when neither
- * opens. A profile never falls back to another profile's tokens.
+ * The sign-in the egress proxy puts on sandboxed agents' GitHub requests, never the gh login's:
+ * the profile's token for the owner, else its GitHub App's installation token when the App is
+ * installed on that owner, else its default token; null when none opens. Only an owner the
+ * request itself names (`named`) may use the App, since an App is not a user. A profile never
+ * falls back to another profile's sign-in.
  */
-export async function agentToken(profileId: string, owner: string | null = null): Promise<string | null> {
+export async function agentToken(
+  profileId: string,
+  owner: string | null = null,
+  named: boolean = owner !== null,
+): Promise<string | null> {
   const { names } = githubTokens(profileId)
-  const own = owner !== null && isGitHubOwner(owner) ? await openToken(names.owner(owner)) : null
-  return own ?? openToken(names.token)
+  const valid = owner !== null && isGitHubOwner(owner) ? owner : null
+  const own = valid === null ? null : await openToken(names.owner(valid))
+  const app = own === null && valid !== null && named ? await appToken(profileId, valid) : null
+  return own ?? app ?? openToken(names.token)
 }
 
-/** Whether the Default profile has a GitHub token; one that will not open still counts as set. */
+/** Whether the Default profile has a GitHub token or App; one that will not open still counts. */
 export async function githubTokenMode(): Promise<GitHubTokenMode> {
   return (await agentTokenStamp()) === null ? 'none' : 'agent'
 }

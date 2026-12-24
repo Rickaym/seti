@@ -208,7 +208,7 @@ describe('what would change in the sandbox, with its fix', () => {
     expect(without.map((item) => item.key)).toEqual(logins.map((login) => `login:${login.name}`))
     expect(without.every((item) => item.lever.kind === 'page')).toBe(true)
     expect(fixOf(without, 'login:gh')?.fix).toBe('A GitHub token in its credential, which gh and git use')
-    const github: GitHubOutcome = { state: 'set', default: true, owners: [] }
+    const github: GitHubOutcome = { state: 'set', default: true, owners: [], app: false }
     const aws = { state: 'on', role: 'arn:aws:iam::1:role/r', region: 'eu-central-1' } as const
     const covered = movingItems(facts({ tallies: logins, github, aws }))
     expect(covered.map((item) => item.key)).toEqual(['login:gcloud', 'login:ssh_keys', 'login:secrets'])

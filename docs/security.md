@@ -260,6 +260,7 @@ value that changed since it was read (CFG-5).
 | Deepgram, ElevenLabs and TURN keys | key files `deepgram-api-key` and so on | `seti-ea.service`           |
 | Tunnel token                       | key file `tunnel-token`                | `cloudflared.service`       |
 | GitHub tokens for agents           | sealed rows per credential and owner   | the egress proxy            |
+| GitHub App keys for agents         | sealed row per credential              | `seti.service`              |
 | Claude long-lived token            | sealed row                             | the egress proxy            |
 | SSH private keys for agents        | sealed rows                            | each agent's ssh-agent      |
 | SSH host passwords                 | sealed rows per host                   | each password host's master |
@@ -544,6 +545,29 @@ Response bodies are not scrubbed. The proxy does not mask an echo of the value i
 because a mask catches only an exact copy: a host that escapes, encodes, compresses or splits the
 value would pass it anyway, and masking would mean holding and rewriting every response from the
 host. Treat a host with Body on as able to show the value to the agent if it echoes its input.
+
+## GitHub App sign-in
+
+A credential can sign its agents in to GitHub as a GitHub App instead of, or beside, its
+fine-grained tokens ([SEC-22](protocol.md#8-secrets-and-connections)). You make the App on GitHub,
+install it on the users and organizations its agents work in, and give Seti its client id and
+private key file in Settings, Credentials. Seti keeps the key sealed in the secret store and checks
+it with GitHub before it stores it. Only you set, clear or test the App: the EA, agents, mods and
+paired devices are refused, and an agent cannot propose one with `request_change`.
+
+The key never leaves `seti.service`. For each GitHub request whose owner has no token of its own,
+Seti signs a short JWT with the key, finds the App's installation on that owner and mints a
+one-hour installation token, which the egress proxy puts on the request as it does a personal
+token ([SEC-23](protocol.md#8-secrets-and-connections)). A node or a sandbox gets only that token,
+which is less than a personal token gives it. Tokens and JWTs live in memory only; after a restart
+Seti mints new ones. A request that names no owner, such as `GET /user`, never gets the App.
+
+The agent then acts as the App's bot account, so its comments, reviews and pushes show as
+`name[bot]`, and the App's own permissions are the limit of what it can do. Your `GitHub(kind)`
+rules, merge and destructive holds and their audit read the request, not who signs it, so they
+apply the same way. The proxy's branch check reads branch protection with the App's token, so give
+the App Contents read beside Metadata read. An owner's own token wins over the App, and the App
+wins over the default token; to have agents act only as the App, clear the credential's tokens.
 
 ## Writes from processes an agent starts
 
@@ -1821,7 +1845,9 @@ them holds a backup's contents or a credential.
 - A provider key or the tunnel token: replace its file and restart the unit that loads it. The
   EA's provider key saved in Settings, EA: type the new one in its Key box and Save.
 - A Claude token: set it again in Settings, Credentials. A GitHub token: set it again in its
-  credential in Settings, Credentials. A connection's value: set it again in Settings, Connections.
+  credential in Settings, Credentials. A GitHub App key: generate a new one in the App's settings
+  on GitHub, set the App again in its credential, then delete the old key on GitHub. A connection's
+  value: set it again in Settings, Connections.
 - A webhook secret: Rotate in Settings, Channels; the old secret stops working at once.
 - The secret store key: replace the file, then set every token and rotate every webhook again.
   Seti does not re-seal old values. It makes a new push key pair, so turn Push on again on each

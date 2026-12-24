@@ -1832,7 +1832,8 @@ interrupted only for that.
   in the value-free grant (NODE-8). Response bodies are not scrubbed.
 - EGR-7: A header "added by the proxy" is set from its template on every request to the
   connection's hosts, first matching rule winning. The code-host token is the credential's one for
-  the owner named, else its default, never another credential's; minted tokens are cached until
+  the owner named, else its GitHub App's installation token when the App is installed on that
+  owner (SEC-23), else its default, never another credential's; minted tokens are cached until
   near expiry and renewed on 401. When a rule has no value for a request, the agent's own header
   passes only if the agent's allowlist names the host; otherwise it is dropped.
 - EGR-10: Cloud credentials are short-lived, from the credential's role, served by the proxy,
@@ -3071,10 +3072,11 @@ connections to one; NET-5 says how its reach shows that.
 
 ## 8. Secrets and connections
 
-- SEC-1: A credential bundles code-host tokens (default and per owner), a cloud role, SSH hosts,
-  network hosts (NET-4) and connections; one built-in default exists. Credentials apply to
-  sandboxed agents, and to an unsandboxed agent with Seti's proxy on for what it sends through the
-  proxy (SBX-21). A new connection is in no credential until switched on per credential.
+- SEC-1: A credential bundles code-host tokens (default and per owner), at most one GitHub App
+  (SEC-22), a cloud role, SSH hosts, network hosts (NET-4) and connections; one built-in default
+  exists. Credentials apply to sandboxed agents, and to an unsandboxed agent with Seti's proxy on
+  for what it sends through the proxy (SBX-21). A new connection is in no credential until switched
+  on per credential.
 - SEC-2: Connection: `name`, `kind` (`key`, or the minting `client_credentials`,
   `refresh_token`, `jwt_bearer`), `env`, `hosts` (at most 20), `header {name, template}`, mint
   settings, value slots (set or unset only). `env` MUST NOT be a variable the control room or
@@ -3144,6 +3146,25 @@ connections to one; NET-5 says how its reach shows that.
   passwords; secret-named `curl -H` headers. Transcript rows and permission requests stored before
   a rule existed MUST be re-scrubbed once, resuming after a restart, with a log of counts only.
   Audit events MUST keep their sealed text.
+- SEC-22: A credential MAY hold one GitHub App: its client id (or App id) and its private key,
+  sealed as one value. Only the user sets, clears or tests it; the EA, agents' Seti tools, mods and
+  paired devices MUST be refused, and `request_change` cannot carry it. Setting it MUST first sign
+  in as the App and MUST be refused (400) with GitHub's reason, storing nothing, when GitHub
+  refuses the key. Setting and clearing are audited as `system.secret_set` and
+  `system.secret_cleared` with the credential's name and the client id, never the key, and change
+  the credential's stamp, so its agents' sessions restart as for a token. Deleting the credential
+  removes its App. Reads show whether an App is set, its client id, its name and bot login, the
+  owners it is installed on, its permissions, its last error and when it was set and checked,
+  never a value.
+- SEC-23: For a request that names an owner with no token of its own, the control plane signs a
+  JWT with the App's key (RS256, at most ten minutes long), finds the App's installation on that
+  owner (cached ten minutes, a miss included) and mints an installation token, cached until a
+  tenth of its life (at most five minutes) before it expires, one mint per installation at a time.
+  The key and the JWT never leave the control plane; a node's proxy receives only the installation
+  token. A request that names no owner never uses the App. When the App is not installed on the
+  owner or GitHub refuses, the request gets the credential's default token, else none, and the
+  reason, without the key, the JWT or a token and cut to 300 characters, becomes the App's last
+  error.
 
 ## 9. Shared tools
 

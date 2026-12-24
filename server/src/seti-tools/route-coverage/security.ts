@@ -71,6 +71,12 @@ export const SECURITY_ROUTES: CoverageTable = {
     "Remove an owner's GitHub token. Secret value",
   ),
   'PUT /api/credentials/profiles/:id/github/:owner': user('security', "Set an owner's GitHub token. Secret value"),
+  'PUT /api/credentials/profiles/:id/github-app': user('security', "Set a credential's GitHub App. Secret value"),
+  'DELETE /api/credentials/profiles/:id/github-app': user('security', "Remove a credential's GitHub App. Secret value"),
+  'POST /api/credentials/profiles/:id/github-app/test': user(
+    'security',
+    "Sign in as a credential's GitHub App. Credential",
+  ),
   'POST /api/credentials/profiles/:id/hosts': user('security', 'Add a host to a credential. Allowed hosts'),
   'DELETE /api/credentials/profiles/:id/hosts/:host': user(
     'security',

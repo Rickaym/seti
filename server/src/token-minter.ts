@@ -49,14 +49,15 @@ const ERROR_MAX = 300
 const HEADER_SAFE = /^[\x21-\x7E]+$/
 
 /** How early a token is replaced: a tenth of its life, at most five minutes. */
-const marginOf = (token: MintedToken) => Math.min(MAX_MARGIN_MS, (token.expiresAt - token.mintedAt) / 10)
+export const marginOf = (token: Pick<MintedToken, 'mintedAt' | 'expiresAt'>) =>
+  Math.min(MAX_MARGIN_MS, (token.expiresAt - token.mintedAt) / 10)
 
 type Json = Record<string, unknown>
 
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 /** Replaces each known secret in a message, so a provider echoing one cannot leak it. */
-function redact(message: string, secrets: readonly string[]): string {
+export function redact(message: string, secrets: readonly string[]): string {
   const cleaned = secrets
     .filter((value) => value.length >= 6)
     .reduce((out, value) => out.split(value).join('[redacted]'), message)
