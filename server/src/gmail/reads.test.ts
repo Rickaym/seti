@@ -1,6 +1,7 @@
 import type { RuntimeEvent } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { forgetGmailReads, newestInThread, noteGmailReads, seenMessage } from './reads.js'
+import { TEXT_KEPT } from './excerpt.js'
+import { forgetGmailReads, newestInThread, noteGmailReads, seenMessage, TEXT_BUDGET } from './reads.js'
 
 const started = (callId: string, tool: string, server = 'gmail'): RuntimeEvent =>
   ({
@@ -47,10 +48,10 @@ describe('noteGmailReads', () => {
   })
 
   it("keeps the start of each message's text, redacted and cut, by body priority over the snippet", () => {
-    const secret = `password: ${'k'.repeat(590)}horse-battery-staple`
+    const secret = `password: ${'k'.repeat(TEXT_KEPT - 10)}horse-battery-staple`
     const thread = {
       messages: [
-        { id: 'm1', subject: 'Plan', sender: 'bo@example.com', plaintextBody: `Line one\n${'x'.repeat(900)}` },
+        { id: 'm1', subject: 'Plan', sender: 'bo@example.com', plaintextBody: `Line one\n${'x'.repeat(TEXT_KEPT)}` },
         { id: 'm2', subject: 'Plan', sender: 'cy@example.com', snippet: 'Tom &amp; Ann&#39;s list' },
         { id: 'm3', subject: 'Plan', sender: 'di@example.com', body: 'Intro <b>bold</b> text', snippet: 'Preheader' },
         { id: 'm4', subject: 'Plan', sender: 'ed@example.com', body: 'Body wins', plaintextBody: 'Plain wins' },
@@ -60,13 +61,30 @@ describe('noteGmailReads', () => {
     }
     noteGmailReads('t4', [started('e', 'get_thread'), ended('e', JSON.stringify(thread))])
     const excerpt = (id: string) => seenMessage('t4', 'gmail', id)?.excerpt
-    expect(excerpt('m1')?.text).toHaveLength(600)
+    expect(excerpt('m1')?.text).toHaveLength(TEXT_KEPT)
+    expect(excerpt('m1')).toMatchObject({ cut: true })
     expect(excerpt('m1')?.text.startsWith('Line one\n')).toBe(true)
-    expect(excerpt('m2')).toEqual({ text: "Tom & Ann's list", hid: false })
+    expect(excerpt('m2')).toEqual({ text: "Tom & Ann's list", hid: false, cut: false })
     expect(excerpt('m3')?.text).toBe('Intro bold text')
     expect(excerpt('m4')?.text).toBe('Plain wins')
     expect(excerpt('m5')?.text).not.toContain('kkkk')
-    expect(excerpt('m6')).toEqual({ text: 'Hi there', hid: true })
+    expect(excerpt('m6')).toEqual({ text: 'Hi there', hid: true, cut: false })
+  })
+
+  it('keeps at most its text budget of message text a turn, dropping the oldest messages first', () => {
+    const count = Math.ceil(TEXT_BUDGET / TEXT_KEPT) + 5
+    const messages = Array.from({ length: count }, (_, i) => ({
+      id: `b${String(i)}`,
+      subject: 'Plan',
+      from: 'bo@example.com',
+      plaintextBody: 'z'.repeat(TEXT_KEPT),
+    }))
+    noteGmailReads('t6', [started('g', 'get_thread'), ended('g', JSON.stringify({ messages }))])
+    const kept = messages.filter((one) => seenMessage('t6', 'gmail', one.id) !== null)
+    expect(kept.length * TEXT_KEPT).toBeLessThanOrEqual(TEXT_BUDGET)
+    expect(seenMessage('t6', 'gmail', 'b0')).toBeNull()
+    expect(seenMessage('t6', 'gmail', `b${String(count - 1)}`)).not.toBeNull()
+    forgetGmailReads('t6')
   })
 
   it("finds a thread's newest message by date, and forgets a task's reads on demand", () => {

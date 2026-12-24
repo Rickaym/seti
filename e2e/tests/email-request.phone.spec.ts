@@ -58,7 +58,7 @@ test("on a phone a reply's thread shows by subject in the bar, the sheet and the
   await page.goto('/#settings')
   const { task, card } = await askedAfter(page, request, THREAD_REPLY)
   await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(card.getByTestId('replying-from')).toHaveText('bo@example.com, Mon, 1 Dec 2026')
+  await expect(card.getByTestId('replying-meta')).toHaveText('Replying to bo@example.com, Mon, 1 Dec 2026')
   await expectFitsPhone(page, 'a reply notification')
   await card.screenshot({ path: test.info().outputPath('reply-sheet.png') })
   await page.keyboard.press('Escape')

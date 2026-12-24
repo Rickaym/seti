@@ -183,22 +183,22 @@ describe('replies, forwards and drafts', () => {
     })
   })
 
-  it('shows the message a reply answers in its own block, and does not repeat it in the note', () => {
+  it('shows the message a reply answers in its own block, and repeats neither the note nor the sender', () => {
     const read = {
       message: () => ({
         subject: 'Re: Quarterly numbers',
         from: 'Bo Lin <bo@example.com>',
         date: 'Mon, 1 Dec 2026',
         thread: 't1',
-        excerpt: { text: 'Can you send the totals?\n\n> earlier text', hid: false },
+        excerpt: { text: 'Can you send the totals?\n\n> earlier text', hid: false, cut: false },
       }),
     }
     const plain = words('reply', { messageId: 'm1', body: 'Here they are.' }, read)
     expect(plain?.replying).toEqual({
       kind: 'reply',
       where: 'Quarterly numbers',
-      from: 'bo@example.com ("Bo Lin")',
-      fromHint: null,
+      from: 'Bo Lin',
+      fromHint: 'bo@example.com',
       at: 'Mon, 1 Dec 2026',
       excerpt: 'Can you send the totals?',
       cut: false,
@@ -206,9 +206,17 @@ describe('replies, forwards and drafts', () => {
     expect(plain?.note).toBe('In reply to bo@example.com ("Bo Lin"), dated "Mon, 1 Dec 2026"')
     expect(plain === null ? 'none' : plainFacts(plain)).toBeNull()
     const into = words('send_message', { replyThreadId: 't1', to: ['bo@example.com'], body: 'Hi' }, read)
-    expect(into?.replying).toMatchObject({ where: 'Quarterly numbers', excerpt: 'Can you send the totals?' })
-    const draft = words('create_draft', { replyToMessageId: 'm1', to: ['bo@example.com'], body: 'Hi' }, read)
-    expect(draft?.replying?.from).toBe('bo@example.com ("Bo Lin")')
+    expect(into?.replying).toMatchObject({
+      where: 'Quarterly numbers',
+      from: 'Bo Lin',
+      excerpt: 'Can you send the totals?',
+    })
+    const draft = words(
+      'create_draft',
+      { replyToMessageId: 'm1', to: ['cy@example.com'], cc: ['bo@example.com'], body: 'Hi' },
+      read,
+    )
+    expect(draft?.replying).toMatchObject({ from: 'bo@example.com ("Bo Lin")', fromHint: null })
   })
 
   it('answers a thread at its newest message the reads placed in it, and flags hidden text', () => {
@@ -217,17 +225,17 @@ describe('replies, forwards and drafts', () => {
       from,
       date: null,
       thread: 't1',
-      excerpt: { text, hid: text.includes('\u200B') },
+      excerpt: { text, hid: text.includes('\u200B'), cut: false },
     })
     const look = {
       message: () => message('bo@example.com', 'first message'),
       newest: () => message('cy@example.com', 'latest\u200B message'),
     }
     const into = words('send_message', { replyThreadId: 't1', to: ['cy@example.com'], body: 'Hi' }, look)
-    expect(into?.replying).toMatchObject({ from: 'cy@example.com', excerpt: 'latest message' })
+    expect(into?.replying).toMatchObject({ from: null, excerpt: 'latest message' })
     expect(into?.note).toContain('Hidden characters removed here')
     expect(into).toMatchObject({ warn: true, quick: false })
-    const named = words('send_message', { replyToMessageId: 'm1', to: ['bo@example.com'], body: 'Hi' }, look)
+    const named = words('send_message', { replyToMessageId: 'm1', to: ['dy@example.com'], body: 'Hi' }, look)
     expect(named?.replying?.from).toBe('bo@example.com')
   })
 

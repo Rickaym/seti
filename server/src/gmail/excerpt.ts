@@ -1,20 +1,21 @@
-import { withoutHidden } from '@seti/shared'
+import { cutBefore, withoutHidden } from '@seti/shared'
 import { readHtml } from '../policy/email-html.js'
 import { redactSecrets } from '../scrub.js'
 
-/** The most of a message's text a read keeps, enough for its excerpt once cleaned. */
-const TEXT_KEPT = 600
+/** The most of a message's text a read keeps: its excerpt's cap, with room for quoted lines. */
+export const TEXT_KEPT = 6000
 /** How much of the text Seti redacts before it cuts, so no secret is cut in half and kept. */
-const REDACTED_SPAN = 8000
+const REDACTED_SPAN = 12_000
 /** The most of an HTML body Seti reads for its visible text. */
 const HTML_READ = 60_000
 const HTML_TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 
-/** The start of a message's text as Seti keeps it, and whether it held hidden characters. */
+/** The start of a message's text as Seti keeps it, whether it held hidden characters or more. */
 export interface SeenText {
   text: string
   hid: boolean
+  cut: boolean
 }
 
 /** The first of `names` the record holds as text, in that order, its keys read in any case. */
@@ -58,5 +59,6 @@ export function seenTextOf(record: Record<string, unknown>): SeenText | null {
     return null
   }
   const shown = withoutHidden(raw.slice(0, REDACTED_SPAN))
-  return { text: redactSecrets(shown.text).slice(0, TEXT_KEPT), hid: shown.hid }
+  const text = redactSecrets(shown.text)
+  return { text: text.slice(0, cutBefore(text, TEXT_KEPT)), hid: shown.hid, cut: text.length > TEXT_KEPT }
 }

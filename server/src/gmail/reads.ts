@@ -6,6 +6,8 @@ import { pickFirst, seenTextOf } from './excerpt.js'
 const READS = new Set(['get_message', 'get_thread', 'search_threads'])
 /** The most messages a task keeps for a turn, over all its servers. */
 const KEPT = 200
+/** The most characters of message text a task keeps for a turn, about 600 KB; oldest go first. */
+export const TEXT_BUDGET = 300_000
 
 /** Each task's running reads: the call's id, and the server it reads. */
 const reading = new Map<string, Map<string, string>>()
@@ -81,8 +83,13 @@ function keep(taskId: string, server: string, text: string): void {
     messages.delete(keyOf(server, id))
     messages.set(keyOf(server, id), facts)
   }
-  while (messages.size > KEPT) {
-    messages.delete(messages.keys().next().value ?? '')
+  let chars = [...messages.values()].reduce((sum, one) => sum + (one.excerpt?.text.length ?? 0), 0)
+  for (const [key, one] of messages) {
+    if (messages.size <= KEPT && chars <= TEXT_BUDGET) {
+      break
+    }
+    messages.delete(key)
+    chars -= one.excerpt?.text.length ?? 0
   }
   seen.set(taskId, messages)
 }

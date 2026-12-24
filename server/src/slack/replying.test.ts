@@ -59,6 +59,13 @@ describe('the message a Slack reply answers', () => {
     })
   })
 
+  it('keeps every line of a long newest reply, up to the cap', async () => {
+    const lines = Array.from({ length: 8 }, (_, i) => `Step ${String(i + 1)} is done.`)
+    const task = await readerTask(OFFICIAL, [{ ts: '1764000100.000100', lines, from: 'Lee Park' }])
+    const block = await replyingOf(task, { channel_id: CHANNEL, message: 'On it', thread_ts: THREAD })
+    expect(block).toMatchObject({ excerpt: lines.join('\n'), cut: false })
+  })
+
   it('shows the newest reply the read showed as the message it answers', async () => {
     const task = await readerTask(OFFICIAL, [{ ts: '1764000100.000100', lines: ['still red here'], from: 'Lee Park' }])
     expect(await replyingOf(task, { channel_id: CHANNEL, message: 'On it', thread_ts: THREAD })).toMatchObject({
