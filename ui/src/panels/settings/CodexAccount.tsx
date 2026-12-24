@@ -1,12 +1,12 @@
-import type { AccountLimit, CodexStatus } from '@seti/shared'
-import { Check, ExternalLink, LogIn, X } from 'lucide-react'
+import type { CodexStatus } from '@seti/shared'
+import { ExternalLink, LogIn, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiPost } from '@/api'
 import { Button } from '@/components/ui/button'
 import { refreshAccountLimits, reloadAccountLimits, useAccountLimits } from '@/hooks/useAccountLimits'
 import { useBusy } from '@/hooks/useBusy'
 import { refreshRuntimes } from '@/hooks/useRuntimes'
-import { AccountUsage, RefreshLimits } from './AccountUsage'
+import { RefreshLimits } from './AccountUsage'
 import { LoginRow, NameForm } from './LoginsCard'
 import { SettingRow } from './layout'
 
@@ -54,27 +54,7 @@ function DeviceStep({ login }: { login: DeviceLogin | null }) {
   )
 }
 
-function noLogins(host: AccountLimit | undefined, status: CodexStatus) {
-  return host === undefined && (status.logins?.length ?? 0) === 0
-}
-
-function HostRow({ host }: { host: AccountLimit }) {
-  return (
-    <div className="grid gap-1 border-b border-border px-3 py-2.5">
-      <span className="flex items-center gap-2 text-sm font-semibold">
-        {host.label}
-        {host.in_use && (
-          <span className="flex items-center gap-1 text-meta text-success">
-            <Check className="size-3.5" />
-            In use
-          </span>
-        )}
-      </span>
-      <span className="text-muted-foreground">{host.detail} (host login)</span>
-      <AccountUsage name={host.label} loaded account={host} />
-    </div>
-  )
-}
+const noLogins = (status: CodexStatus) => (status.logins?.length ?? 0) === 0
 
 export function CodexAccount({ status }: { status: CodexStatus }) {
   const { data } = useAccountLimits()
@@ -84,8 +64,7 @@ export function CodexAccount({ status }: { status: CodexStatus }) {
   const pending = status.account === 'pending'
   const own = status.settings.program !== null
   const limits = { accounts: data?.accounts.filter((row) => row.runtime === 'codex') ?? [], loaded: data !== undefined }
-  const host = limits.accounts.find((row) => row.key.startsWith('chatgpt:host:'))
-  const empty = noLogins(host, status)
+  const empty = noLogins(status)
   const start = (name: string) =>
     void run(async () => {
       setLogin(await apiPost<DeviceLogin>('/runtimes/codex/login', { name }))
@@ -127,7 +106,6 @@ export function CodexAccount({ status }: { status: CodexStatus }) {
           </Button>
         )}
       </SettingRow>
-      {host !== undefined && <HostRow host={host} />}
       {status.logins?.map((row) => (
         <LoginRow
           key={row.id}

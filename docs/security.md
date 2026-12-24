@@ -913,12 +913,8 @@ adds its token only to requests to the ChatGPT Codex Responses endpoint. A sandb
 that account's allowance. It receives a placeholder and no mounted login file. Removing the
 account in Seti disables future proxy requests for that login. Manage provider sessions separately.
 
-The older host login has different security properties. If you sign in with `CODEX_HOME=~/.seti/codex-chatgpt codex login --device-auth`, each Codex agent
-without a managed login or custom endpoint runs on your ChatGPT plan instead. That sign-in file is mounted writable
-in each Codex agent's sandbox, so Codex can store the tokens it refreshes, and any Codex agent can
-read or copy those tokens: treat it as handing your ChatGPT account to every Codex agent. While
-the file exists, each Codex agent's proxy also lets `chatgpt.com` and `auth.openai.com` through,
-and no other agent's does. Use a sign-in made only for Seti, and delete the file to stop.
+Codex agents never get a sign-in file: a credential runs Codex on its assigned ChatGPT account, the
+Default credential on the account selected in Settings, Runtimes, or on an OpenAI key.
 
 ## Custom model endpoints
 

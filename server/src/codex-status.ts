@@ -11,7 +11,6 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { signingIn } from './codex-account.js'
-import { codexChatgptLogin } from './codex-chatgpt.js'
 import { redecideWaitingCodexCalls } from './codex-decide.js'
 import { copyState, followSettings, installCodex, type CodexInstallFailure } from './codex-install.js'
 import { activeCodexLogin, loginNames } from './codex-logins.js'
@@ -84,11 +83,7 @@ export async function codexStatus(): Promise<CodexStatus> {
   const activeLogin = await activeCodexLogin(DEFAULT_PROFILE_ID)
   const account = activeLogin === null ? 'disconnected' : 'connected'
   const ready =
-    (activeLogin !== null && settings.program === null) ||
-    keyed.includes(DEFAULT_PROFILE_ID) ||
-    codexChatgptLogin() !== null
-      ? 'ready'
-      : 'no_key'
+    (activeLogin !== null && settings.program === null) || keyed.includes(DEFAULT_PROFILE_ID) ? 'ready' : 'no_key'
   return {
     state: now.state === 'runs' ? ready : now.state,
     failure: now.state === 'failed' ? now.failure : null,
@@ -183,9 +178,7 @@ export async function requireRuntime(runtime: StoredRuntime, profileId: string, 
     throw new HttpError(409, whyNot(now))
   }
   const keyless =
-    (settings.program === null && (await activeCodexLogin(profileId)) !== null) ||
-    customEndpointName(model) !== null ||
-    codexChatgptLogin() !== null
+    (settings.program === null && (await activeCodexLogin(profileId)) !== null) || customEndpointName(model) !== null
   if (!keyless && !(await credentialHasKey(providerOf('codex'), profileId))) {
     throw new HttpError(409, missingCodexKey(profileId, settings.program === null))
   }

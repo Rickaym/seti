@@ -808,18 +808,10 @@ describe("a Codex agent's mounts", () => {
     expect(find(codexLocks(bare), skills)).toEqual([])
   })
 
-  it("give Codex the user's ChatGPT sign-in, writable for its refreshed tokens, only once they made one", () => {
+  it('never show Codex a sign-in file: its own stays empty and read-only', () => {
     const auth = path.join(home, '.codex', 'auth.json')
-    expect(find(codexLocks(layout({ codex: true }), undefined, null), auth)).toEqual([
+    expect(find(codexLocks(layout({ codex: true })), auth)).toEqual([
       { kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest: auth },
-    ])
-    const login = path.join(make(root, 'codex-chatgpt'), 'auth.json')
-    touch(login, '{}')
-    expect(find(codexLocks(layout({ codex: true, managedLogin: true }), undefined, login), auth)).toEqual([
-      { kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest: auth },
-    ])
-    expect(find(codexLocks(layout({ codex: true }), undefined, login), auth)).toEqual([
-      { kind: 'bind', src: login, dest: auth },
     ])
   })
 

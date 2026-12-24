@@ -1538,12 +1538,8 @@ interrupted only for that.
   For a managed ChatGPT login, only the host MAY handle tokens. A grant pins the selected login
   for the default credential on the installed runtime and standard endpoint. The proxy MUST only
   attach the token to a POST to the ChatGPT Codex Responses endpoint. Removing the login MUST
-  stop new requests through that grant. The legacy sign-in file is the one
-  exception, and only by the user's own act: once they sign in with `codex login` into
-  `codex-chatgpt` in Seti's home, each Codex agent without a managed login or custom endpoint gets that sign-in
-  file writable, runs on their ChatGPT plan through Codex's own provider, reaches `chatgpt.com` and
-  `auth.openai.com` through its proxy, and can read its tokens;
-  deleting the file ends it; every other setting and
+  stop new requests through that grant. A sign-in file in Codex's home
+  is never used: an agent runs on a managed login, a key or a custom endpoint; every other setting and
   the command search path are passed on Codex's command line, and the approval policy with every
   resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
   agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude
