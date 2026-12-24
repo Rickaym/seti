@@ -17,7 +17,7 @@ interface AgentTerminalsProps {
   /** The agent whose folder's terminals show first; null shows only the home folder's. */
   task: Pick<Task, 'id' | 'title'> | null
   narrow: boolean
-  /** Puts the bar in the host's own header; without it the bar is a row of its own. */
+  /** Phones put shell controls under the title. Desktop panels use a footer. */
   header?: (bar: ReactNode) => ReactNode
 }
 
@@ -115,16 +115,25 @@ export function AgentTerminals({ task, narrow, header }: AgentTerminalsProps) {
       inline={header !== undefined}
     />
   )
+  const lead = narrow ? bar : undefined
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {header === undefined ? bar : header(bar)}
+      {header === undefined ? bar : header(lead)}
       <div className={cn('relative min-h-0 flex-1', current === null && 'hidden')}>
         {current !== null && (
           <KeptTerminalView key={current.id} tab={{ id: current.id, taskId: current.task }} softKeys={narrow} />
         )}
       </div>
       {current === null && (
-        <p className="p-4 text-sm text-muted-foreground">No terminal is open. New terminal starts one.</p>
+        <p className="flex-1 p-4 text-sm text-muted-foreground">No terminal is open. New terminal starts one.</p>
+      )}
+      {header !== undefined && !narrow && (
+        <div
+          data-slot="terminal-controls"
+          className="flex h-11 shrink-0 items-center border-t border-border bg-card/40 px-2"
+        >
+          {bar}
+        </div>
       )}
     </div>
   )

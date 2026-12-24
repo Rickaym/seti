@@ -1,5 +1,5 @@
 import { FILES_TREE_ROOT, type FileListing, type FileRoot, type FileSort, type RecentFiles } from '@seti/shared'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useContext, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { isFindShortcut } from '@/components/shortcuts/find'
 import { mayLeave } from '@/lib/leave-guard'
@@ -20,6 +20,8 @@ import { filesPath, parentOf, type FileTarget } from '@/panels/files/files-api'
 import { storedShowSetiFiles, storeShowSetiFiles } from '@/panels/files/seti-files'
 import { firstPick, useFileSearch, type SearchPick } from '@/panels/files/useFileSearch'
 import { useFileWatch } from '@/panels/files/useFileWatch'
+import { BranchFooter, ChangedFiles, FileDiffButton } from './FileChanges'
+import { PanelChanges } from './panel-changes'
 
 const RECENT_LIMIT = 100
 const RECENT_POLL_MS = 15_000
@@ -107,26 +109,7 @@ function useListing({ taskId, place, sort, dotfiles, setiFiles, showing }: Listi
   return { ...state, refresh }
 }
 
-interface FilesPanelProps {
-  taskId: string
-  request: FilesRequest
-  /** An archived agent's files are shown but not saved. */
-  readOnly: boolean
-  /** Closes Files from its own bar; none where the frame around it has its own close. */
-  onClose?: (() => void) | undefined
-}
-
-/** The agent's files: what changed lately or a folder of one of its roots, and one open file. */
-export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelProps) {
-  const [roots, setRoots] = useState<FileRoot[]>([])
-  const [place, setPlace] = useState<Place>(() => placeOf(request.target))
-  const [open, setOpen] = useState<OpenFile | null>(() => fileOf(request.target))
-  const [sort, setSort] = useState<FileSort>('recent')
-  const [dotfiles, setDotfiles] = useState(false)
-  const [setiFiles, setSetiFiles] = useState(storedShowSetiFiles)
-  const [naming, setNaming] = useState<NewFileKind | null>(null)
-  const [refreshes, setRefreshes] = useState(0)
-  const listing = useListing({ taskId, place, sort, dotfiles, setiFiles, showing: open === null })
+function usePanelSearch(taskId: string, dotfiles: boolean, setiFiles: boolean) {
   const search = useFileSearch(taskId, { dotfiles, setiFiles })
   const [resultsShown, setResultsShown] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -167,6 +150,43 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     }
   }, [openSearch])
 
+  return { search, section, field, openSearch, closeSearch, showResults, setResultsShown, searching, setSearching }
+}
+
+function fileViews(open: OpenFile | null, results: boolean, changed: boolean) {
+  const browsing = open === null && !results
+  return {
+    browsing,
+    listing: browsing && !changed,
+    changes: browsing && changed,
+    seen: open === null || open.creating ? null : open.target,
+  }
+}
+
+interface FilesPanelProps {
+  taskId: string
+  request: FilesRequest
+  /** An archived agent's files are shown but not saved. */
+  readOnly: boolean
+  /** Closes Files from its own bar; none where the frame around it has its own close. */
+  onClose?: (() => void) | undefined
+}
+
+/** The agent's files: what changed lately or a folder of one of its roots, and one open file. */
+export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelProps) {
+  const panel = useContext(PanelChanges)
+  const [changed, setChanged] = useState(false)
+  const [roots, setRoots] = useState<FileRoot[]>([])
+  const [place, setPlace] = useState<Place>(() => placeOf(request.target))
+  const [open, setOpen] = useState<OpenFile | null>(() => fileOf(request.target))
+  const [sort, setSort] = useState<FileSort>('recent')
+  const [dotfiles, setDotfiles] = useState(false)
+  const [setiFiles, setSetiFiles] = useState(storedShowSetiFiles)
+  const [naming, setNaming] = useState<NewFileKind | null>(null)
+  const [refreshes, setRefreshes] = useState(0)
+  const listing = useListing({ taskId, place, sort, dotfiles, setiFiles, showing: open === null })
+  const { search, section, field, openSearch, closeSearch, showResults, setResultsShown, searching, setSearching } =
+    usePanelSearch(taskId, dotfiles, setiFiles)
   useEffect(() => {
     apiGet<FileRoot[]>(filesPath(taskId, 'roots')).then(setRoots, (e: unknown) => {
       toast.error(errorText(e))
@@ -176,6 +196,9 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
   const go = async (next: Place, file: OpenFile | null): Promise<boolean> => {
     if (!(await mayLeave())) {
       return false
+    }
+    if (next !== place) {
+      setChanged(false)
     }
     setNaming(null)
     setResultsShown(false)
@@ -195,7 +218,8 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     }
   }, [request])
 
-  useSeenWhileOpen(taskId, open === null || open.creating ? null : open.target)
+  const views = fileViews(open, showResults, changed)
+  useSeenWhileOpen(taskId, views.seen)
 
   const root = roots.find((entry) => entry.id === place.root)
   const writableRoot = (id: string) => !readOnly && roots.find((entry) => entry.id === id)?.writable === true
@@ -231,6 +255,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     />
   )
   const results = showResults ? <SearchResults search={search} roots={roots} onPick={pick} /> : null
+
   const view = {
     sort,
     dotfiles,
@@ -255,11 +280,18 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
         <>
           {searchBar}
           <FilesToolbar
+            changed={changed}
+            onChanged={() => {
+              setNaming(null)
+              setChanged(true)
+              closeSearch()
+              panel?.state.refresh()
+            }}
             roots={roots}
             root={place.root}
             view={view}
             searching={searching}
-            newFile={place.root !== RECENT && writableRoot(place.root) && <NewFileButton onPick={setNaming} />}
+            newFile={writableRoot(place.root) && <NewFileButton onPick={setNaming} />}
             onRoot={(next) => void go({ root: next, dir: '' }, null)}
             onSearch={(show) => {
               if (show) {
@@ -269,24 +301,28 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
               }
             }}
             onRefresh={() => {
+              panel?.state.refresh()
               listing.refresh()
               setRefreshes((n) => n + 1)
             }}
             onClose={onClose}
           />
-          {results === null && <PinnedFiles taskId={taskId} onOpen={openEntry} />}
-          <Breadcrumb
-            root={root}
-            dir={place.dir}
-            onGo={(dir) => {
-              void go({ root: place.root, dir }, null).then(() => {
-                if (dir === '') {
-                  // The folder row leaves at the top, so keep focus in the panel rather than on body.
-                  section.current?.focus()
-                }
-              })
-            }}
-          />
+          {views.listing && <PinnedFiles taskId={taskId} onOpen={openEntry} />}
+          {!changed && (
+            <Breadcrumb
+              root={root}
+              dir={place.dir}
+              onGo={(dir) => {
+                void go({ root: place.root, dir }, null).then(() => {
+                  if (dir === '') {
+                    // The folder row leaves at the top, so keep focus in the panel rather than on body.
+                    section.current?.focus()
+                  }
+                })
+              }}
+            />
+          )}
+          {views.changes && <ChangedFiles onPick={(target) => void go(place, fileOf(target))} />}
           {naming !== null && (
             <NewFileForm
               extension={naming.extension}
@@ -302,13 +338,13 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
           {results}
         </>
       )}
-      <div className={open === null && results !== null ? 'hidden' : 'contents'}>
+      <div className={showResults && open === null ? 'hidden' : 'contents'}>
         <BrowseBody
           taskId={taskId}
           listing={listing}
           roots={roots}
           place={place.root}
-          hidden={open !== null}
+          hidden={!views.listing}
           tree={{ dotfiles, setiFiles, refreshes }}
           onOpen={openEntry}
         />
@@ -326,7 +362,12 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
               </>
             }
             covered={results !== null}
-            end={<CloseFiles onClose={onClose} />}
+            end={
+              <>
+                <FileDiffButton target={open.target} />
+                <CloseFiles onClose={onClose} />
+              </>
+            }
             onBack={() => void go(place, null)}
             onCreated={() => {
               setOpen({ ...open, creating: false })
@@ -334,6 +375,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
           />
         )}
       </div>
+      {views.browsing && <BranchFooter />}
     </section>
   )
 }

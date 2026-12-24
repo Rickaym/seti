@@ -1,5 +1,5 @@
 import type { Task } from '@seti/shared'
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
+import { useMemo, useState, useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { PANES } from '@/lib/pane-size'
@@ -17,6 +17,7 @@ import { AgentTerminals } from '@/panels/tasks/AgentTerminals'
 import { CloseButton, PanelHeader, PhoneBar } from '@/panels/tasks/PanelHeader'
 import type { AgentPanel as Panel, PanelShown, PanelTab } from '@/panels/tasks/agent-panel'
 import type { TabCounts } from '@/panels/tasks/panel-tabs'
+import { PanelChanges, indexChanges } from '../files/panel-changes'
 
 const LABEL: Record<PanelShown, string> = {
   files: 'Files',
@@ -67,7 +68,9 @@ interface PanelTopProps {
   panel: Panel
   counts: TabCounts
   narrow: boolean
-  /** The shown view's own controls, such as the terminal's tabs. */
+  wide: boolean
+  toggle: () => void
+  /** Phone-only controls below the page bar. */
   lead?: ReactNode
 }
 
@@ -75,7 +78,7 @@ interface PanelTopProps {
  * The panel's one header on a wide screen. On a phone the views sit in the page bar beside the
  * title, and a view's own controls take one row under it.
  */
-function PanelTop({ task, panel, counts, narrow, lead }: PanelTopProps) {
+function PanelTop({ task, panel, counts, narrow, wide, toggle, lead }: PanelTopProps) {
   const { shown } = panel
   const typing = shown === 'terminal' ? 'typing:not-focus-within:hidden' : undefined
   if (narrow) {
@@ -95,7 +98,7 @@ function PanelTop({ task, panel, counts, narrow, lead }: PanelTopProps) {
     )
   }
   return isTab(shown) ? (
-    <PanelHeader panel={panel} counts={counts} lead={lead} name={LABEL[shown]} className={typing} />
+    <PanelHeader panel={panel} counts={counts} wide={wide} toggle={toggle} className={typing} />
   ) : null
 }
 
@@ -173,35 +176,72 @@ function SlotBody({
 export function AgentPanel({ task, panel, files, processes, requests, narrow }: AgentPanelProps) {
   const { shown } = panel
   const escape = useEscapeCloses<HTMLElement>(panel.close)
+  const [wide, setWide] = useState(false)
   const changes = useAgentChanges(task.id, isTab(shown), shown === 'diff')
   const notes = useReview(task.id).draft.notes.length
+  const currentChanges = changes.data?.changes
+  const byPath = useMemo(() => indexChanges(currentChanges), [currentChanges])
   if (shown === null && files.request === null) {
     return null
   }
   const counts = { running: processes.running, changed: changes.data?.changes?.files.length ?? null, notes }
-  const top = (lead?: ReactNode) => <PanelTop task={task} panel={panel} counts={counts} narrow={narrow} lead={lead} />
+  const top = (lead?: ReactNode) => (
+    <PanelTop
+      task={task}
+      panel={panel}
+      counts={counts}
+      narrow={narrow}
+      wide={wide}
+      toggle={() => {
+        setWide(!wide)
+      }}
+      lead={lead}
+    />
+  )
   return (
     <ResizablePane
       spec={PANES.files}
       side="end"
       label="Resize panel"
-      className={cn('flex flex-col border-l border-border bg-background', PHONE, shown === null && 'hidden')}
+      className={cn(
+        'flex flex-col border-l border-border bg-background',
+        PHONE,
+        wide && !narrow && isTab(shown) && 'w-(--pane-max)',
+        shown === null && 'hidden',
+      )}
     >
-      <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
-        {shown !== 'terminal' && top()}
-        <SlotBody
-          task={task}
-          panel={panel}
-          processes={processes}
-          requests={requests}
-          narrow={narrow}
-          changes={changes}
-          header={top}
-        />
-        <div className={cn('min-h-0 flex-1 flex-col', shown === 'files' ? 'flex' : 'hidden')}>
-          <FilesBody taskId={task.id} pane={files} readOnly={false} framed />
-        </div>
-      </section>
+      <PanelChanges
+        value={{
+          byPath,
+          state: changes,
+          openDiff: panel.openDiff,
+          openFile: (target) => {
+            panel.select('files')
+            files.links.open(target)
+          },
+        }}
+      >
+        <section
+          ref={escape}
+          aria-label="Agent panel"
+          data-agent-panel={shown}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {shown !== 'terminal' && top()}
+          <SlotBody
+            task={task}
+            panel={panel}
+            processes={processes}
+            requests={requests}
+            narrow={narrow}
+            changes={changes}
+            header={top}
+          />
+          <div className={cn('min-h-0 flex-1 flex-col', shown === 'files' ? 'flex' : 'hidden')}>
+            <FilesBody taskId={task.id} pane={files} readOnly={false} framed />
+          </div>
+        </section>
+      </PanelChanges>
     </ResizablePane>
   )
 }

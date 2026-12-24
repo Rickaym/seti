@@ -135,7 +135,7 @@ interface AgentTerminalBarProps {
   where: ShellWhere | null
   /** A phone's bar, which folds more of the shown terminal's actions into its menu. */
   narrow: boolean
-  /** Inside a header that draws the row, so the bar adds no edge or padding of its own. */
+  /** Inside a frame that draws the row, so the bar adds no edge or padding of its own. */
   inline?: boolean
   on: TerminalBarActions
 }
@@ -188,6 +188,11 @@ export function AgentTerminalBar(props: AgentTerminalBarProps) {
         {homes.map((terminal) => tab(terminal, HOME_HINT))}
       </div>
       <NewTerminal agent={agent} onNew={on.newHere} onHome={on.newHome} />
+      {inline && !narrow && current !== null && (
+        <span className="ml-auto w-16 shrink-0 truncate text-right text-meta text-muted-foreground" title={where?.cwd}>
+          {where !== null && (where.sandboxed ? 'Sandbox' : 'Host')}
+        </span>
+      )}
       {current !== null && (
         <TerminalActions
           terminal={current}

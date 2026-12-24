@@ -1,5 +1,5 @@
-import { ChevronLeft, Cpu, FileDiff, FolderOpen, SquareTerminal, X } from 'lucide-react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { Maximize2, Minimize2, ChevronLeft, Cpu, GitBranch, FolderOpen, SquareTerminal, X } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
 import { PAGE_TITLE } from '@/components/CalmPageBar'
 import { CountBadge } from '@/components/CountBadge'
 import { Hint } from '@/components/Hint'
@@ -17,9 +17,9 @@ const TAB =
 const BADGE_COARSE = 'pointer-coarse:top-1.5 pointer-coarse:right-1.5 pointer-coarse:translate-x-0'
 
 const VIEWS: readonly { tab: PanelTab; icon: typeof FolderOpen; keys?: string }[] = [
-  { tab: 'files', icon: FolderOpen },
-  { tab: 'diff', icon: FileDiff },
   { tab: 'terminal', icon: SquareTerminal, keys: 'Control+`' },
+  { tab: 'diff', icon: GitBranch },
+  { tab: 'files', icon: FolderOpen },
   { tab: 'processes', icon: Cpu },
 ]
 
@@ -34,7 +34,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
   }
 }
 
-/** Files, Diff, Terminal and Processes as icons; Diff and Processes carry their counts. */
+/** Show labels when the panel has room. Keep counts available at every width. */
 function ViewSwitcher({ panel, counts }: { panel: Panel; counts: TabCounts }) {
   return (
     <div role="tablist" aria-label="Panel tabs" className="flex shrink-0 items-center gap-0.5">
@@ -48,13 +48,20 @@ function ViewSwitcher({ panel, counts }: { panel: Panel; counts: TabCounts }) {
               aria-selected={panel.shown === tab}
               aria-label={name}
               aria-keyshortcuts={keys}
-              className={TAB}
+              className={cn(
+                TAB,
+                '@min-[26rem]/tools:h-10 @min-[26rem]/tools:rounded-none @min-[26rem]/tools:aria-selected:ring-0 @min-[26rem]/tools:aria-selected:shadow-[inset_0_-2px_0_var(--primary)]',
+                tab !== 'processes' && '@min-[26rem]/tools:w-auto @min-[26rem]/tools:gap-1.5 @min-[26rem]/tools:px-3',
+              )}
               onKeyDown={moveFocus}
               onClick={() => {
                 panel.select(tab)
               }}
             >
               <Icon aria-hidden />
+              {tab !== 'processes' && (
+                <span className="hidden text-ui font-medium capitalize @min-[26rem]/tools:inline">{tab}</span>
+              )}
               {tabBadges(tab, counts).map(({ kind, count }) => (
                 <CountBadge
                   key={kind}
@@ -87,29 +94,30 @@ export function CloseButton({ label, onClose }: { label: string; onClose: () => 
 interface PanelHeaderProps {
   panel: Panel
   counts: TabCounts
-  /** The shown view's own controls, such as the terminal's tabs; else the view's name shows. */
-  lead?: ReactNode
-  name: string
+  wide: boolean
+  toggle: () => void
   className?: string | undefined
 }
 
-/** The panel's one header on a wide screen: the view's controls or name, then the views and Close. */
-export function PanelHeader({ panel, counts, lead, name, className }: PanelHeaderProps) {
+export function PanelHeader({ panel, counts, wide, toggle, className }: PanelHeaderProps) {
+  const label = wide ? 'Restore panel width' : 'Expand panel'
   return (
     <div
       data-slot="panel-header"
       className={cn(
-        'flex h-12 shrink-0 items-center gap-1.5 border-b border-border pr-2.5 pl-3 dense:h-10',
-        lead !== undefined && 'pl-2',
+        '@container/tools flex h-12 shrink-0 items-center gap-1 border-b border-border px-2 dense:h-10',
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center">
-        {lead ?? <span className="truncate text-sm font-medium">{name}</span>}
-      </div>
-      {lead !== undefined && <span aria-hidden className="h-5 w-px shrink-0 bg-border" />}
       <ViewSwitcher panel={panel} counts={counts} />
-      <CloseButton label="Close panel" onClose={panel.close} />
+      <div className="ml-auto flex items-center">
+        <Hint text={label}>
+          <Button variant="ghost" size="icon-sm" aria-label={label} onClick={toggle}>
+            {wide ? <Minimize2 /> : <Maximize2 />}
+          </Button>
+        </Hint>
+        <CloseButton label="Close panel" onClose={panel.close} />
+      </div>
     </div>
   )
 }

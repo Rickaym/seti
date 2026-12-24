@@ -99,17 +99,18 @@ const boxOf = async (locator: Locator) => {
   return box
 }
 
-test('with Terminal shown the panel keeps one header, where terminals are added, renamed and closed', async ({
-  page,
-}) => {
+test('with Terminal shown the panel keeps one header and session actions below the shell', async ({ page }) => {
   await page.goto(`/#agents/${await seedIdleAgent(unique('One header'))}`)
   await button(page, 'Terminal').click()
   await expectTab(page, 'Terminal')
   const panel = agentPanel(page)
-  const row = panelHeader(page)
-  for (const view of ['Files', 'Terminal'] as const) {
-    await expect(panelTab(page, view)).toHaveText('')
-  }
+  const row = agentPanel(page).locator('[data-slot=terminal-controls]')
+  await expect(panelHeader(page).getByRole('tab')).toHaveText(['terminal', 'diff', 'files', ''])
+  const initial = await boxOf(panel)
+  await panel.getByRole('button', { name: 'Expand panel' }).click()
+  expect((await boxOf(panel)).width).toBeGreaterThan(initial.width)
+  await panel.getByRole('button', { name: 'Restore panel width' }).click()
+  expect((await boxOf(panel)).width).toBeCloseTo(initial.width, 0)
   await expectHint(page, panelTab(page, 'Terminal'), 'Terminal (Ctrl+`)')
   const resting = await boxOf(row)
   await expect(row.getByRole('button', { name: 'New terminal' })).toBeVisible()
@@ -123,7 +124,7 @@ test('with Terminal shown the panel keeps one header, where terminals are added,
   await expect(screenOf(panel)).toContainText('one-header-4')
   const [shown, screen] = await Promise.all([boxOf(row), boxOf(panel.locator('.xterm'))])
   expect(shown.height, 'the header keeps its height').toBeCloseTo(resting.height, 0)
-  expect(screen.y - (shown.y + shown.height), 'no second row stands under the header').toBeLessThan(24)
+  expect(shown.y).toBeGreaterThanOrEqual(screen.y + screen.height - 1)
 
   await row.getByRole('button', { name: 'More terminal actions' }).click()
   await page.getByRole('menuitem', { name: 'Rename' }).click()
@@ -139,21 +140,21 @@ test('with Terminal shown the panel keeps one header, where terminals are added,
   await expect(terminalTabs(page)).toHaveText(['Home', 'Home 2'])
   await panelTab(page, 'Terminal').focus()
   await page.keyboard.press('ArrowRight')
-  await expect(panelTab(page, 'Processes')).toBeFocused()
+  await expect(panelTab(page, 'Diff')).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(panelTab(page, 'Files')).toBeFocused()
   await page.keyboard.press('Enter')
   await expectTab(page, 'Files')
-  await expect(row.getByText('Files', { exact: true })).toBeVisible()
+  await expect(panelHeader(page).getByText('files', { exact: true })).toBeVisible()
   await expect(row.getByRole('tablist', { name: 'Terminals' })).toHaveCount(0)
 })
 
-test("a narrow panel's header scrolls its many terminals and keeps New and the actions in reach", async ({ page }) => {
+test("a narrow panel's footer scrolls its many terminals and keeps New and the actions in reach", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 })
   await page.goto(`/#agents/${await seedIdleAgent(unique('Many terminals'))}`)
   await button(page, 'Terminal').click()
   await expectTab(page, 'Terminal')
-  const row = panelHeader(page)
+  const row = agentPanel(page).locator('[data-slot=terminal-controls]')
   const resting = await boxOf(row)
   for (let shell = 0; shell < 6; shell += 1) {
     await newShell(page, row, 'Home')
@@ -167,7 +168,7 @@ test("a narrow panel's header scrolls its many terminals and keeps New and the a
   expect(picked.x + picked.width, 'the shown terminal scrolls into view').toBeLessThanOrEqual(tabs.x + tabs.width + 0.5)
   const panel = await boxOf(agentPanel(page))
   for (const name of ['New terminal', 'More terminal actions', 'Close panel']) {
-    const shown = await boxOf(row.getByRole('button', { name }))
+    const shown = await boxOf(agentPanel(page).getByRole('button', { name, exact: true }))
     expect(shown.x + shown.width, name).toBeLessThanOrEqual(panel.x + panel.width + 0.5)
   }
   await page.screenshot({ path: test.info().outputPath('panel-header-overflow.png') })
