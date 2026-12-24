@@ -22,16 +22,16 @@ import { SandboxMcpCard } from './SandboxMcpCard'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const TOKEN_TEXT: Record<GitHubTokenMode, string> = {
-  agent: 'Fine-grained token',
+  agent: 'From Credentials',
   none: 'None',
 }
 
 function tokenHint(status: SandboxStatus): string {
   switch (status.token_mode) {
     case 'agent':
-      return "The GitHub token from Credentials. Agents hold a placeholder; Seti's proxy puts the token on GitHub requests."
+      return "The Default credential's GitHub tokens or GitHub App. Agents hold a placeholder; Seti's proxy signs their GitHub requests."
     case 'none':
-      return 'Agents reach GitHub anonymously. Set a fine-grained GitHub token in Credentials to let them use chosen repos.'
+      return 'Agents reach GitHub anonymously. Set a GitHub token or a GitHub App in Credentials to let them use chosen repos.'
   }
 }
 
@@ -156,7 +156,7 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
           <SettingRow label="Claude access" description={claudeHint(status)}>
             <span className="font-medium">{CLAUDE_TEXT[status.claude_credential]}</span>
           </SettingRow>
-          <SettingRow label="GitHub token" description={tokenHint(status)}>
+          <SettingRow label="GitHub access" description={tokenHint(status)}>
             <span className="font-medium">{TOKEN_TEXT[status.token_mode]}</span>
           </SettingRow>
         </SettingsCard>

@@ -1,19 +1,29 @@
 import fs from 'node:fs'
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import type { AccessDefault, ChannelInfo, ChannelSecret, Task, TaskAccessView, WebhookChannelInfo } from '@seti/shared'
+import type {
+  AccessDefault,
+  ChannelInfo,
+  ChannelSecret,
+  ProfileSummary,
+  Task,
+  TaskAccessView,
+  WebhookChannelInfo,
+} from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from '../access.js'
 import { createApp } from '../app.js'
 import { webhooks } from '../channels/service.js'
 import { hmacHex } from '../channels/signature.js'
 import { tasks } from '../db.js'
+import { githubTokens } from '../secrets.js'
 import { setupKey } from '../session-spec.js'
 import { auditEvents } from '../store/audit.js'
 import { updateTask } from '../task-actions.js'
 import { requireTask } from '../tasks.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { TEST_CLIENT_ID, testAppKey } from '../test-github-app.js'
 import { withBundledMods } from '../test-mods.js'
 
 withBundledMods()
@@ -98,11 +108,21 @@ describe('security settings stay with the user', () => {
     await refused(await sendRaw('DELETE', '/connections/any', undefined, EA))
 
     const created = await data<{ id: string }>(await sendRaw('POST', '/credentials/profiles', { name: 'Work' }, USER))
-    const summaries = await data<{ id: string; name: string }[]>(
-      await sendRaw('GET', '/credential-profiles', undefined, EA),
-    )
+    const key = testAppKey().privateKey
+    await githubTokens(created.id).app.put(JSON.stringify({ client_id: TEST_CLIENT_ID, private_key: key }))
+    const summaries = await data<ProfileSummary[]>(await sendRaw('GET', '/credential-profiles', undefined, EA))
     expect(summaries.map((profile) => profile.name)).toEqual(['Default', 'Work'])
-    expect(JSON.stringify(summaries)).not.toMatch(/rules|aws|github/)
+    for (const { github_app: githubApp, ...rest } of summaries) {
+      expect(JSON.stringify(rest)).not.toMatch(/rules|aws|github|token|owner|client_id|permission|key|fingerprint/)
+      if (githubApp !== null) {
+        expect(new Set(Object.keys(githubApp))).toEqual(new Set(['name', 'bot', 'owners', 'error', 'checked_at']))
+      }
+    }
+    expect(summaries.map((profile) => profile.github_app === null)).toEqual([true, false])
+    const whole = JSON.stringify(summaries)
+    expect(whole).not.toMatch(/rules|aws|token|client_id|permission|private|fingerprint|PRIVATE KEY/)
+    expect(whole).not.toContain(TEST_CLIENT_ID)
+    await githubTokens(created.id).app.clear()
     await idleTask('ea-profile')
     const task = await data<Task>(await sendRaw('PATCH', '/tasks/ea-profile', { profile_id: created.id }, EA))
     expect(task.profile_id).toBe(created.id)

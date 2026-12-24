@@ -12,6 +12,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { messageClamps } from '@/lib/plain-message'
 import { cn } from '@/lib/utils'
+import { ReplyingTo } from './ReplyingTo'
 
 interface MessageProps {
   text: string
@@ -69,7 +70,7 @@ function PlainDetail({ detail }: { detail: string | undefined }) {
 interface Props {
   plain: RequestPlain
   className?: string
-  /** Leave the message out, for a view that shows it on its own. */
+  /** Leave the message and what it answers out, for a view that shows them on its own. */
   bare?: boolean
 }
 
@@ -130,6 +131,7 @@ export function PlainWords({ plain, className, bare = false }: Props) {
           {UNRECOGNISED_NOTE}
         </p>
       )}
+      {!bare && plain.email === null && <ReplyingTo replying={plain.replying} />}
       {!bare && plain.email === null && plain.message !== null && <PlainMessage text={plain.message} />}
     </div>
   )

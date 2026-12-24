@@ -81,10 +81,14 @@ async function connect(
   return { client, stop }
 }
 
+type HostCall = (tool: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<CallToolResult>
+
 /** One session's copy of a host server: its tools, and a call that starts it again after a crash. */
 export interface HostProcess {
   tools: ListToolsResult['tools']
-  call: (tool: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<CallToolResult>
+  call: HostCall
+  /** A call Seti makes for itself: the server's questions meanwhile are declined, and no notes go. */
+  read: HostCall
   close: () => void
 }
 
@@ -110,8 +114,9 @@ export async function startHostProcess(taskId: string, entry: HostEntry): Promis
   let starts = 0
   let closing = false
   let notes: RelayNotes | null = null
+  let reading = 0
   const prepare = (fresh: Client) => {
-    notes = answerServerQuestions(fresh, taskId, entry.name)
+    notes = answerServerQuestions(fresh, taskId, entry.name, () => reading > 0)
   }
   const open = async (): Promise<Client> => {
     starts += 1
@@ -148,20 +153,33 @@ export async function startHostProcess(taskId: string, entry: HostEntry): Promis
     }
     return open().catch((e: unknown) => `The ${entry.name} MCP server on the host did not start again: ${reasonOf(e)}`)
   }
+  const run = async (tool: string, args: Record<string, unknown>, signal: AbortSignal) => {
+    const live = await running()
+    if (typeof live === 'string') {
+      return { result: failed(live), ran: false }
+    }
+    const options = { signal, timeout: CALL_TIMEOUT_MS }
+    try {
+      // The server answered with its own MCP result.
+      const result = (await live.callTool({ name: tool, arguments: args }, undefined, options)) as CallToolResult
+      return { result, ran: true }
+    } catch (e) {
+      return { result: failed(`The ${entry.name} MCP server on the host failed this call: ${reasonOf(e)}`), ran: false }
+    }
+  }
   return {
     tools,
     call: async (tool, args, signal) => {
-      const live = await running()
-      if (typeof live === 'string') {
-        return failed(live)
-      }
-      const options = { signal, timeout: CALL_TIMEOUT_MS }
+      const from = notes?.since() ?? 0
+      const { result, ran } = await run(tool, args, signal)
+      return ran && notes !== null ? notes.beside(result, from) : result
+    },
+    read: async (tool, args, signal) => {
+      reading += 1
       try {
-        // The server answered with its own MCP result.
-        const result = (await live.callTool({ name: tool, arguments: args }, undefined, options)) as CallToolResult
-        return notes === null ? result : notes.beside(result)
-      } catch (e) {
-        return failed(`The ${entry.name} MCP server on the host failed this call: ${reasonOf(e)}`)
+        return (await run(tool, args, signal)).result
+      } finally {
+        reading -= 1
       }
     },
     close: () => {

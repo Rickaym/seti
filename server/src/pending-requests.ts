@@ -11,6 +11,7 @@ import {
 } from '@seti/shared'
 import { tasks } from './db.js'
 import { requestDigest } from './ea-authority.js'
+import { forReader } from './request-reader.js'
 import { withReplacements } from './secret-again.js'
 import { heldShares } from './share-follow.js'
 import { changeRequests } from './store/change-requests.js'
@@ -52,7 +53,7 @@ export async function pendingRequests(taskId?: string): Promise<PendingRequests>
   return {
     questions: open,
     access: listed(await titled(access.filter((request) => mine(request.task_id)))),
-    permissions: await digested(await titled(permissions.filter((request) => mine(request.task_id)))),
+    permissions: (await digested(await titled(permissions.filter((request) => mine(request.task_id))))).map(forReader),
     notes: notes.filter((note) => mine(note.proposer_task_id)).toReversed(),
     shares,
   }

@@ -123,6 +123,15 @@ function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
 const heldBySafety = (decision: Decision): Decision =>
   decision.step === 'safety' && decision.verdict === 'allow' ? { ...decision, verdict: 'ask' } : decision
 
+/**
+ * Whether a call of a server on the host would run with no one asked, as the relay decides it: a
+ * plain allow. A deny, review or ask, the host's own ask when no rule allows it included, is not.
+ */
+export async function hostCallRunsUnasked(task: Task, call: ToolCall): Promise<boolean> {
+  const ctx = await contextOf(task, false)
+  return heldBySafety(decideWithin(await readCall(call, ctx), ctx)).verdict === 'allow'
+}
+
 /** The reason line of a call that asks: its rule's, its own check's, else why nothing answered it. */
 function reasonLine(task: Task, decision: Decision, ctx: PolicyContext, rulesDecide: boolean | null): string {
   const own = decision.verdict === 'review' || decision.step === 'safety'

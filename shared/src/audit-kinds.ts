@@ -47,6 +47,7 @@ export const AUDIT_KINDS = [
   'task.subtask_pr_unlinked',
   'task.thread_followed',
   'task.thread_stopped',
+  'task.slack_link_read',
   'task.thread_reply',
   'task.context_packs_changed',
   'task.shell_run',

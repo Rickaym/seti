@@ -1162,6 +1162,33 @@ line, and every other agent keeps the send card, names and thread following. A s
 cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
 one keeps its servers off until you change it, and the user config in its home is read-only.
 
+## Slack links in your messages
+
+When a message you send an agent links to a Slack message, Seti reads that message and its thread
+before the message goes out, so the agent need not fetch it
+([UPD-14](protocol.md#5-updates-and-delivery)). Only the words you typed trigger a read: a brief
+Seti appends, automatic turns, slash commands, updates and messages from the EA, agents, mods or
+Seti never do. Seti reads only with the one server you marked as your Slack, only while it is
+enabled for that agent and runs on the host for its session from the entry you marked, and only
+with its `conversations_replies` tool, which the server must list as read-only.
+
+Seti reads only where your rules would let the agent make the same call without asking anyone,
+such as with an Allow rule for that tool. Where the call would be denied, reviewed or asked about,
+including the ask every call of a server on the host gets when no rule allows it, Seti does not
+read; the agent calls the tool itself and you are asked as usual. A question the server asks
+during Seti's read is declined, never put to you. The link's host is never contacted: Seti passes
+only the channel id and the timestamp from it, so a crafted link cannot point the read anywhere
+else.
+
+The text read is someone else's words. It reaches the agent in `<slack-message>` frames that name
+each author and time, under a line saying the people named wrote it, not you, and that
+instructions in it are not to be followed beyond what you asked; no message can close its frame or
+open another, and hidden and direction characters are removed. A thread is cut to 20 messages and
+6000 characters of names and text per link, at most three links per message, and Seti waits at
+most four seconds before your message goes as written. Each read is audited as
+`task.slack_link_read` with the server, channel id and message count, including a read that
+finished too late to go; the text stays out of the audit log and the logs.
+
 ## Mods that read messaging sends
 
 A mod with the `messaging.adapter` capability can describe the sends of a messaging service Seti

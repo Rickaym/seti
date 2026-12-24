@@ -30,7 +30,12 @@ type Declare = (tool: string) => ToolDeclaration
 /** A call in its service adapter's words; undefined when the adapter's patterns lack the tool. */
 async function serviceWords(
   taskId: string,
-  { server, service, declare }: { server: string; service: MessagingService; declare: Declare },
+  {
+    server,
+    service,
+    declare,
+    identify,
+  }: { server: string; service: MessagingService } & Required<Omit<Known, 'shadow'>>,
   tool: string,
   input: Record<string, unknown>,
 ): Promise<RequestPlain | null | undefined> {
@@ -38,7 +43,7 @@ async function serviceWords(
   if (adapter === null || adapterCallKind(adapter, tool) === null) {
     return undefined
   }
-  const words = await adapter.words({ taskId, tool, input })
+  const words = await adapter.words({ taskId, tool, input, identify })
   const sorted = sortedOutsideSeti(adapter) && words?.sends !== true
   return sorted ? (readAsSend(tool, input, declare(tool), adapter.sortedBy) ?? words) : words
 }
@@ -129,7 +134,8 @@ export async function plainCall(
   try {
     const [prefix, server = ''] = tool.split('__')
     const { service, shadowed } = await identityOf(taskId, prefix === 'mcp' ? server : null, { identify, shadow })
-    const known = service === null ? undefined : await serviceWords(taskId, { server, service, declare }, tool, input)
+    const known =
+      service === null ? undefined : await serviceWords(taskId, { server, service, declare, identify }, tool, input)
     if (known !== undefined) {
       return known
     }

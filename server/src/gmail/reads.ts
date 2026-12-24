@@ -1,5 +1,6 @@
 import { isRecord, type RuntimeEvent, type ToolCall } from '@seti/shared'
 import type { SeenMessage } from '../policy/plain-gmail-thread.js'
+import { pickFirst, seenTextOf } from './excerpt.js'
 
 /** The Gmail reads whose answers name messages: their subject, sender, date and thread. */
 const READS = new Set(['get_message', 'get_thread', 'search_threads'])
@@ -13,12 +14,6 @@ const seen = new Map<string, Map<string, SeenMessage>>()
 
 const keyOf = (server: string, messageId: string) => `${server}\n${messageId}`
 
-const pick = (record: Record<string, unknown>, names: readonly string[]): string | null => {
-  const key = Object.keys(record).find((one) => names.includes(one.toLowerCase()))
-  const value = key === undefined ? undefined : record[key]
-  return typeof value === 'string' && value.trim() !== '' ? value : null
-}
-
 /** A message's facts from its own fields, or from a `headers` list of names and values. */
 function factsOf(record: Record<string, unknown>, thread: string | null): SeenMessage {
   const lists: unknown[] = [record.headers, isRecord(record.payload) ? record.payload.headers : undefined]
@@ -27,16 +22,17 @@ function factsOf(record: Record<string, unknown>, thread: string | null): SeenMe
     headers.find((one) => typeof one.name === 'string' && one.name.toLowerCase() === name)?.value
   const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value : null)
   return {
-    subject: pick(record, ['subject']) ?? text(header('subject')),
-    from: pick(record, ['from', 'sender']) ?? text(header('from')),
-    date: pick(record, ['date']) ?? text(header('date')),
-    thread: pick(record, ['threadid']) ?? thread,
+    subject: pickFirst(record, ['subject']) ?? text(header('subject')),
+    from: pickFirst(record, ['from', 'sender']) ?? text(header('from')),
+    date: pickFirst(record, ['date']) ?? text(header('date')),
+    thread: pickFirst(record, ['threadid']) ?? thread,
+    excerpt: seenTextOf(record),
   }
 }
 
 /** The thread a record's nested messages belong to: its thread id, or its own id if it lists them. */
 function threadOfChildren(record: Record<string, unknown>, thread: string | null): string | null {
-  const own = pick(record, ['threadid'])
+  const own = pickFirst(record, ['threadid'])
   if (own !== null) {
     return own
   }
@@ -120,6 +116,37 @@ export function noteGmailReads(taskId: string, events: readonly RuntimeEvent[]):
   } else {
     reading.set(taskId, calls)
   }
+}
+
+/** Forgets the task's reads, as when its session ends or it is archived. */
+export function forgetGmailReads(taskId: string): void {
+  reading.delete(taskId)
+  seen.delete(taskId)
+}
+
+const timeOf = (message: SeenMessage) => {
+  const ms = message.date === null ? Number.NaN : Date.parse(message.date)
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms
+}
+
+/**
+ * The newest message of a thread a read of this turn from `server` placed in it, by its date,
+ * the later read on a tie; null when that server named none of the thread's messages.
+ */
+export function newestInThread(taskId: string, server: string, threadId: string): SeenMessage | null {
+  const prefix = keyOf(server, '')
+  let newest: SeenMessage | null = null
+  for (const [key, message] of seen.get(taskId) ?? []) {
+    const own = key === keyOf(server, threadId)
+    if (
+      key.startsWith(prefix) &&
+      (message.thread === threadId || own) &&
+      (newest === null || timeOf(message) >= timeOf(newest))
+    ) {
+      newest = message
+    }
+  }
+  return newest
 }
 
 /** What a read of this turn from `server` said of the message; null when that server said none. */

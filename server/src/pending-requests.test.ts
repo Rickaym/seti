@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import { auditQuery, type PendingRequests, type SetiControlLevel, type Task } from '@seti/shared'
+import {
+  auditQuery,
+  type PendingRequests,
+  type PermissionRequest,
+  type SetiControlLevel,
+  type Task,
+} from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
@@ -174,13 +180,17 @@ describe('answering what the Requests panel lists stays the user', () => {
   })
 })
 
+const searchSeti = () => {
+  const found = SETI_TOOLS.find((tool) => tool.name === 'search_seti')
+  if (found === undefined) {
+    throw new Error('there is no search_seti seti tool')
+  }
+  return found
+}
+
 describe("agents' search_seti with requests", () => {
-  const searchSeti = SETI_TOOLS.find((tool) => tool.name === 'search_seti')
   const asAgentLists = async (callerId: string, args: object) => {
-    if (searchSeti === undefined) {
-      throw new Error('there is no search_seti seti tool')
-    }
-    const result = await callSetiTool(searchSeti, callerId, args)
+    const result = await callSetiTool(searchSeti(), callerId, args)
     expect(result.isError).toBeUndefined()
     return JSON.parse(result.content[0]?.text ?? '') as PendingRequests
   }
@@ -202,5 +212,67 @@ describe("agents' search_seti with requests", () => {
     expect(mine.permissions.map((r) => r.id)).toEqual([seeded.plan.id])
     expect(mine.questions.map((q) => q.id)).toEqual([seeded.question.id])
     expect(toolsFor('self').map((tool) => tool.name)).not.toContain('search_seti')
+  })
+})
+
+describe('the message a reply answers', () => {
+  const replying = {
+    kind: 'reply' as const,
+    where: 'Launch plan',
+    from: 'dana@example.com',
+    fromHint: null,
+    at: 'Mon, 1 Dec 2026',
+    excerpt: 'Ready?',
+  }
+
+  async function replyRequest(task: Task) {
+    const action = { text: 'Reply to dana@example.com', title: null, quoted: false }
+    const plain = { actions: [action], note: null, warn: false, quick: true, message: 'Yes', sends: true }
+    return permissionRequests.open({
+      id: randomUUID(),
+      task_id: task.id,
+      tool_name: 'mcp__gmail__reply',
+      kind: 'tool',
+      summary: 'reply',
+      input: '{}',
+      reason: null,
+      suggestions: [],
+      editable: false,
+      timeout_minutes: 0,
+      plain: { ...plain, edit: null, email: null, others: 0, steps: null, accounted: true, replying },
+    })
+  }
+
+  const plainIn = async (res: Response, id: string) => {
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { data: PendingRequests | PermissionRequest[] }
+    const rows = Array.isArray(body.data) ? body.data : body.data.permissions
+    const found = rows.find((one) => one.id === id)
+    expect(found, 'the request is listed').toBeDefined()
+    return found?.plain
+  }
+
+  it("reaches only the user's views on every route that lists requests, never the EA", async () => {
+    const task = await newTask()
+    const request = await replyRequest(task)
+    const routes = ['/requests', '/permissions/requests', `/tasks/${task.id}/permission-requests`]
+    for (const route of routes) {
+      expect((await plainIn(await sendRaw('GET', route, undefined, USER_AUTH), request.id))?.replying).toEqual(replying)
+      const ea = await plainIn(await sendRaw('GET', route, undefined, EA_AUTH), request.id)
+      expect(ea).toMatchObject({ message: 'Yes' })
+      expect(ea?.replying, route).toBeUndefined()
+    }
+  })
+
+  it('never reaches an agent through search_seti', async () => {
+    const task = await newTask()
+    const caller = await newTask('full')
+    const request = await replyRequest(task)
+    const result = await callSetiTool(searchSeti(), caller.id, { requests: true, task: task.id })
+    expect(result.isError).toBeUndefined()
+    const forAgent = JSON.parse(result.content[0]?.text ?? '') as PendingRequests
+    const found = forAgent.permissions.find((one) => one.id === request.id)
+    expect(found?.plain).toMatchObject({ message: 'Yes' })
+    expect(found?.plain?.replying).toBeUndefined()
   })
 })

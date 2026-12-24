@@ -34,6 +34,7 @@ import {
   undoPermissionRules,
 } from '../permission-rules.js'
 import { permissionTimeout, setPermissionTimeout } from '../permission-timeout.js'
+import { forReader } from '../request-reader.js'
 import { ruleEffects } from '../rule-effects.js'
 import { applyStarterRules, declineStarterRules, starterRuleSets } from '../starter-rules.js'
 import { policyShadow } from '../store/policy-shadow.js'
@@ -115,6 +116,6 @@ export const taskPermissionRoutes = new Hono()
       const input = c.req.valid('json')
       const task = await taskFor(id)
       const onWord = await eaAnswerOnWord(c, task, request_id, input)
-      return ok(c, await answerPermission(task, request_id, input, onWord))
+      return ok(c, forReader(await answerPermission(task, request_id, input, onWord)))
     },
   )

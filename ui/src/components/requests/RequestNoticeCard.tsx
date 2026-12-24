@@ -40,6 +40,7 @@ import { EmailView } from './EmailView'
 import { MessageEditor } from './MessageEditor'
 import { NoticeActions } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
+import { ReplyingTo } from './ReplyingTo'
 import type { Settled } from './use-answer'
 
 export const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
@@ -161,6 +162,7 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
       >
         <PlainWords plain={plain} bare />
       </button>
+      {plain.email === null && <ReplyingTo replying={plain.replying} />}
       <Message plain={plain} {...message} />
       <Hint text={raw.hint}>
         <Button

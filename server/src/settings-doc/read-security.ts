@@ -40,7 +40,11 @@ async function credentials() {
         const owners = profile.github.owners.map((token) => [token.owner, secretStateOf(true)] as const)
         const credential = {
           aws: { role_arn, external_id, region, session_minutes },
-          github: { default: secretStateOf(profile.github.default.configured), owners: Object.fromEntries(owners) },
+          github: {
+            default: secretStateOf(profile.github.default.configured),
+            owners: Object.fromEntries(owners),
+            app: secretStateOf(profile.github.app !== null),
+          },
           connections: profile.connections.map((connection) => connection.name),
           ssh_hosts: profile.ssh_hosts,
           access: {

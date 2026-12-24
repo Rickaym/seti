@@ -13,7 +13,8 @@ export interface ProfileFacts {
 
 function githubFact({ github }: CredentialProfile): string {
   const tokens = [...(github.default.configured ? ['Default token'] : []), ...github.owners.map((token) => token.owner)]
-  return tokens.length === 0 ? 'No tokens' : tokens.join(', ')
+  const signIns = github.app === null ? tokens : [...tokens, 'GitHub App']
+  return signIns.length === 0 ? 'No tokens' : signIns.join(', ')
 }
 
 function awsFact({ aws }: CredentialProfile): string {

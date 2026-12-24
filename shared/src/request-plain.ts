@@ -97,6 +97,29 @@ export interface PlainEmail {
 }
 
 /**
+ * The message a reply answers, as the agent's own earlier reads in the turn showed it, for the
+ * user's eyes only: other people wrote it, so it never goes back to an agent or the EA. Seti
+ * cleans and caps every field on the server; the page shows it as plain text.
+ */
+export interface PlainReplying {
+  /**
+   * `reply` when the read showed the message being answered, `start` when it showed only the
+   * thread's first message, which the page names as who started the thread, no more.
+   */
+  kind: 'reply' | 'start'
+  /** The email thread's subject, or the Slack channel or person the thread is in. */
+  where: string
+  /** Who wrote the message being answered; null when the read did not say. */
+  from: string | null
+  /** What tells that writer apart from another of the same name, such as a Slack user id. */
+  fromHint: string | null
+  /** When it was written, as its source stated it; null when the read did not say. */
+  at: string | null
+  /** The first lines of its text, secrets redacted; null when the read showed none. */
+  excerpt: string | null
+}
+
+/**
  * A request's command in plain words, decided by Seti from the parsed command and present only
  * when that command is wholly accounted for; the command as written stays one tap away.
  */
@@ -136,6 +159,8 @@ export interface RequestPlain {
   unrecognised?: boolean
   /** How Seti read a call of a server it does not recognise, or why it did not read it as a send. */
   reading?: string
+  /** What a reply answers, when the agent read it earlier; absent when Seti has not seen it. */
+  replying?: PlainReplying
 }
 
 const messageEditSchema = z.object({
@@ -174,6 +199,15 @@ const plainEmailSchema = z.object({
   signature: orDefault('signature', z.boolean(), false),
 }) satisfies ResponseSchema<PlainEmail>
 
+const plainReplyingSchema = z.object({
+  kind: orDefault('kind', z.enum(['reply', 'start']), 'reply'),
+  where: z.string(),
+  from: orDefault('from', z.string().nullable(), null),
+  fromHint: orDefault('fromHint', z.string().nullable(), null),
+  at: orDefault('at', z.string().nullable(), null),
+  excerpt: orDefault('excerpt', z.string().nullable(), null),
+}) satisfies ResponseSchema<PlainReplying>
+
 const plainStepSchema = z.object({
   text: z.string(),
   write: orDefault('write', z.boolean(), false),
@@ -204,6 +238,7 @@ export const requestPlainSchema = z.object({
   denyNote: z.string().exactOptional(),
   unrecognised: z.boolean().exactOptional(),
   reading: z.string().exactOptional(),
+  replying: plainReplyingSchema.exactOptional(),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
@@ -214,9 +249,21 @@ export function plainActionLine(action: PlainAction): string {
   return action.quoted ? `${action.text}: "${action.title}"` : `${action.text}: ${action.title}`
 }
 
-/** The muted line under the actions: the facts, then the send's format; null when it has neither. */
-export function plainFacts(plain: Pick<RequestPlain, 'note' | 'format'>): string | null {
-  const parts = [plain.note, plain.format ?? null].filter((part) => part !== null && part !== '')
+/** The note without the fact on the message an email answers, when its own block shows that. */
+function noteBesideReplying(plain: Pick<RequestPlain, 'note' | 'email' | 'replying'>): string | null {
+  const answered = plain.email?.answered ?? null
+  if (plain.note === null || plain.replying === undefined || answered === null || !plain.note.startsWith(answered)) {
+    return plain.note
+  }
+  return plain.note.slice(answered.length).replace(/^\. /, '')
+}
+
+/**
+ * The muted line under the actions: the facts, then the send's format; null when it has neither.
+ * The fact on the message an email answers stays out when the request's block shows it.
+ */
+export function plainFacts(plain: Pick<RequestPlain, 'note' | 'format' | 'email' | 'replying'>): string | null {
+  const parts = [noteBesideReplying(plain), plain.format ?? null].filter((part) => part !== null && part !== '')
   return parts.length === 0 ? null : parts.join('. ')
 }
 

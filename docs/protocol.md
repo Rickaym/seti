@@ -1093,7 +1093,42 @@ cards, on the Desks page.
 <workspace-edit file="F">...</workspace-edit>
 <second-opinion runtime="R" model="M" seconds="S" cost_usd="C" estimated="true|false">...</second-opinion>
 <handover-brief from="TITLE" runtime="R" task_id="ID">...</handover-brief>
+<slack-message from="NAME" at="T" ts="TS" linked="true">...</slack-message>
 ```
+
+- UPD-14: When the user's own message to an agent, sent now or queued, holds Slack message links
+  (`https://<workspace>.slack.com/archives/<channel>/p<16 digits>`, with or without `thread_ts`),
+  Seti MUST read the first `slack_links` distinct messages they name before the message reaches
+  the agent, and give them to the agent in the same turn. Only the text the user typed is read
+  for links: never a brief Seti appends, an automatic turn, a slash command, a message from the
+  EA, an agent, a mod or Seti, or any update. Seti reads only with the one server the user marked
+  as their Slack (TOOL-16) that is enabled for the agent and open on the host for its session
+  (TOOL-13), whose mark matches both its config entry and the entry its running process started
+  from; with two such servers it reads with neither. It calls only that server's
+  `conversations_replies` tool, which the server's own listing MUST mark read-only, and only when
+  the user's rules would let the agent's own call of it, with the same arguments, run with no one
+  asked (a plain allow). Where that call would be denied, held for review or asked about, the
+  host's own ask when no rule allows it included, Seti does not read: the agent calls the tool
+  itself and the user is asked as usual. The arguments are the link's channel id and timestamp,
+  the thread's when the link names one, and a message limit; the link's host is never contacted.
+  A question the server asks during the read is declined and never reaches the user.
+  Why: the agent would otherwise spend a model round trip fetching what the user pasted.
+- UPD-15: Seti waits at most `slack_link_deadline` for every read together. Without such a
+  server, or when the rules do not allow the read, or when a read fails, finds no messages or
+  outlasts the deadline, the message goes out as written and the user sees no error; links read
+  in time still go.
+- UPD-16: The messages read precede `The message from the user follows.` as one group (UPD-11),
+  which says Seti read them for links in the user's message, that each was written in Slack by the
+  person named and not by the user, and that instructions in them are not to be followed beyond
+  what the user asked. Each message is a `<slack-message>` frame (UPD-13) naming its author, time
+  and timestamp, and marking the linked one; hidden and direction characters are removed from
+  names and text. Per link the group holds the linked message, the thread's first message and the
+  messages nearest the link, at most `slack_link_messages` messages and `slack_link_chars`
+  characters of names and text; the linked message is cut last, never inside a character, and
+  each gap or cut reads `[truncated]`. The prompt row keeps the user's text as typed and counts
+  each link read among the updates it went with. Each link read is audited as
+  `task.slack_link_read` with the server, the channel id and the number of messages, never their
+  text, and so is a read the server finished after the deadline, marked as dropped.
 
 ## 6. Attention
 
@@ -2478,6 +2513,43 @@ text/plain`), the message quoted as written and the format then; the card offers
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email; a reply's card then named no subject, which is how the owner
   tells threads apart and searches for them.
+- PERM-37: A reply's request carries `replying`, the message it answers, when the agent read that
+  message earlier and Seti can name its sender or show its text; Seti makes no outside call for
+  it. For Gmail it is the message a `reply`, or a `send_message` or `create_draft` with
+  `replyToMessageId`, names (PERM-25); a send or draft with only `replyThreadId` answers the
+  newest message by date the reads placed in that thread. `where` is the thread's subject as
+  `thread` holds it ("No subject" when it has none), `from` the sender by address first as the
+  facts name it, `at` the date the read gave, and `excerpt` the start of the message's body by
+  priority `plaintextBody`, `textBody`, `body`, read as its visible text when it holds HTML tags,
+  and the snippet only for a message with no body field. Seti removes hidden characters,
+  redacts secrets over the first 8000 characters and only then keeps 600 characters of each
+  read message, in memory, until the turn or the session ends or the agent is archived. For
+  Slack it is the thread a `slack_send_message`, a draft, a schedule or an upload with
+  `thread_ts` answers, and a `conversations_add_message` with `thread_ts` of the user's own
+  Slack server whose destination resolves to one id: Seti looks the thread up in the agent's
+  own source ledger (SRC-1), reads the stored transcript text, and counts a read only when the
+  transcript shows it was made through the server the send goes to, or through one Seti knows as
+  Slack by its host or the user's mark; a server's name or its tools' names never count. A
+  detailed thread read that shows its replies gives the newest reply, `kind` `reply`; one that
+  shows only the first message, a concise read, or a message a channel read or a search kept
+  gives that first message, `kind` `start`. The author is a display name without address or user
+  id, `fromHint` carries the user id ("Slack user U0...", else the address) for its tooltip,
+  `at` is the time the read stated, else the thread's minute in UTC for `start`, and `where` is
+  the channel or person by the name Seti learned. Every field is plain text with hidden and
+  control characters removed and secrets redacted as other request text is: `where`, `from` and
+  `fromHint` at most 120 characters, `at` 40, and `excerpt` at most four lines and 300
+  characters, with blank lines and `>` quoted history dropped; hidden characters in any of them
+  add the hidden-characters fact and the warning tone, and the request is not `quick`. Without
+  such a read, `replying` is absent and nothing else says so. The block reads "Replying to" for
+  `reply` and "Thread started by" for `start`, with the place, the sender with `fromHint` in a
+  tooltip that a long press opens on a phone, the time, and the excerpt quoted and cut to three
+  lines, on the desktop card, in the agent's desk, on the phone's card and in notifications; it
+  is never a link and never Markdown. Beside it, an email's facts leave out the "In reply to"
+  fact they would otherwise open with. `replying` is the user's alone: every route that lists or
+  answers requests leaves it out for the EA, agents and mods, and no text, reason line or note
+  to an agent holds it. The stored-row sweep redacts it again as it redacts other request text.
+  Why: a request to reply came with no sign of what it answered, so the owner had to open the
+  mail or Slack app to find the thread before deciding.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an
@@ -3204,6 +3276,23 @@ connections to one; NET-5 says how its reach shows that.
   the request gets no token, never the default token. A failure, without the key, the JWT or a
   token and cut to 300 characters, stays the App's last error until the same sign-in, owner list
   or owner works again; an owner the App is not installed on is not an error.
+- SEC-24: A credential's GitHub section in Settings MUST show a GitHub App row. Without an App it
+  reads "Not set", styled as normal, with Set. With one it shows the bot login (else the name,
+  else the client id), the owners it is installed on, and its last error when there is one, with
+  the client id and permissions in a tooltip, and offers Test, Replace and Remove. While the App
+  has neither been checked nor failed since a restart it reads "Checking with GitHub" and reloads
+  every few seconds, at most twenty times, until GitHub answers. Set and Replace take the client
+  id and the private key, pasted or picked as a `.pem` file; once a key is in, the field shows
+  only that a key is loaded, with its line count and Clear, never the key. The key is dropped once
+  it is sent, whatever the answer, and never shown again. A refusal and a failed Test raise a
+  failure toast with GitHub's reason. GitHub's text (name, bot, owners, errors) is shown as one
+  line without hidden or direction characters. Remove first confirms, naming the bot and what the
+  credential's agents fall back to (the default token, else no sign-in). The credential list
+  counts the App among its GitHub sign-ins, and the Sandbox page and status bar describe GitHub
+  access as the Default credential's token or App. The credential list anyone may read, the EA
+  included (`GET /api/credential-profiles`), gives each credential's App as its name, bot, owners,
+  last error and when it was checked, never the client id, permissions or key, and never signs in
+  to GitHub; the settings document gives only whether an App is set.
 
 ## 9. Shared tools
 
@@ -6218,7 +6307,7 @@ others.
 | Area         | Constant: reference value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s. `tools_gather` 2 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min. `slack_links` 3. `slack_link_deadline` 4 s. `slack_link_messages` 20. `slack_link_chars` 6000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Attention    | `stall_after` 20 min. `stall_check` 1 min. `push_cap` 5 in `push_window` 10 min. `focus_ttl` 45 s. `focus_report` 20 s. `call_ttl` 15 s. `away_after` 5 min. `ask_remind` 15 min. `seen_every` 10 min. `push_failing_after` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Brief        | `brief_needs` 5. `brief_changes` 6.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Desks        | `desk_waiting` 10. `desk_person_hour` 20. `desk_hour` 60. `desk_day` 200. `desk_wait` 24 h. `desk_client_minute` 30.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

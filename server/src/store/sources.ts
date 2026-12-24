@@ -118,6 +118,12 @@ export const sourceItems = {
 }
 
 export const transcriptText = {
+  /** The ids of the agent's newest rows up to `upTo` whose payload holds `needle`, newest first. */
+  holding: async (taskId: string, needle: string, upTo: number, limit: number): Promise<number[]> =>
+    (
+      await sql<{ id: string }[]>`SELECT id FROM task_message WHERE task_id = ${taskId} AND id <= ${upTo}
+        AND strpos(payload, ${needle}) > 0 ORDER BY id DESC LIMIT ${limit}`
+    ).map((row) => Number(row.id)),
   /** Whether the agent's transcript holds rows; an archived agent's does not. */
   present: async (taskId: string): Promise<boolean> => {
     const [row] = await sql<{ id: string }[]>`SELECT id FROM task_message WHERE task_id = ${taskId} LIMIT 1`

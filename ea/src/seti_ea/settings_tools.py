@@ -528,9 +528,9 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ToolSpec(
         "get_security_settings",
         "Read the sandbox setting, its network allowlist and hidden paths, whether agents have a "
-        "GitHub token, where each runtime beside Claude Code stands (off, installing, failed with why, "
-        "no key, or ready), and every runtime and model Seti offers new agents now. With rules, the "
-        "permission rules instead: the user's, those from Claude Code's settings files, Seti's "
+        "GitHub token or App, where each runtime beside Claude Code stands (off, installing, failed "
+        "with why, no key, or ready), and every runtime and model Seti offers new agents now. With "
+        "rules, the permission rules instead: the user's, those from Claude Code's settings files, Seti's "
         "built-in rules and guards, and with agent that agent's own and its project's, to explain "
         "why a call asked or was refused. Only the user changes these.",
         RULES_ARGS,
@@ -2111,9 +2111,9 @@ class SettingsTools:
             )
         hides = f" It also hides {and_list(hidden[:4])} from agents." if hidden else ""
         token = (
-            "Agents' GitHub requests use a fine-grained token from their credential."
+            "Agents' GitHub requests carry their credential's GitHub token or GitHub App."
             if fields.get("token_mode") == "agent"
-            else "No GitHub token is set for agents."
+            else "The Default credential has no GitHub token or GitHub App."
         )
         runtimes = await self._seti.get("/runtimes")
         listed = runtimes if isinstance(runtimes, dict) else {}

@@ -4,7 +4,13 @@ import { plainGmail } from './plain-gmail-manage.js'
 import type { GmailLookup, SeenMessage } from './plain-gmail-thread.js'
 
 const none: GmailLookup = { message: () => null }
-const BO: SeenMessage = { subject: 'Quarterly numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026', thread: 't1' }
+const BO: SeenMessage = {
+  subject: 'Quarterly numbers',
+  from: 'bo@example.com',
+  date: 'Mon, 1 Dec 2026',
+  thread: 't1',
+  excerpt: null,
+}
 const read = (facts: Partial<SeenMessage>): GmailLookup => ({
   message: (id) => (id === 'm1' ? { ...BO, ...facts } : null),
 })
