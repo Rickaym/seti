@@ -69,11 +69,14 @@ function payloadOf(part: FakePart): Record<string, unknown> {
 }
 
 /** A message as `users.messages.get?format=full` returns it. */
-export function fullMessage(root: FakePart, extra: { id?: string; threadId?: string; internalDate?: string } = {}) {
+export function fullMessage(
+  root: FakePart,
+  extra: { id?: string; threadId?: string; internalDate?: string; labelIds?: string[] } = {},
+) {
   return {
     id: extra.id ?? MESSAGE_ID,
     threadId: extra.threadId ?? THREAD_ID,
-    labelIds: ['INBOX'],
+    labelIds: extra.labelIds ?? ['INBOX'],
     internalDate: extra.internalDate ?? '1798110000000',
     payload: payloadOf(root),
   }

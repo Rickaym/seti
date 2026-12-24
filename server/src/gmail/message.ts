@@ -1,7 +1,7 @@
 import { isRecord, type MailSendReason } from '@seti/shared'
 import type { Fetch } from '../mcp-oauth.js'
 import { ask, bearer, cappedBytes, errorReasons, jsonOf, Unreachable, type Json } from './http.js'
-import { decodeText } from './mime-text.js'
+import { decodeText, decodeWords } from './mime-text.js'
 import { bodyParts, contentId, param, partsOf, type GmailPart } from './parts.js'
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -28,9 +28,27 @@ export class MailFailure extends Error {
 /** An inline image of the answered message, shown again in the quote. */
 export interface QuotedImage {
   cid: string
-  contentType: string
-  filename: string
+  /** The raster type its bytes show, never the type the sender declared. */
+  type: RasterType
   content: Buffer
+}
+
+/** The image types a quote shows again, by their file extension. */
+export type RasterType = 'png' | 'jpeg' | 'gif' | 'webp'
+
+/** The raster type an image's first bytes show; null for anything else, SVG included. */
+export function rasterType(bytes: Buffer): RasterType | null {
+  if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+    return 'png'
+  }
+  if (bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) {
+    return 'jpeg'
+  }
+  if (/^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('latin1'))) {
+    return 'gif'
+  }
+  const webp = bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP'
+  return webp ? 'webp' : null
 }
 
 /** What a reply needs of the message it answers. */
@@ -42,6 +60,8 @@ export interface AnsweredMessage {
   references: string | null
   inReplyTo: string | null
   subject: string
+  /** Whether the user sent it, by Gmail's SENT label. */
+  sentByUser: boolean
   from: string
   replyTo: string
   to: string
@@ -158,14 +178,22 @@ async function imagesOf(reading: Reading, html: string | null, parts: GmailPart[
       continue
     }
     const content = await contentOf(reading, part, MAX_IMAGE)
-    if (content !== null && content.byteLength <= MAX_IMAGE && total + content.byteLength <= MAX_IMAGES_TOTAL) {
+    const type = content === null ? null : rasterType(content)
+    if (
+      content !== null &&
+      type !== null &&
+      content.byteLength <= MAX_IMAGE &&
+      total + content.byteLength <= MAX_IMAGES_TOTAL
+    ) {
       total += content.byteLength
-      images.push({ cid, contentType: part.mimeType, filename: part.filename, content })
+      images.push({ cid, type, content })
     }
   }
   return images
 }
 
+const labelsOf = (message: Json) =>
+  Array.isArray(message.labelIds) ? (message.labelIds as unknown[]).filter((one) => typeof one === 'string') : []
 const header = (root: GmailPart, name: string) => root.headers.get(name) ?? ''
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim())
 
@@ -190,7 +218,8 @@ export async function readAnswered(token: string, id: string, fetcher: Fetch): P
     messageId: orNull(header(root, 'message-id')),
     references: orNull(header(root, 'references')),
     inReplyTo: orNull(header(root, 'in-reply-to')),
-    subject: header(root, 'subject'),
+    subject: decodeWords(header(root, 'subject')),
+    sentByUser: labelsOf(message).includes('SENT'),
     from: header(root, 'from'),
     replyTo: header(root, 'reply-to'),
     to: header(root, 'to'),

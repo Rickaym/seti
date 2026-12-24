@@ -2,7 +2,14 @@ import PostalMime from 'postal-mime'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { gmailSentIn } from '../threads/gmail-send.js'
 import { replyArgs } from './args.js'
-import { checkUnknownSend, connectorAnswer, deliverReply, type DeliverOptions } from './deliver.js'
+import {
+  checkUnknownSend,
+  connectorAnswer,
+  prepareReply,
+  sendReply,
+  type Delivery,
+  type ReadOptions,
+} from './deliver.js'
 import { forgetIdentities } from './identity.js'
 import {
   ANSWERED_HEADERS,
@@ -39,6 +46,7 @@ interface Routes {
   send?: Answer
   sendAs?: Answer
   thread?: Answer
+  search?: Answer
 }
 
 function google(routes: Routes = {}) {
@@ -52,6 +60,9 @@ function google(routes: Routes = {}) {
     if (url.pathname.endsWith('/profile')) {
       return Response.json({ emailAddress: 'owner@example.com' })
     }
+    if (url.pathname.endsWith('/users/me/messages')) {
+      return routes.search ?? Response.json({ resultSizeEstimate: 0 })
+    }
     if (url.pathname.includes('/threads/')) {
       return routes.thread ?? Response.json({ messages: [{ id: MESSAGE_ID, internalDate: '5', labelIds: ['INBOX'] }] })
     }
@@ -59,10 +70,7 @@ function google(routes: Routes = {}) {
   })
 }
 
-const options = (
-  fetcher: NonNullable<DeliverOptions['fetcher']>,
-  over: Partial<DeliverOptions> = {},
-): DeliverOptions => ({
+const options = (fetcher: NonNullable<ReadOptions['fetcher']>, over: Partial<ReadOptions> = {}): ReadOptions => ({
   token: FAKE_TOKEN,
   account: 'gmail|test',
   canReadSettings: true,
@@ -91,31 +99,43 @@ function uploadedRaw(seen: Seen): Buffer {
 
 beforeEach(forgetIdentities)
 
-describe('deliverReply', () => {
-  it('sends one threaded reply through the multipart upload and answers as the connector does', async () => {
+/** Plans and sends as PR 3 will: plan first, then send exactly that plan. */
+async function deliver(args: ReturnType<typeof reply>, read: ReadOptions): Promise<Delivery> {
+  const prepared = await prepareReply(args, read)
+  if (!prepared.ok) {
+    return { outcome: 'not_sent', reason: prepared.reason }
+  }
+  return sendReply(prepared.plan, {
+    token: read.token,
+    ...(read.fetcher === undefined ? {} : { fetcher: read.fetcher }),
+  })
+}
+
+describe('prepareReply and sendReply', () => {
+  it('sends the planned message, byte for byte, through the multipart upload', async () => {
     const fake = google()
-    const delivery = await deliverReply(reply({ includeSignature: true }), options(fake.fetcher))
-    expect(delivery).toMatchObject({ outcome: 'sent', id: SENT_ID, threadId: THREAD_ID })
-    expect(delivery.outcome === 'sent' ? delivery.summary : null).toEqual({
-      to: 1,
-      cc: 2,
-      bcc: 0,
-      attachments: 0,
-      size: expect.any(Number) as number,
-      quoted: true,
-      clipped: false,
+    const prepared = await prepareReply(reply({ includeSignature: true }), options(fake.fetcher))
+    expect(prepared.ok).toBe(true)
+    expect(posts(fake.seen)).toHaveLength(0)
+    if (!prepared.ok) {
+      return
+    }
+    expect(prepared.plan.view).toMatchObject({
       signature: 'added',
-      subjectReplaced: false,
+      cc: [{ address: 'bo@example.net' }, { address: 'cy@example.net' }],
     })
+    const delivery = await sendReply(prepared.plan, { token: FAKE_TOKEN, fetcher: fake.fetcher })
+    expect(delivery).toMatchObject({ outcome: 'sent', id: SENT_ID, threadId: THREAD_ID, view: prepared.plan.view })
     const [send] = posts(fake.seen)
     expect(posts(fake.seen)).toHaveLength(1)
     expect(send?.url).toBe(`https://gmail.googleapis.com${SEND_PATH}?uploadType=multipart`)
     expect(send?.headers.get('content-type')).toMatch(/^multipart\/related; boundary=seti-/)
     expect(send?.body?.toString()).toContain(`{"threadId":"${THREAD_ID}"}`)
-    const parsed = await PostalMime.parse(send === undefined ? Buffer.alloc(0) : uploadedRaw(send))
+    const raw = send === undefined ? Buffer.alloc(0) : uploadedRaw(send)
+    expect(raw.equals(prepared.plan.message.raw)).toBe(true)
+    const parsed = await PostalMime.parse(raw)
     expect(parsed.inReplyTo).toBe('<first.answer@mail.example.org>')
     expect(parsed.subject).toBe('Re: Quarterly plan')
-    expect(parsed.cc).toMatchObject([{ address: 'bo@example.net' }, { address: 'cy@example.net' }])
     expect(fake.seen.every((one) => !one.url.includes(FAKE_TOKEN))).toBe(true)
   })
 
@@ -126,14 +146,21 @@ describe('deliverReply', () => {
     expect(place).toMatchObject({ container: THREAD_ID, thread: THREAD_ID, message: SENT_ID })
   })
 
-  it('answers the newest message when a send_message names only the thread', async () => {
+  it('resolves a thread-only send_message to one message at plan time, and sends that one', async () => {
     const fake = google()
     const args = replyArgs('send_message', { replyThreadId: THREAD_ID, to: ['ada@example.org'], body: 'Hi' })
-    expect(args).not.toBeNull()
-    const delivery = args === null ? null : await deliverReply(args, options(fake.fetcher))
-    expect(delivery?.outcome).toBe('sent')
-    expect(fake.seen[0]?.url).toContain(`/threads/${THREAD_ID}?format=metadata`)
-    expect(fake.seen[1]?.url).toContain(`/messages/${MESSAGE_ID}?format=full`)
+    const prepared = args === null ? null : await prepareReply(args, options(fake.fetcher))
+    expect(prepared?.ok === true ? prepared.plan.view.answered.id : null).toBe(MESSAGE_ID)
+    expect(fake.seen.map((one) => new URL(one.url).pathname.split('/').at(-1))).toEqual([
+      THREAD_ID,
+      MESSAGE_ID,
+      'sendAs',
+    ])
+    const later = google({ thread: Response.json({ messages: [{ id: '18c0ffee000000ff', internalDate: '9' }] }) })
+    if (prepared?.ok === true) {
+      await sendReply(prepared.plan, { token: FAKE_TOKEN, fetcher: later.fetcher })
+    }
+    expect(later.seen.map((one) => one.method)).toEqual(['POST'])
   })
 
   it('refuses a message from another thread than the one named', async () => {
@@ -143,37 +170,36 @@ describe('deliverReply', () => {
       replyToMessageId: MESSAGE_ID,
       to: ['ada@example.org'],
     })
-    const delivery = args === null ? null : await deliverReply(args, options(fake.fetcher))
-    expect(delivery).toEqual({ outcome: 'not_sent', reason: 'not_found' })
-    expect(posts(fake.seen)).toHaveLength(0)
+    const prepared = args === null ? null : await prepareReply(args, options(fake.fetcher))
+    expect(prepared).toEqual({ ok: false, reason: 'not_found' })
   })
 
-  it('sends without the signature, and says so, when the settings cannot be read', async () => {
+  it('plans without the signature, and says so, when the settings cannot be read', async () => {
     const fake = google()
-    const delivery = await deliverReply(
+    const prepared = await prepareReply(
       reply({ includeSignature: true }),
       options(fake.fetcher, { canReadSettings: false }),
     )
-    expect(delivery.outcome === 'sent' ? delivery.summary.signature : null).toBe('unreadable')
+    expect(prepared.ok ? prepared.plan.view.signature : null).toBe('unreadable')
     expect(fake.seen.some((one) => one.url.includes('/settings/sendAs'))).toBe(false)
-    expect(delivery.outcome === 'sent' ? delivery.summary.cc : null).toBe(3)
+    expect(prepared.ok ? prepared.plan.view.cc.length : null).toBe(3)
   })
 
   it('falls back to the profile when Google refuses the settings', async () => {
     const fake = google({ sendAs: googleError(403, 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') })
-    const delivery = await deliverReply(reply({ includeSignature: true }), options(fake.fetcher))
-    expect(delivery.outcome === 'sent' ? delivery.summary.signature : null).toBe('unreadable')
+    const prepared = await prepareReply(reply({ includeSignature: true }), options(fake.fetcher))
+    expect(prepared.ok ? prepared.plan.view.signature : null).toBe('unreadable')
     expect(fake.seen.some((one) => one.url.endsWith('/profile'))).toBe(true)
   })
 
-  it('reports a failed read as not sent and sends nothing', async () => {
+  it('reports a failed read as a refused plan', async () => {
     const fake = fakeGoogle(() => googleError(404, 'notFound'))
-    expect(await deliverReply(reply(), options(fake.fetcher))).toEqual({ outcome: 'not_sent', reason: 'not_found' })
+    expect(await prepareReply(reply(), options(fake.fetcher))).toEqual({ ok: false, reason: 'not_found' })
     expect(posts(fake.seen)).toHaveLength(0)
   })
 })
 
-describe('deliverReply failures', () => {
+describe('sendReply failures', () => {
   it.each([
     [googleError(400, 'invalidArgument'), 'rejected'],
     [googleError(401, 'authError'), 'token_refused'],
@@ -185,7 +211,7 @@ describe('deliverReply failures', () => {
     [connectFailure('ENOTFOUND'), 'network'],
   ] as const)('maps a refusal to a plain reason with nothing sent', async (answer, reason) => {
     const fake = google({ send: answer })
-    expect(await deliverReply(reply(), options(fake.fetcher))).toEqual({ outcome: 'not_sent', reason })
+    expect(await deliver(reply(), options(fake.fetcher))).toEqual({ outcome: 'not_sent', reason })
     expect(posts(fake.seen)).toHaveLength(1)
   })
 
@@ -198,38 +224,41 @@ describe('deliverReply failures', () => {
   ] as const)('reports an outcome it cannot know as unknown and never sends again', async (answer, reason) => {
     const fake = google({ send: answer })
     const before = Date.now()
-    const delivery = await deliverReply(reply(), options(fake.fetcher))
+    const delivery = await deliver(reply(), options(fake.fetcher))
     expect(delivery).toMatchObject({ outcome: 'unknown', reason, threadId: THREAD_ID })
     expect(delivery.outcome === 'unknown' ? delivery.attemptedAt : 0).toBeGreaterThanOrEqual(before)
+    expect(delivery.outcome === 'unknown' ? delivery.messageId : '').toMatch(/^<.+@example\.com>$/)
     expect(posts(fake.seen)).toHaveLength(1)
   })
 })
 
 describe('checkUnknownSend', () => {
-  const unknown = { threadId: THREAD_ID, messageId: '<reply.one@example.com>', attemptedAt: 1_000_000 }
-  const thread = (messages: unknown[]) => google({ thread: Response.json({ messages }) })
-  const sent = (id: string, internalDate: number, messageId: string) => ({
-    id,
-    internalDate: String(internalDate),
-    labelIds: ['SENT'],
-    payload: { headers: [{ name: 'Message-ID', value: messageId }] },
-  })
+  const unknown = { messageId: '<reply.one@example.com>' }
 
-  it('finds the reply by its Message-ID', async () => {
-    const fake = thread([sent(SENT_ID, 1, '<reply.one@example.com>')])
-    expect(await checkUnknownSend(FAKE_TOKEN, unknown, fake.fetcher)).toEqual({ state: 'sent', id: SENT_ID })
+  it('finds the reply by its Message-ID across the whole mailbox, even in another thread', async () => {
+    const fake = google({ search: Response.json({ messages: [{ id: SENT_ID, threadId: '18c0ffee000000cc' }] }) })
+    expect(await checkUnknownSend(FAKE_TOKEN, unknown, fake.fetcher)).toEqual({
+      state: 'sent',
+      id: SENT_ID,
+      threadId: '18c0ffee000000cc',
+    })
+    const query = new URL(fake.seen[0]?.url ?? 'https://x').searchParams.get('q')
+    expect(query).toBe('rfc822msgid:reply.one@example.com')
     expect(posts(fake.seen)).toHaveLength(0)
   })
 
-  it('takes a newer sent message as probably the reply, and an older one as not', async () => {
-    const newer = thread([sent(SENT_ID, 1_000_500, '<gmail.own@mail.gmail.com>')])
-    expect(await checkUnknownSend(FAKE_TOKEN, unknown, newer.fetcher)).toEqual({ state: 'probably_sent', id: SENT_ID })
-    const older = thread([sent(SENT_ID, 1, '<gmail.own@mail.gmail.com>')])
-    expect(await checkUnknownSend(FAKE_TOKEN, unknown, older.fetcher)).toEqual({ state: 'not_seen' })
+  it('does not take a manual reply in the same thread for the send', async () => {
+    const manual = { id: SENT_ID, internalDate: String(Date.now()), labelIds: ['SENT'] }
+    const fake = google({ thread: Response.json({ messages: [manual] }) })
+    expect(await checkUnknownSend(FAKE_TOKEN, unknown, fake.fetcher)).toEqual({ state: 'not_seen' })
+    expect(fake.seen.some((one) => one.url.includes('/threads/'))).toBe(false)
   })
 
-  it('says unreachable when the thread cannot be read', async () => {
-    const fake = google({ thread: connectFailure('ECONNREFUSED') })
+  it('says unreachable when Gmail cannot be asked, and refuses an id it cannot search for', async () => {
+    const fake = google({ search: connectFailure('ECONNREFUSED') })
     expect(await checkUnknownSend(FAKE_TOKEN, unknown, fake.fetcher)).toEqual({ state: 'unreachable' })
+    const none = google()
+    expect(await checkUnknownSend(FAKE_TOKEN, { messageId: '<a b@x>' }, none.fetcher)).toEqual({ state: 'not_seen' })
+    expect(none.seen).toHaveLength(0)
   })
 })

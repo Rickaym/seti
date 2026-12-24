@@ -1,9 +1,10 @@
 import { html as spec, parse, type DefaultTreeAdapterTypes } from 'parse5'
+import { safeStyle, type CssMode } from './css.js'
 
 type Node = DefaultTreeAdapterTypes.ChildNode
 type Element = DefaultTreeAdapterTypes.Element
 
-/** Elements a quote keeps as they are; any other element is unwrapped to its content. */
+/** Elements a fragment keeps as they are; any other element is unwrapped to its content. */
 const KEPT = new Set(
   (
     'a abbr address b bdi bdo big blockquote br caption center cite code col colgroup dd del dfn div dl dt ' +
@@ -20,46 +21,57 @@ const DROPPED = new Set(
   ).split(' '),
 )
 const VOID = new Set(['br', 'hr', 'img', 'col', 'wbr'])
-/** Attributes that only shape how the quote looks. */
+/** Attributes that only shape how a fragment looks; new text drops those that recolour or resize. */
 const LOOKS = new Set(
   (
-    'style class dir lang align valign width height bgcolor color face size border cellpadding cellspacing ' +
-    'colspan rowspan alt title start type nowrap span'
+    'dir lang align valign width height border cellpadding cellspacing colspan rowspan alt title start type ' +
+    'nowrap span'
   ).split(' '),
 )
+const QUOTED_LOOKS = new Set([...LOOKS, 'bgcolor', 'color', 'face', 'size'])
 const LINK = /^(?:https?:|mailto:|tel:)/i
 const REMOTE_IMAGE = /^https?:/i
-/** CSS that loads, runs or places something: remote fetches, old script hooks, overlays. */
-const UNSAFE_CSS = /url\s*\(|expression\s*\(|javascript:|behaviou?r|binding|@import|\\|position\s*:/i
+/** The largest HTML Seti parses; anything larger falls back to its text. */
+const MAX_INPUT = 4 * 1024 * 1024
+/** Deeper nesting than this reads as hostile and falls back to text. */
+const MAX_DEPTH = 256
+
+/** How a fragment is made inert. */
+export interface InertOptions {
+  /** The `cid:` ids the fragment may show, each with the id the reply attaches it under. */
+  images: ReadonlyMap<string, string>
+  /** Whether `http` and `https` images stay, as the original or the user's signature had them. */
+  remoteImages: boolean
+  /** Whether class names stay, which only the quote keeps for Gmail's nested quotes. */
+  keepClass: boolean
+  css: CssMode
+}
 
 const escapeText = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escapeAttr = (text: string) => escapeText(text).replace(/"/g, '&quot;')
 
 const isElement = (node: Node): node is Element => 'tagName' in node
 
-const safeStyle = (style: string) =>
-  style
-    .split(';')
-    .map((rule) => rule.trim())
-    .filter((rule) => rule !== '' && !UNSAFE_CSS.test(rule))
-    .join(';')
-
 /** An address with the whitespace and control characters browsers ignore taken out. */
 const bareUrl = (value: string) => value.replace(/[\s\p{Cc}]/gu, '')
 
+class TooDeep extends Error {}
+
 class Sanitiser {
-  /** The original's `cid:` ids and the ids the reply attaches them under again. */
-  private readonly images: ReadonlyMap<string, string>
+  private readonly options: InertOptions
 
-  constructor(images: ReadonlyMap<string, string>) {
-    this.images = images
+  constructor(options: InertOptions) {
+    this.options = options
   }
 
-  nodes(nodes: readonly Node[]): string {
-    return nodes.map((node) => this.node(node)).join('')
+  nodes(nodes: readonly Node[], depth: number): string {
+    if (depth > MAX_DEPTH) {
+      throw new TooDeep()
+    }
+    return nodes.map((node) => this.node(node, depth)).join('')
   }
 
-  node(node: Node): string {
+  node(node: Node, depth: number): string {
     if (node.nodeName === '#text' && 'value' in node) {
       return escapeText(node.value)
     }
@@ -71,17 +83,17 @@ class Sanitiser {
       return ''
     }
     if (!KEPT.has(tag)) {
-      return this.nodes(node.childNodes)
+      return this.nodes(node.childNodes, depth + 1)
     }
     const attrs = this.attrs(node, tag)
     if (attrs === null) {
       return ''
     }
     const open = `<${tag}${attrs}>`
-    return VOID.has(tag) ? open : `${open}${this.nodes(node.childNodes)}</${tag}>`
+    return VOID.has(tag) ? open : `${open}${this.nodes(node.childNodes, depth + 1)}</${tag}>`
   }
 
-  /** The attributes the quote keeps; null when the element must go, as an image it cannot show. */
+  /** The attributes the fragment keeps; null when the element must go, as an image it cannot show. */
   attrs(element: Element, tag: string): string | null {
     const kept: string[] = []
     for (const { name, value } of element.attrs) {
@@ -97,6 +109,7 @@ class Sanitiser {
   }
 
   attr(tag: string, name: string, value: string): string | null {
+    const { css, keepClass } = this.options
     if (name === 'href') {
       return tag === 'a' && LINK.test(bareUrl(value)) ? value.replace(/[\t\r\n]/g, '').trim() : null
     }
@@ -104,18 +117,22 @@ class Sanitiser {
       return tag === 'img' ? this.imageSource(bareUrl(value)) : null
     }
     if (name === 'style') {
-      const style = safeStyle(value)
+      const style = safeStyle(value, css)
       return style === '' ? null : style
     }
-    return LOOKS.has(name) ? value : null
+    if (name === 'class') {
+      return keepClass ? value : null
+    }
+    const looks = css === 'plain' ? LOOKS : QUOTED_LOOKS
+    return looks.has(name) ? value : null
   }
 
   imageSource(url: string): string | null {
     if (REMOTE_IMAGE.test(url)) {
-      return url
+      return this.options.remoteImages ? url : null
     }
     const cid = /^cid:(.+)$/i.exec(url)?.[1]
-    const renamed = cid === undefined ? undefined : this.images.get(cid)
+    const renamed = cid === undefined ? undefined : this.options.images.get(cid)
     return renamed === undefined ? null : `cid:${renamed}`
   }
 }
@@ -136,13 +153,21 @@ function bodyOf(nodes: readonly Node[]): Element | null {
 }
 
 /**
- * Another sender's HTML made inert for quoting: only formatting elements and attributes remain;
- * scripts, styles, frames, forms, media, comments, event handlers and ids go; links keep http,
- * https, mailto and tel only; CSS that loads or places anything goes; remote images keep their
- * address as the original had it, `cid:` images are renamed by `images` or dropped with any other
- * image source.
+ * HTML made inert for a reply: only formatting elements and attributes remain; scripts, styles,
+ * frames, forms, media, comments, event handlers and ids go; links keep http, https, mailto and
+ * tel only; CSS keeps only the properties its mode allows; images keep a remote address only when
+ * the options allow it and a `cid:` id only when the options map it. Every element is rebuilt and
+ * closed here, so no fragment can reach outside itself. Null for HTML past MAX_INPUT, nested
+ * past MAX_DEPTH or that fails to parse, which callers replace with text.
  */
-export function inertHtml(html: string, images: ReadonlyMap<string, string> = new Map()): string {
-  const body = bodyOf(parse(html).childNodes)
-  return body === null ? '' : new Sanitiser(images).nodes(body.childNodes)
+export function inertHtml(html: string, options: InertOptions): string | null {
+  if (Buffer.byteLength(html, 'utf8') > MAX_INPUT) {
+    return null
+  }
+  try {
+    const body = bodyOf(parse(html).childNodes)
+    return body === null ? '' : new Sanitiser(options).nodes(body.childNodes, 0)
+  } catch {
+    return null
+  }
 }

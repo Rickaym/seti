@@ -1,6 +1,5 @@
 import { isRecord } from '@seti/shared'
 import type { Json } from './http.js'
-import { decodeWords } from './mime-text.js'
 
 /** One part of a Gmail `format=full` payload, as far as Seti reads it. */
 export interface GmailPart {
@@ -19,14 +18,14 @@ const MAX_PARTS = 500
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '')
 
-/** A payload's headers by lower-case name, the first of each name kept, encoded words decoded. */
+/** A payload's headers by lower-case name, the first of each name kept, raw as Gmail gives them. */
 function headersOf(value: unknown): Map<string, string> {
   const found = new Map<string, string>()
   for (const header of Array.isArray(value) ? (value as unknown[]) : []) {
     if (isRecord(header) && typeof header.name === 'string' && typeof header.value === 'string') {
       const name = header.name.toLowerCase()
       if (!found.has(name)) {
-        found.set(name, decodeWords(header.value))
+        found.set(name, header.value)
       }
     }
   }

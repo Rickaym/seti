@@ -38,7 +38,7 @@ const sendSchema = z.object({
   draftId: z.string().optional(),
 })
 
-type ConnectorAttachment = z.infer<typeof attachment>
+export type ConnectorAttachment = z.infer<typeof attachment>
 
 /** A threaded reply's arguments, the same for `reply` and a thread-naming `send_message`. */
 export interface ReplyArgs {

@@ -159,6 +159,7 @@ export type MailSendReason =
   | 'bad_attachment'
   | 'no_recipients'
   | 'bad_recipient'
+  | 'bcc_unconfirmed'
   | 'rate_limited'
   | 'rejected'
   | 'timeout'
@@ -173,6 +174,7 @@ export const MAIL_SEND_REASONS: Record<MailSendReason, string> = {
   bad_attachment: 'an attachment is not base64 content Seti can send',
   no_recipients: 'the reply has no recipient',
   bad_recipient: 'a recipient is not a plain email address',
+  bcc_unconfirmed: 'Seti does not send Bcc on threaded replies yet',
   rate_limited: 'Gmail asked Seti to slow down',
   rejected: 'Gmail refused the message',
   timeout: 'Gmail did not answer in time',

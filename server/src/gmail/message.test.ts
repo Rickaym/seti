@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newestInThread, readAnswered } from './message.js'
+import { newestInThread, rasterType, readAnswered } from './message.js'
 import {
   ANSWERED_HEADERS,
   FAKE_TOKEN,
@@ -61,6 +61,15 @@ describe('readAnswered', () => {
     expect(google.seen[0]?.headers.get('authorization')).toBe(`Bearer ${FAKE_TOKEN}`)
   })
 
+  it('knows the user own message by its SENT label, not its From', async () => {
+    const root = { ...text('b'), headers: { From: 'Owner <owner@example.com>' } }
+    const message = fullMessage({ ...root, headers: { ...ANSWERED_HEADERS, ...root.headers } })
+    const inbox = await readAnswered(FAKE_TOKEN, MESSAGE_ID, fakeGoogle(() => Response.json(message)).fetcher)
+    expect(inbox.sentByUser).toBe(false)
+    const sent = fakeGoogle(() => Response.json({ ...message, labelIds: ['SENT'] }))
+    expect((await readAnswered(FAKE_TOKEN, MESSAGE_ID, sent.fetcher)).sentByUser).toBe(true)
+  })
+
   it('reads an HTML-only and a plain-only message', async () => {
     const onlyHtml = await readAnswered(FAKE_TOKEN, MESSAGE_ID, serving(html('<b>x</b>')).fetcher)
     expect([onlyHtml.text, onlyHtml.html]).toEqual([null, '<b>x</b>'])
@@ -84,12 +93,13 @@ describe('readAnswered', () => {
     expect(message.subject).toBe('\u015eirket g\u00fcndemi')
   })
 
-  it('fetches the inline images the HTML shows, and no others', async () => {
-    const png = Buffer.from('89504e47', 'hex')
+  it('fetches the raster images the HTML shows, and no others', async () => {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>')
     const root: FakePart = {
       mimeType: 'multipart/related',
       parts: [
-        html('<img src="cid:logo@mail.example.org">'),
+        html('<img src="cid:logo@mail.example.org"><img src="cid:vector@x">'),
         {
           mimeType: 'image/png',
           filename: 'logo.png',
@@ -102,14 +112,21 @@ describe('readAnswered', () => {
           headers: { 'Content-ID': '<unused@x>' },
           attachmentId: 'IMG2',
         },
+        {
+          mimeType: 'image/png',
+          filename: 'looks-like.png',
+          headers: { 'Content-ID': '<vector@x>' },
+          attachmentId: 'IMG3',
+        },
       ],
     }
-    const google = serving(root, { '/attachments/IMG1': Response.json({ data: png.toString('base64url'), size: 4 }) })
+    const google = serving(root, {
+      '/attachments/IMG1': Response.json({ data: png.toString('base64url') }),
+      '/attachments/IMG3': Response.json({ data: svg.toString('base64url') }),
+    })
     const message = await readAnswered(FAKE_TOKEN, MESSAGE_ID, google.fetcher)
-    expect(message.images).toEqual([
-      { cid: 'logo@mail.example.org', contentType: 'image/png', filename: 'logo.png', content: png },
-    ])
-    expect(google.seen.map((one) => new URL(one.url).pathname.split('/').at(-1))).toEqual([MESSAGE_ID, 'IMG1'])
+    expect(message.images).toEqual([{ cid: 'logo@mail.example.org', type: 'png', content: png }])
+    expect(google.seen.map((one) => new URL(one.url).pathname.split('/').at(-1))).toEqual([MESSAGE_ID, 'IMG1', 'IMG3'])
   })
 
   it.each([
@@ -148,5 +165,18 @@ describe('newestInThread', () => {
   it('says not found for a thread with only drafts', async () => {
     const google = fakeGoogle(() => Response.json({ messages: [{ id: '18c0ffee00000030', labelIds: ['DRAFT'] }] }))
     await expect(newestInThread(FAKE_TOKEN, THREAD_ID, google.fetcher)).rejects.toMatchObject({ reason: 'not_found' })
+  })
+})
+
+describe('rasterType', () => {
+  it.each([
+    ['89504e470d0a1a0a00', 'png'],
+    ['ffd8ffe000', 'jpeg'],
+    ['474946383961', 'gif'],
+    ['524946460000000057454250', 'webp'],
+    ['3c73766720', null],
+    ['', null],
+  ])('reads %s as %s', (hex, type) => {
+    expect(rasterType(Buffer.from(hex, 'hex'))).toBe(type)
   })
 })

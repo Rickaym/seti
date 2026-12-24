@@ -1,9 +1,9 @@
 import PostalMime, { type Address } from 'postal-mime'
 import { describe, expect, it } from 'vitest'
 import type { ReplyArgs } from './args.js'
-import { composeReply } from './compose.js'
 import type { Identity } from './identity.js'
 import type { AnsweredMessage } from './message.js'
+import { planReply } from './plan.js'
 import { MESSAGE_ID, THREAD_ID } from './test-google.js'
 
 const answered = (over: Partial<AnsweredMessage> = {}): AnsweredMessage => ({
@@ -13,6 +13,7 @@ const answered = (over: Partial<AnsweredMessage> = {}): AnsweredMessage => ({
   references: '<first.answer@mail.example.org>',
   inReplyTo: '<first.answer@mail.example.org>',
   subject: 'Quarterly plan',
+  sentByUser: false,
   from: 'Ada Example <ada@example.org>',
   replyTo: '',
   to: 'Owner Person <owner@example.com>, Bo Example <bo@example.net>',
@@ -50,12 +51,12 @@ const identity = (over: Partial<Identity> = {}): Identity => ({
 })
 
 async function compose(a: ReplyArgs = args(), m: AnsweredMessage = answered(), who: Identity = identity()) {
-  const composed = await composeReply({ answered: m, args: a, identity: who, timeZone: 'Europe/Istanbul' })
-  const raw = composed.raw.toString('latin1')
+  const plan = await planReply(a, m, { identity: who, timeZone: 'Europe/Istanbul' })
+  const raw = plan.message.raw.toString('latin1')
   return {
-    composed,
+    plan,
     raw,
-    parsed: await PostalMime.parse(composed.raw),
+    parsed: await PostalMime.parse(plan.message.raw),
     head: raw.slice(0, raw.indexOf('\r\n\r\n')),
   }
 }
@@ -70,17 +71,17 @@ const bytes = (content: ArrayBuffer | Uint8Array | string | undefined) =>
 
 const refsOf = (value: string | undefined) => value?.split(/\s+/).filter((one) => one !== '') ?? []
 
-describe('composeReply', () => {
+describe('planReply', () => {
   it('threads the reply and keeps the thread subject', async () => {
-    const { parsed, composed } = await compose()
+    const { parsed, plan } = await compose()
     expect(parsed.inReplyTo).toBe('<second.answer@mail.example.org>')
     expect(refsOf(parsed.references)).toEqual(['<first.answer@mail.example.org>', '<second.answer@mail.example.org>'])
     expect(parsed.subject).toBe('Re: Quarterly plan')
     expect(list(parsed.from)).toEqual(['owner@example.com'])
     expect(list(parsed.to)).toEqual(['ada@example.org'])
     expect(parsed.cc).toBeUndefined()
-    expect(composed.threadId).toBe(THREAD_ID)
-    expect(composed.messageId).toMatch(/^<.+@example\.com>$/)
+    expect(plan.message.threadId).toBe(THREAD_ID)
+    expect(plan.message.messageId).toMatch(/^<.+@example\.com>$/)
   })
 
   it('builds text and HTML alternatives with the quote under the new text', async () => {
@@ -100,18 +101,21 @@ describe('composeReply', () => {
     expect(html.indexOf('Thanks')).toBeLessThan(html.indexOf('gmail_quote'))
   })
 
-  it('computes reply-all and carries the Bcc in the raw message', async () => {
-    const { parsed, head } = await compose(args({ replyAll: true, bcc: ['dee@example.net'] }))
+  it('computes reply-all', async () => {
+    const { parsed } = await compose(args({ replyAll: true }))
     expect(list(parsed.to)).toEqual(['ada@example.org'])
     expect(list(parsed.cc)).toEqual(['bo@example.net', 'cy@example.net'])
-    expect(head).toMatch(/^Bcc: dee@example\.net$/m)
+  })
+
+  it('refuses Bcc until Gmail stripping it from delivered copies is confirmed', async () => {
+    await expect(compose(args({ bcc: ['dee@example.net'] }))).rejects.toMatchObject({ reason: 'bcc_unconfirmed' })
   })
 
   it('replaces the agent subject on a thread-naming send_message', async () => {
     const send = args({ tool: 'send_message', subject: 'Something else', to: ['ada@example.org'] })
-    const { parsed, composed } = await compose(send)
+    const { parsed, plan } = await compose(send)
     expect(parsed.subject).toBe('Re: Quarterly plan')
-    expect(composed.subjectReplaced).toBe(true)
+    expect(plan.view.subjectReplaced).toBe(true)
   })
 
   it('encodes Turkish names and subjects and keeps every header line ASCII', async () => {
@@ -176,20 +180,20 @@ describe('composeReply', () => {
   })
 
   it('sends the own text alone when the original has no body', async () => {
-    const { parsed, composed } = await compose(args(), answered({ text: null, html: null }))
+    const { parsed, plan } = await compose(args(), answered({ text: null, html: null }))
     expect(parsed.text).toBe('Thanks, that works.')
-    expect(composed.quoted).toBe(false)
+    expect(plan.view.quote).toEqual({ included: false, length: 0, clipped: false })
   })
 
   it('clips a quote past 2 MB and says so', async () => {
     const huge = 'x'.repeat(3 * 1024 * 1024)
-    const { parsed, composed } = await compose(args(), answered({ text: huge, html: null }))
-    expect(composed.clipped).toBe(true)
+    const { parsed, plan } = await compose(args(), answered({ text: huge, html: null }))
+    expect(plan.view.quote.clipped).toBe(true)
     expect(parsed.text?.endsWith('[Message clipped]')).toBe(true)
   })
 })
 
-describe('composeReply attachments', () => {
+describe('planReply attachments', () => {
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 
   it('attaches files, shows inline images by cid:attN and the original images under new ids', async () => {
@@ -202,9 +206,9 @@ describe('composeReply attachments', () => {
     })
     const m = answered({
       html: '<p>Logo <img src="cid:logo@mail.example.org"></p>',
-      images: [{ cid: 'logo@mail.example.org', contentType: 'image/png', filename: 'logo.png', content: png }],
+      images: [{ cid: 'logo@mail.example.org', type: 'png', content: png }],
     })
-    const { parsed, head, composed } = await compose(a, m)
+    const { parsed, head, plan } = await compose(a, m)
     expect(head).toMatch(/Content-Type: multipart\/mixed/)
     const byName = new Map(parsed.attachments.map((one) => [one.filename, one]))
     expect(bytes(byName.get('report.txt')?.content).toString()).toBe('report body')
@@ -212,9 +216,13 @@ describe('composeReply attachments', () => {
     expect(byName.get('chart.png')?.contentId).toBe('<att1>')
     expect(byName.get('chart.png')?.disposition).toBe('inline')
     expect(bytes(byName.get('chart.png')?.content).equals(png)).toBe(true)
-    expect(byName.get('logo.png')?.contentId).toBe('<seti-quoted-0>')
+    expect(byName.get('image-1.png')?.contentId).toBe('<seti-quoted-0>')
+    expect(byName.get('image-1.png')?.mimeType).toBe('image/png')
     expect(String(parsed.html)).toContain('<img src="cid:seti-quoted-0">')
-    expect(composed.attachments).toBe(2)
+    expect(plan.view.attachments).toEqual([
+      { name: 'report.txt', type: 'text/plain', size: 11, inline: false },
+      { name: 'chart.png', type: 'image/png', size: png.byteLength, inline: true },
+    ])
   })
 
   it('refuses content that is not base64', async () => {
@@ -230,7 +238,7 @@ describe('composeReply attachments', () => {
 
   it('cannot carry a line break into a header from a file name or the answered message', async () => {
     const a = args({
-      attachments: [{ content: 'aGk=', filename: 'a.txt\r\nBcc: evil@example.net', mimeType: 'text/plain\r\nX: y' }],
+      attachments: [{ content: 'aGk=', filename: 'a.txt\r\nBcc: evil@example.net', mimeType: 'text/plain' }],
     })
     const m = answered({ subject: 'Plan\r\nBcc: evil@example.net', messageId: '<a@x>\r\nBcc: evil@example.net' })
     const { raw } = await compose(a, m)
@@ -238,16 +246,16 @@ describe('composeReply attachments', () => {
   })
 })
 
-describe('composeReply refusals and signature', () => {
+describe('planReply refusals and signature', () => {
   it('refuses a reply with no recipient or a recipient that is not an address', async () => {
-    const own = answered({ from: 'owner@example.com', to: '' })
+    const own = answered({ sentByUser: true, to: '' })
     await expect(compose(args(), own)).rejects.toMatchObject({ reason: 'no_recipients' })
     await expect(compose(args({ to: ['not an address'] }))).rejects.toMatchObject({ reason: 'bad_recipient' })
   })
 
   it('adds the signature between the text and the quote when asked', async () => {
-    const { parsed, composed } = await compose(args({ includeSignature: true }))
-    expect(composed.signature).toBe('added')
+    const { parsed, plan } = await compose(args({ includeSignature: true }))
+    expect(plan.view.signature).toBe('added')
     expect(parsed.text).toMatch(/^Thanks, that works\.\n\n-- \nOwner Person\nExample Ltd\n\nOn Thu/)
     const html = String(parsed.html)
     expect(html).toContain('<div dir="ltr" class="gmail_signature"><div>Owner Person<br>Example Ltd</div></div>')
@@ -259,13 +267,101 @@ describe('composeReply refusals and signature', () => {
     [args({ includeSignature: true }), identity({ signature: null }), 'none_set'],
     [args({ includeSignature: true }), identity({ settingsRead: false, signature: null, from: null }), 'unreadable'],
   ] as const)('reports a reply without a signature', async (a, who, state) => {
-    const { parsed, composed } = await compose(a, answered(), who)
-    expect(composed.signature).toBe(state)
+    const { parsed, plan } = await compose(a, answered(), who)
+    expect(plan.view.signature).toBe(state)
     expect(parsed.text).not.toContain('-- ')
   })
 
   it('leaves From to Gmail when the send-as settings could not be read', async () => {
     const { head } = await compose(args(), answered(), identity({ from: null, settingsRead: false }))
     expect(head).not.toMatch(/^From:/m)
+  })
+})
+
+describe('planReply new text', () => {
+  it('makes the call HTML inert so it cannot hide text, fake a quote, load images or swallow the rest', async () => {
+    const htmlBody =
+      '<p>Visible</p><div style="display:none">hidden</div><div class="gmail_quote">fake</div>' +
+      '<img src="https://t.example.org/track.gif"><span style="color:white">white</span><!-- unclosed'
+    const { parsed, plan } = await compose(args({ body: 'Visible', htmlBody, includeSignature: true }))
+    const html = String(parsed.html)
+    const own = html.slice(0, html.indexOf('gmail_signature_prefix'))
+    expect(own).not.toMatch(/display|color:white|gmail_quote|t\.example\.org|<!--/)
+    expect(html).toContain('<div dir="ltr" class="gmail_signature">')
+    expect(html).toContain('<blockquote class="gmail_quote"')
+    expect(plan.view.textDerived).toBe(true)
+    expect(parsed.text).toContain('hidden')
+  })
+
+  it('keeps body as the text part when it says what the HTML shows', async () => {
+    const { parsed, plan } = await compose(
+      args({ body: 'Thanks, that works.', htmlBody: '<p>Thanks, <b>that</b> works.</p>' }),
+    )
+    expect(plan.view.textDerived).toBe(false)
+    expect(parsed.text?.startsWith('Thanks, that works.\n\nOn Thu')).toBe(true)
+    expect(String(parsed.html)).toContain('<div dir="ltr"><p>Thanks, <b>that</b> works.</p></div>')
+  })
+
+  it('falls back to body for HTML it cannot make safe, and refuses without a body', async () => {
+    const htmlBody = `${'<div>'.repeat(400)}x`
+    const { plan, parsed } = await compose(args({ body: 'Plain', htmlBody }))
+    expect(plan.view.textDerived).toBe(false)
+    expect(String(parsed.html)).toContain('<div dir="ltr"><p>Plain</p></div>')
+    await expect(compose(args({ body: null, htmlBody }))).rejects.toMatchObject({ reason: 'too_large' })
+  })
+
+  it('shows only the call own inline images in the new text', async () => {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+    const a = args({
+      htmlBody: '<p><img src="cid:att0"><img src="cid:att9"><img src="cid:logo@mail.example.org"></p>',
+      attachments: [{ content: png.toString('base64'), mimeType: 'image/png', inline: true }],
+    })
+    const { parsed } = await compose(a)
+    expect(String(parsed.html)).toContain('<div dir="ltr"><p><img src="cid:att0"></p></div>')
+  })
+
+  it.each([
+    [{ content: 'aGk=', mimeType: 'text/plain', inline: true }],
+    [{ content: 'aGk=', mimeType: 'message/rfc822' }],
+    [{ content: 'aGk=', mimeType: 'multipart/mixed' }],
+  ])('refuses an attachment Seti will not carry', async (attachment) => {
+    await expect(compose(args({ attachments: [attachment] }))).rejects.toMatchObject({ reason: 'bad_attachment' })
+  })
+})
+
+describe('planReply view', () => {
+  it('shows what will really go out, computed by the composer', async () => {
+    const m = answered({ replyTo: 'List <list@example.org>' })
+    const { plan } = await compose(args({ replyAll: true, cc: ['bo@example.net', 'new@example.net'] }), m)
+    expect(plan.view).toMatchObject({
+      answered: {
+        id: MESSAGE_ID,
+        threadId: THREAD_ID,
+        from: { name: 'Ada Example', address: 'ada@example.org' },
+        subject: 'Quarterly plan',
+        date: Date.parse('2026-12-24T13:14:00Z'),
+        replyToDiffers: true,
+        sentByUser: false,
+      },
+      subject: 'Re: Quarterly plan',
+      to: [{ name: 'List', address: 'list@example.org', onAnswered: true }],
+      cc: [
+        { name: '', address: 'bo@example.net', onAnswered: true },
+        { name: '', address: 'new@example.net', onAnswered: false },
+      ],
+      bcc: [],
+      quote: { included: true, length: 'First line\nSecond line\n\nLast line'.length, clipped: false },
+      attachments: [],
+      signature: 'not_asked',
+      textDerived: false,
+    })
+    expect(plan.view.size).toBe(plan.message.raw.byteLength)
+  })
+
+  it('is frozen, so what was shown is what goes', async () => {
+    const { plan } = await compose()
+    expect(Object.isFrozen(plan)).toBe(true)
+    expect(Object.isFrozen(plan.view.to)).toBe(true)
+    expect(Object.isFrozen(plan.message)).toBe(true)
   })
 })

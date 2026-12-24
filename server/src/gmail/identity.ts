@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { isRecord } from '@seti/shared'
 import type { Fetch } from '../mcp-oauth.js'
 import { ask, bearer, jsonOf } from './http.js'
@@ -71,7 +72,8 @@ const cache = new Map<string, { at: number; identity: Identity }>()
 /**
  * The user's addresses, From and signature for an account: the send-as settings when the
  * sign-in's scopes cover them (the readiness check's `settings`), else the profile's address
- * alone. Kept in memory for CACHE_MS per account key; nothing of it is stored or logged.
+ * alone. Kept in memory for CACHE_MS per account and token fingerprint, a hash that never holds
+ * the token; nothing of it is stored or logged.
  */
 export async function identityOf(
   account: string,
@@ -79,7 +81,8 @@ export async function identityOf(
   canReadSettings: boolean,
   fetcher: Fetch,
 ): Promise<Identity> {
-  const key = `${account}|${String(canReadSettings)}`
+  const fingerprint = createHash('sha256').update(token).digest('hex').slice(0, 16)
+  const key = `${account}|${fingerprint}|${String(canReadSettings)}`
   const kept = cache.get(key)
   if (kept !== undefined && Date.now() - kept.at < CACHE_MS) {
     return kept.identity

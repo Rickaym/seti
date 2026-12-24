@@ -2,51 +2,35 @@ import { randomUUID } from 'node:crypto'
 import { isRecord, type MailSendReason } from '@seti/shared'
 import type { Fetch } from '../mcp-oauth.js'
 import type { ReplyArgs } from './args.js'
-import { composeReply, type ComposedReply } from './compose.js'
 import { ask, bearer, jsonOf, Unreachable } from './http.js'
-import { identityOf, type SignatureState } from './identity.js'
+import { identityOf } from './identity.js'
 import { MailFailure, newestInThread, readAnswered, refusalReason } from './message.js'
+import { planReply, type PlannedMessage, type ReplyPlan, type ReplyView } from './plan.js'
 
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const SEND_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart'
 /** The send uploads up to 35 MB, so it gets longer than the 15 seconds a read gets. */
 const SEND_MS = 60_000
 const MAX_ANSWER = 64 * 1024
 const GMAIL_ID = /^[0-9a-f]{8,32}$/i
+const MESSAGE_ID = /^<[!#-;=?-~]{1,995}>$/
 /** Request failures that mean the request never reached Google: name lookup, connect, TLS. */
 const BEFORE_WRITE =
   /^(?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT|CERT_|ERR_TLS_|UNABLE_TO_VERIFY|DEPTH_ZERO|SELF_SIGNED)/
 
-/** What can be said of a composed reply without its content, for the result and the audit. */
-interface ReplySummary {
-  to: number
-  cc: number
-  bcc: number
-  attachments: number
-  size: number
-  quoted: boolean
-  clipped: boolean
-  signature: SignatureState
-  subjectReplaced: boolean
-}
+type UnknownReason = 'timeout' | 'network' | 'server_error' | 'unreadable_answer'
 
 /**
- * A delivery's outcome. `sent`: Gmail took it. `not_sent`: Seti or Gmail refused it before
- * sending, so nothing went out. `unknown`: the request reached Gmail but no answer said whether
- * it sent; Seti never sends again, and `checkUnknownSend` tells the caller what the thread shows.
+ * A send's outcome. `sent`: Gmail took it. `not_sent`: Gmail refused it or the request never
+ * reached Google, so nothing went out. `unknown`: the request reached Gmail but no answer said
+ * whether it sent; Seti never sends again, and `checkUnknownSend` looks the reply up.
  */
 export type Delivery =
-  | { outcome: 'sent'; id: string; threadId: string; summary: ReplySummary }
+  | { outcome: 'sent'; id: string; threadId: string; view: ReplyView }
   | { outcome: 'not_sent'; reason: MailSendReason }
-  | {
-      outcome: 'unknown'
-      reason: 'timeout' | 'network' | 'server_error' | 'unreadable_answer'
-      threadId: string
-      messageId: string
-      attemptedAt: number
-      summary: ReplySummary
-    }
+  | { outcome: 'unknown'; reason: UnknownReason; threadId: string; messageId: string; attemptedAt: number }
 
-export interface DeliverOptions {
+export interface ReadOptions {
   /** The Gmail sign-in's access token, from the control plane's own token store. */
   token: string
   /** A key for the account, under which its addresses and signature are cached briefly. */
@@ -57,17 +41,34 @@ export interface DeliverOptions {
   fetcher?: Fetch
 }
 
-const summaryOf = (composed: ComposedReply): ReplySummary => ({
-  to: composed.recipients.to.length,
-  cc: composed.recipients.cc.length,
-  bcc: composed.recipients.bcc.length,
-  attachments: composed.attachments,
-  size: composed.raw.byteLength,
-  quoted: composed.quoted,
-  clipped: composed.clipped,
-  signature: composed.signature,
-  subjectReplaced: composed.subjectReplaced,
-})
+export type Prepared = { ok: true; plan: ReplyPlan } | { ok: false; reason: MailSendReason }
+
+/**
+ * Reads what a reply needs and plans it, sending nothing: the answered message (the one the call
+ * names, or for a thread alone its newest message, resolved here once and kept in the plan) and
+ * the user's addresses and signature. Control plane only.
+ */
+export async function prepareReply(args: ReplyArgs, options: ReadOptions): Promise<Prepared> {
+  const { token } = options
+  const fetcher = options.fetcher ?? fetch
+  try {
+    const id = args.messageId ?? (args.threadId === null ? null : await newestInThread(token, args.threadId, fetcher))
+    if (id === null) {
+      return { ok: false, reason: 'not_found' }
+    }
+    const answered = await readAnswered(token, id, fetcher)
+    if (args.threadId !== null && answered.threadId !== args.threadId) {
+      return { ok: false, reason: 'not_found' }
+    }
+    const identity = await identityOf(options.account, token, options.canReadSettings, fetcher)
+    return { ok: true, plan: await planReply(args, answered, { identity, timeZone: options.timeZone }) }
+  } catch (e) {
+    if (e instanceof MailFailure) {
+      return { ok: false, reason: e.reason }
+    }
+    throw new Error(`Seti could not plan the Gmail reply; nothing was sent (${e instanceof Error ? e.name : typeof e})`)
+  }
+}
 
 function errorCodes(why: unknown): string[] {
   const cause = isRecord(why) && 'cause' in why ? why.cause : why
@@ -85,36 +86,39 @@ function neverWritten(why: unknown): boolean {
 }
 
 /** The upload body: the thread id as JSON, then the raw message, as Gmail's upload takes them. */
-function uploadBody(composed: ComposedReply): { body: Buffer; boundary: string } {
+function uploadBody(message: PlannedMessage): { body: Buffer; boundary: string } {
   let boundary = `seti-${randomUUID()}`
-  while (composed.raw.includes(boundary)) {
+  while (message.raw.includes(boundary)) {
     boundary = `seti-${randomUUID()}`
   }
   const head =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${JSON.stringify({ threadId: composed.threadId })}\r\n` +
+    `${JSON.stringify({ threadId: message.threadId })}\r\n` +
     `--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n`
-  const body = Buffer.concat([Buffer.from(head), composed.raw, Buffer.from(`\r\n--${boundary}--\r\n`)])
+  const body = Buffer.concat([Buffer.from(head), message.raw, Buffer.from(`\r\n--${boundary}--\r\n`)])
   return { body, boundary }
 }
 
-/** One `users.messages.send`, made once and never repeated, whatever happens to it. */
-async function send(token: string, composed: ComposedReply, fetcher: Fetch): Promise<Delivery> {
-  const summary = summaryOf(composed)
-  const { body, boundary } = uploadBody(composed)
+/**
+ * Sends a plan's message with one `users.messages.send` through the multipart upload, with its
+ * thread id, exactly as the plan built it. The request is made once and never repeated, so a
+ * reply goes out at most once.
+ */
+export async function sendReply(plan: ReplyPlan, options: { token: string; fetcher?: Fetch }): Promise<Delivery> {
+  const { message } = plan
+  const { body, boundary } = uploadBody(message)
   const attemptedAt = Date.now()
-  const unknown = (reason: 'timeout' | 'network' | 'server_error' | 'unreadable_answer'): Delivery => ({
+  const unknown = (reason: UnknownReason): Delivery => ({
     outcome: 'unknown',
     reason,
-    threadId: composed.threadId,
-    messageId: composed.messageId,
+    threadId: message.threadId,
+    messageId: message.messageId,
     attemptedAt,
-    summary,
   })
   let res: Response
   try {
-    const headers = { ...bearer(token), 'content-type': `multipart/related; boundary=${boundary}` }
-    res = await ask(fetcher, SEND_URL, { method: 'POST', headers, body }, SEND_MS)
+    const headers = { ...bearer(options.token), 'content-type': `multipart/related; boundary=${boundary}` }
+    res = await ask(options.fetcher ?? fetch, SEND_URL, { method: 'POST', headers, body }, SEND_MS)
   } catch (e) {
     const why = e instanceof Unreachable ? e.why : e
     if (neverWritten(why)) {
@@ -134,43 +138,7 @@ async function send(token: string, composed: ComposedReply, fetcher: Fetch): Pro
   if (!GMAIL_ID.test(id) || !GMAIL_ID.test(threadId)) {
     return unknown('unreadable_answer')
   }
-  return { outcome: 'sent', id, threadId, summary }
-}
-
-/** Reads the answered message and the user's identity, composes the reply and checks it. */
-async function compose(args: ReplyArgs, options: DeliverOptions, fetcher: Fetch): Promise<ComposedReply> {
-  const { token } = options
-  const id = args.messageId ?? (args.threadId === null ? null : await newestInThread(token, args.threadId, fetcher))
-  if (id === null) {
-    throw new MailFailure('not_found')
-  }
-  const answered = await readAnswered(token, id, fetcher)
-  if (args.threadId !== null && answered.threadId !== args.threadId) {
-    throw new MailFailure('not_found')
-  }
-  const identity = await identityOf(options.account, token, options.canReadSettings, fetcher)
-  return composeReply({ answered, args, identity, timeZone: options.timeZone })
-}
-
-/**
- * Sends a threaded reply through the Gmail REST API, from the control plane only: reads the
- * answered message (by id, or the newest of the named thread), composes the reply and sends it
- * once with its thread id. Nothing is ever retried, so a reply goes out at most once.
- */
-export async function deliverReply(args: ReplyArgs, options: DeliverOptions): Promise<Delivery> {
-  const fetcher = options.fetcher ?? fetch
-  let composed: ComposedReply
-  try {
-    composed = await compose(args, options, fetcher)
-  } catch (e) {
-    if (e instanceof MailFailure) {
-      return { outcome: 'not_sent', reason: e.reason }
-    }
-    throw new Error(
-      `Seti could not compose the Gmail reply; nothing was sent (${e instanceof Error ? e.name : typeof e})`,
-    )
-  }
-  return send(options.token, composed, fetcher)
+  return { outcome: 'sent', id, threadId, view: plan.view }
 }
 
 /** The MCP tool result the connector gives for a sent message, so thread following reads it. */
@@ -179,55 +147,40 @@ export function connectorAnswer(sent: { id: string; threadId: string }) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(message) }], structuredContent: message }
 }
 
-/** What the thread shows after an unknown outcome. */
+/** What Gmail shows after an unknown outcome. */
 export type UnknownCheck =
-  | { state: 'sent'; id: string }
-  | { state: 'probably_sent'; id: string }
-  | { state: 'not_seen' }
-  | { state: 'unreachable' }
-
-/** Gmail's clock and Seti's may differ; a sent message this much older still counts. */
-const CLOCK_SKEW_MS = 10_000
-
-const header = (message: Record<string, unknown>, name: string) => {
-  const payload = isRecord(message.payload) ? message.payload : {}
-  const headers = Array.isArray(payload.headers) ? (payload.headers as unknown[]) : []
-  const found = headers.find((one) => isRecord(one) && String(one.name).toLowerCase() === name)
-  return isRecord(found) && typeof found.value === 'string' ? found.value.trim() : ''
-}
+  { state: 'sent'; id: string; threadId: string } | { state: 'not_seen' } | { state: 'unreachable' }
 
 /**
- * Looks in the thread, once, for the reply an unknown outcome may have sent: a SENT message with
- * the reply's Message-ID is `sent`; another SENT message newer than the attempt is
- * `probably_sent`. Reads only; it never sends.
+ * Looks the reply of an unknown outcome up once, across the whole mailbox, by the Message-ID Seti
+ * gave it (`rfc822msgid:`). `sent` names where it is. `not_seen` is not proof that it failed:
+ * Gmail's search can lag behind a send, and Gmail may replace the Message-ID. The caller must
+ * never send again on its own; only the user decides, after looking in Sent. Reads only.
  */
 export async function checkUnknownSend(
   token: string,
-  unknown: { threadId: string; messageId: string; attemptedAt: number },
+  unknown: { messageId: string },
   fetcher: Fetch = fetch,
 ): Promise<UnknownCheck> {
-  if (!GMAIL_ID.test(unknown.threadId)) {
+  if (!MESSAGE_ID.test(unknown.messageId)) {
     return { state: 'not_seen' }
   }
-  const url = `https://gmail.googleapis.com/gmail/v1/users/me/threads/${unknown.threadId}?format=metadata&metadataHeaders=Message-ID`
-  let thread: Record<string, unknown>
+  const query = new URLSearchParams({ q: `rfc822msgid:${unknown.messageId.slice(1, -1)}`, maxResults: '5' })
+  let answer: Record<string, unknown>
   try {
-    const res = await ask(fetcher, url, { headers: bearer(token) })
+    const res = await ask(fetcher, `${API}/messages?${query.toString()}`, { headers: bearer(token) })
     if (!res.ok) {
       await res.body?.cancel()
       return { state: 'unreachable' }
     }
-    thread = await jsonOf(res, 2 * 1024 * 1024)
+    answer = await jsonOf(res, MAX_ANSWER)
   } catch {
     return { state: 'unreachable' }
   }
-  const sent = (Array.isArray(thread.messages) ? (thread.messages as unknown[]) : [])
+  const found = (Array.isArray(answer.messages) ? (answer.messages as unknown[]) : [])
     .filter(isRecord)
-    .filter((one) => Array.isArray(one.labelIds) && one.labelIds.includes('SENT') && typeof one.id === 'string')
-  const same = sent.find((one) => header(one, 'message-id') === unknown.messageId)
-  if (same !== undefined) {
-    return { state: 'sent', id: String(same.id) }
-  }
-  const newer = sent.find((one) => Number(one.internalDate) >= unknown.attemptedAt - CLOCK_SKEW_MS)
-  return newer === undefined ? { state: 'not_seen' } : { state: 'probably_sent', id: String(newer.id) }
+    .find((one) => GMAIL_ID.test(String(one.id)) && GMAIL_ID.test(String(one.threadId)))
+  return found === undefined
+    ? { state: 'not_seen' }
+    : { state: 'sent', id: String(found.id), threadId: String(found.threadId) }
 }
