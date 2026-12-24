@@ -9,6 +9,7 @@ import { requireTask } from '../tasks.js'
 import { stopOverCap, THREAD_CAP } from './follow.js'
 import { gmailLogin } from './gmail-client.js'
 import { placeOf } from './place.js'
+import { withTitles } from './titles.js'
 
 /** What only the user, or the EA on the user's word, changes, as refusals name it. */
 const KEEP_WORDS = 'add follows or change how long they last'
@@ -58,10 +59,10 @@ function waitingFor(follow: StoredThread, ways: ThreadWays, signedIn: boolean): 
   return way === null || ways[way] ? null : WAYS_WORDS[way]
 }
 
-/** The agent's follows, each with why nothing can reach it when that is so (THR-8, THR-13). */
+/** The agent's follows, each with its title and why nothing can reach it when so (THR-8, THR-17). */
 export async function listFollows(taskId: string): Promise<ListedThread[]> {
   const task = await requireTask(taskId)
-  const rows = await threadFollows.forTask(task.id)
+  const rows = await withTitles(task.id, await threadFollows.forTask(task.id))
   const ways = await threadFollows.ways()
   const signedIn = gmailLogin() !== undefined
   return rows.map((row) => ({ ...row, waiting: row.stopped_at === null ? waitingFor(row, ways, signedIn) : null }))
@@ -119,6 +120,7 @@ export async function addFollow(taskId: string, input: z.output<typeof followAdd
     (await listFollows(task.id)).find((row) => row.id === follow.id) ?? {
       ...follow,
       channel_name: null,
+      title: null,
       ends_at: null,
       waiting: null,
       read_error: null,

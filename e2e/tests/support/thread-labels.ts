@@ -57,3 +57,86 @@ export async function expectFollowsApart(page: Page, id: string, tap: boolean): 
   await expect(threads.getByRole('listitem')).toHaveCount(2)
   await expect(threads.getByRole('button', { name: 'Stop following #deploys', exact: true })).toHaveCount(1)
 }
+
+/** Stores the name Seti learned for a WhatsApp chat, as a listing of the WhatsApp server gives it. */
+async function nameChat(jid: string, name: string): Promise<void> {
+  const db = openSeedDb()
+  const at = new Date().toISOString()
+  await db.run(
+    `INSERT INTO whatsapp_name (jid, is_group, name, name_key, source, first_seen, last_seen)
+       VALUES (?, ? LIKE '%@g.us', ?, ?, 'e2e', ?, ?) ON CONFLICT (jid) DO UPDATE SET name = excluded.name`,
+    jid,
+    jid,
+    name,
+    name.toLowerCase(),
+    at,
+    at,
+  )
+  await db.close()
+}
+
+/**
+ * An agent following a named WhatsApp group, a named direct chat and a Gmail thread; returns the
+ * agent and the Gmail thread id, whose subject the page's answer supplies.
+ */
+export async function seedTitledFollows(title: string, tail: string): Promise<{ id: string; mail: string }> {
+  const id = await seedFollower(title, `C0E2ETITLE${tail}`)
+  const group = `1203630000000${tail}@g.us`
+  const chat = `4917000000${tail}@s.whatsapp.net`
+  const mail = `19ae4c0fe2e0000${tail}`
+  await nameChat(group, 'Team lunch')
+  await nameChat(chat, 'Dana')
+  const db = openSeedDb()
+  const at = new Date().toISOString()
+  for (const [service, place] of [
+    ['whatsapp', group],
+    ['whatsapp', chat],
+    ['gmail', mail],
+  ] as const) {
+    await db.run(
+      `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
+         last_activity_at, created_at, lifetime) VALUES (?, ?, '', ?, ?, ?, NULL, ?, ?, ?, 'kept')`,
+      id,
+      service,
+      place,
+      place,
+      at,
+      at,
+      at,
+      at,
+    )
+  }
+  await db.close()
+  return { id, mail }
+}
+
+/** The Gmail thread's subject, as Seti holds it after its reader or the agent's send saw it. */
+async function withSubject(page: Page, mail: string, subject: string): Promise<void> {
+  await page.route(/\/api\/tasks\/[^/]+\/threads$/, async (route) => {
+    const answer = await route.fetch()
+    const body = (await answer.json()) as { data: { thread: string; title: string | null }[] }
+    const data = body.data.map((row) => (row.thread === mail ? { ...row, title: subject } : row))
+    await route.fulfill({ response: answer, json: { ...body, data } })
+  })
+}
+
+/** Each titled follow reads by its name with its kind beside it, the full title in its tooltip. */
+export async function expectTitledFollows(page: Page, follows: { id: string; mail: string }, tap: boolean) {
+  const subject = 'Offsite venue for the spring planning days with the whole team and guests'
+  await withSubject(page, follows.mail, subject)
+  await page.goto(`/#agents/${follows.id}`)
+  await openAgentSettings(page, 'Team')
+  const threads = page.getByTestId('task-threads')
+  const rows = threads.getByRole('listitem')
+  await expect(rows.filter({ hasText: 'Team lunch' }).getByTestId('thread-kind')).toHaveText('WhatsApp group')
+  await expect(rows.filter({ hasText: 'Dana' }).getByTestId('thread-kind')).toHaveText('WhatsApp chat')
+  const mail = rows.filter({ has: page.getByTestId('thread-place').filter({ hasText: 'Offsite venue' }) })
+  await expect(mail.getByTestId('thread-kind')).toHaveText('Gmail')
+  await expect(threads.getByTestId('thread-place').filter({ hasText: 'Gmail thread' })).toHaveCount(0)
+  await shot(page, 'threads-titled')
+  if (!tap) {
+    await mail.getByTestId('thread-place').hover()
+    await expect(page.getByRole('tooltip')).toContainText(`Gmail: ${subject}. The thread ${follows.mail}`)
+  }
+  await expect(threads.getByRole('button', { name: 'Stop following Team lunch' })).toBeVisible()
+}

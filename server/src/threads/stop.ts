@@ -6,6 +6,7 @@ import { HttpError } from '../http.js'
 import { threadReplies } from '../store/thread-replies.js'
 import { threadFollows } from '../store/threads.js'
 import { requireTask } from '../tasks.js'
+import { withTitles } from './titles.js'
 
 const whoStops = (): ThreadStopReason => {
   if (fromEa()) {
@@ -18,7 +19,8 @@ const whoStops = (): ThreadStopReason => {
 export async function stopFollowing(taskId: string, followId: number): Promise<ListedThread> {
   refuseOtherAgent(taskId)
   const task = await requireTask(taskId)
-  const follow = (await threadFollows.forTask(task.id)).find((thread) => thread.id === followId)
+  const listed = (await threadFollows.forTask(task.id)).filter((thread) => thread.id === followId)
+  const [follow] = await withTitles(task.id, listed)
   if (follow === undefined) {
     throw new HttpError(404, `${task.title} follows no thread ${String(followId)}`)
   }

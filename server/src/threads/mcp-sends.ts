@@ -22,12 +22,17 @@ export function adapterSendReader(adapter: MessagingAdapter): McpSendReader {
       if (call.mcp === undefined || service === null) {
         return null
       }
-      const place = adapter.sentIn(call.mcp.tool, isRecord(call.input) ? call.input : {}, result)
+      const input = isRecord(call.input) ? call.input : {}
+      const place = adapter.sentIn(call.mcp.tool, input, result)
       if (place === null) {
         return null
       }
       const { space = '', ...rest } = place
-      return { server: call.mcp.server, sent: { service, space, ...rest } }
+      const { subject } = adapter.sendFields(input, call.mcp.tool)
+      return {
+        server: call.mcp.server,
+        sent: { service, space, ...rest, ...(subject === undefined ? {} : { subject }) },
+      }
     },
   }
 }

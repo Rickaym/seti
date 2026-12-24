@@ -20,6 +20,8 @@ export interface SentMessage {
   url: string | null
   /** People the message answers or mentions, by the id their own messages carry as the author. */
   addressees?: readonly string[]
+  /** The subject the send gave, for a service whose sends have one; Seti never stores it here. */
+  subject?: string
 }
 
 /**
@@ -31,8 +33,8 @@ export const WATCHED = sql`(every OR (lifetime = 'kept' AND service = 'whatsapp'
 const COLUMNS = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
   last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, ${WATCHED} AS every`
 
-/** A follow as the agent's list shows it, before Seti says whether a message can reach it. */
-export type StoredThread = Omit<ListedThread, 'waiting'>
+/** A follow as the agent's list shows it, before its title and whether a message can reach it. */
+export type StoredThread = Omit<ListedThread, 'waiting' | 'title'>
 
 /** A place the user has an agent follow, as Seti read it from a link or an id. */
 export interface AddedPlace {

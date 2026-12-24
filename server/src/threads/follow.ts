@@ -11,6 +11,7 @@ import { mcpMarks } from '../store/mcp-host.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
 import { adapterSendReader, createMcpSendWatcher } from './mcp-sends.js'
 import { createSlackSendWatcher } from './slack-send.js'
+import { learnSentTitle } from './titles.js'
 
 /** How many threads one agent follows at once; a new one stops the least recent, kept ones last. */
 export const THREAD_CAP = 50
@@ -171,6 +172,7 @@ export async function followSentThreads(
   const at = now()
   for (const message of sent) {
     const { follow, started } = await threadFollows.recordSend(taskId, message, at)
+    await learnSentTitle(taskId, message)
     if (started) {
       await auditFollow(taskId, title, follow)
     }

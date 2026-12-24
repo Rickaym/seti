@@ -12,6 +12,8 @@ export interface GmailMessage {
   /** A bounce or other mail from an address no person reads. */
   auto: boolean
   text: string
+  /** The subject line as the answer gives it; null when it gives none. */
+  subject: string | null
 }
 
 type Fields = Record<string, unknown>
@@ -89,6 +91,7 @@ function messageOf(value: Fields): GmailMessage | null {
     at: timeOf(value),
     auto: sender.from !== null && MACHINE.test(sender.from),
     text: newWords(text(value.plaintextBody) ?? ''),
+    subject: text(value.subject),
   }
 }
 

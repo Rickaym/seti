@@ -16,7 +16,23 @@ FOLLOW_LIFETIMES = {
 }
 
 
+def _titled(thread: Mapping[str, Any]) -> str | None:
+    """A Gmail thread by its subject, a WhatsApp chat by its name; None without a title."""
+    title = thread.get("title")
+    if not title:
+        return None
+    if thread.get("service") == "gmail":
+        return f'gmail thread "{title}"'
+    if thread.get("service") != "whatsapp":
+        return None
+    group = str(thread.get("channel") or "").endswith("@g.us")
+    return f'whatsapp group "{title}"' if group else f'whatsapp chat with "{title}"'
+
+
 def _where(thread: Mapping[str, Any]) -> str:
+    titled = _titled(thread)
+    if titled:
+        return titled
     if thread.get("service") == "gmail":
         return f"gmail thread {thread.get('thread')}"
     if thread.get("thread") == thread.get("channel"):

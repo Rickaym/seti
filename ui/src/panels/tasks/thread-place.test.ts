@@ -1,6 +1,6 @@
 import type { ListedThread } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { threadHint, threadPlace } from './thread-place'
+import { threadHint, threadKind, threadPlace } from './thread-place'
 
 const NOW = Date.parse('2026-12-17T15:00:00Z')
 
@@ -22,6 +22,7 @@ const follow = (fields: Partial<ListedThread>): ListedThread => ({
   lifetime: 'day',
   every: false,
   channel_name: 'deploys',
+  title: null,
   ends_at: null,
   waiting: null,
   read_error: null,
@@ -70,5 +71,33 @@ describe('threadPlace', () => {
     })
     expect(threadPlace(chat, NOW)).toBe('WhatsApp +15550001111')
     expect(threadHint(chat)).toBe('The chat 15550001111@s.whatsapp.net')
+  })
+
+  it('names a Gmail thread by its subject, with its kind and ids in the tooltip', () => {
+    const mail = follow({ service: 'gmail', channel: '18c2f0a1e2e00001', thread: '18c2f0a1e2e00001' })
+    const titled = { ...mail, title: 'Offsite venue' }
+    expect(threadPlace(titled, NOW)).toBe('Offsite venue')
+    expect(threadKind(titled)).toBe('Gmail')
+    expect(threadHint(titled)).toMatch(/^Gmail: Offsite venue\. The thread 18c2f0a1e2e00001, followed since /)
+    expect(threadKind(mail)).toBeNull()
+  })
+
+  it('names a WhatsApp group and a direct chat by the names Seti learned', () => {
+    const group = follow({ service: 'whatsapp', channel: '120363000000000001@g.us', thread: '120363000000000001@g.us' })
+    const chat = follow({
+      service: 'whatsapp',
+      channel: '15550001111@s.whatsapp.net',
+      thread: '15550001111@s.whatsapp.net',
+    })
+    expect(threadPlace({ ...group, title: 'Team lunch' }, NOW)).toBe('Team lunch')
+    expect(threadKind({ ...group, title: 'Team lunch' })).toBe('WhatsApp group')
+    expect(threadPlace(group, NOW)).toBe('WhatsApp group')
+    expect(threadPlace({ ...chat, title: 'Dana' }, NOW)).toBe('Dana')
+    expect(threadHint({ ...chat, title: 'Dana' })).toBe('WhatsApp chat: Dana. The chat 15550001111@s.whatsapp.net')
+  })
+
+  it('keeps a Slack follow named by its channel, whatever its title', () => {
+    expect(threadPlace(follow({ title: 'ignored' }), NOW)).toBe('#deploys')
+    expect(threadKind(follow({ title: 'ignored' }))).toBeNull()
   })
 })
