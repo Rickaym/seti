@@ -11,6 +11,8 @@ import {
 import { Check, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { LeavingList } from '@/components/motion/Leaving'
+import type { Outcome } from '@/components/motion/presence'
 import { PlainWords } from '@/components/requests/PlainWords'
 import { ReplyingTo } from '@/components/requests/ReplyingTo'
 import { Button } from '@/components/ui/button'
@@ -118,14 +120,16 @@ function AgentPlan({ request }: { request: PermissionRequest }) {
   )
 }
 
+type Answered = (outcome: Outcome) => void
+
 /** Sends one answer, says why it failed, and tells the list once it went through. */
-function useAnswer(onAnswered: () => void) {
+function useAnswer(onAnswered: Answered) {
   const [busy, flight] = useSingleFlight()
-  const send = (post: () => Promise<void>) =>
+  const send = (allow: boolean, post: () => Promise<void>) =>
     void flight(async () => {
       try {
         await post()
-        onAnswered()
+        onAnswered(allow ? 'allowed' : 'denied')
         return true
       } catch (e) {
         toast.error(errorText(e))
@@ -139,7 +143,7 @@ function useAnswer(onAnswered: () => void) {
 const emailReplying = (plain: RequestPlain | null) => ((plain?.email ?? null) === null ? undefined : plain?.replying)
 
 /** A tool call or plan the agent waits on, answered for this agent alone with Allow or Deny. */
-function DeskPermission({ request, onAnswered }: { request: PermissionRequest; onAnswered: () => void }) {
+function DeskPermission({ request, onAnswered }: { request: PermissionRequest; onAnswered: Answered }) {
   const { busy, send } = useAnswer(onAnswered)
   const plan = isPlan(request)
   const first = plan ? undefined : request.plain?.actions[0]
@@ -147,7 +151,7 @@ function DeskPermission({ request, onAnswered }: { request: PermissionRequest; o
   const title = plan ? 'Approve the plan?' : asked
   const answer = (allow: boolean) => {
     const decision: PermissionDecision = allow ? 'allow' : 'deny'
-    send(async () => answerPermission(request, { decision, scope: 'agent' }))
+    send(allow, async () => answerPermission(request, { decision, scope: 'agent' }))
   }
   return (
     <SetiAsks kind={plan ? 'Plan' : 'Permission'}>
@@ -180,11 +184,11 @@ function DeskPermission({ request, onAnswered }: { request: PermissionRequest; o
 }
 
 /** A change the agent asked for, for this agent alone, with Allow or Deny. */
-function DeskChange({ request, onAnswered }: { request: ChangeRequest; onAnswered: () => void }) {
+function DeskChange({ request, onAnswered }: { request: ChangeRequest; onAnswered: Answered }) {
   const { busy, send } = useAnswer(onAnswered)
   const answer = (allow: boolean) => {
     const body = allow ? { decision: 'allow', scope: 'agent' } : { decision: 'deny' }
-    send(async () => {
+    send(allow, async () => {
       await apiPost(`/tasks/${request.task_id}/change-requests/${request.id}`, body)
       refreshTasks()
       refreshRequests()
@@ -232,6 +236,8 @@ function inChatLine(request: ChangeRequest): string {
     : 'The agent proposes a change to this desk'
 }
 
+const idOf = ({ id }: { id: string }) => id
+
 interface DeskRequestsProps {
   taskId: string
   agent: string
@@ -260,42 +266,48 @@ export function DeskRequests({ taskId, agent, requests }: DeskRequestsProps) {
   }, [requests, taskId, gone])
   return (
     <>
-      {mine.permissions.map((request) => (
-        <DeskPermission
-          key={request.id}
-          request={request}
-          onAnswered={() => {
-            answered(request.id)
-          }}
-        />
-      ))}
-      {mine.access.map((request) =>
-        onDesk(request) ? (
-          <DeskChange
-            key={request.id}
+      <LeavingList items={mine.permissions} keyOf={idOf}>
+        {(request, settle) => (
+          <DeskPermission
             request={request}
-            onAnswered={() => {
+            onAnswered={(outcome) => {
+              settle(outcome)
               answered(request.id)
             }}
           />
-        ) : (
+        )}
+      </LeavingList>
+      <LeavingList items={mine.access} keyOf={idOf}>
+        {(request, settle) =>
+          onDesk(request) ? (
+            <DeskChange
+              request={request}
+              onAnswered={(outcome) => {
+                settle(outcome)
+                answered(request.id)
+              }}
+            />
+          ) : (
+            <InChatOnly
+              taskId={taskId}
+              kind={request.change.kind === 'desk' ? 'Desk change' : 'Value needed'}
+              line={inChatLine(request)}
+            />
+          )
+        }
+      </LeavingList>
+      <LeavingList items={mine.asked.length > 0 ? [mine.asked] : []} keyOf={() => 'questions'}>
+        {(asked) => <DeskQuestions agent={agent} questions={asked} />}
+      </LeavingList>
+      <LeavingList items={mine.secrets} keyOf={idOf}>
+        {(question) => (
           <InChatOnly
-            key={request.id}
             taskId={taskId}
-            kind={request.change.kind === 'desk' ? 'Desk change' : 'Value needed'}
-            line={inChatLine(request)}
+            kind="Value needed"
+            line={`The agent needs a value for ${question.secret?.name ?? question.header}`}
           />
-        ),
-      )}
-      <DeskQuestions agent={agent} questions={mine.asked} />
-      {mine.secrets.map((question) => (
-        <InChatOnly
-          key={question.id}
-          taskId={taskId}
-          kind="Value needed"
-          line={`The agent needs a value for ${question.secret?.name ?? question.header}`}
-        />
-      ))}
+        )}
+      </LeavingList>
     </>
   )
 }

@@ -22,6 +22,7 @@ import { OwnMessageNav } from '@/panels/tasks/OwnMessageNav'
 import { Transcript } from '@/panels/tasks/Transcript'
 import type { TranscriptMarks } from '@/panels/tasks/TranscriptMarks'
 import { TranscriptPlaceholder, type Placeholder } from '@/panels/tasks/TranscriptSkeleton'
+import { useBottomPin } from '@/panels/tasks/bottom-glide'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 import { anchorShift, captureAnchor, isNearBottom, isUnderfilled, type Anchor } from '@/panels/tasks/transcript-scroll'
 import { useOwnMessages } from '@/panels/tasks/useOwnMessages'
@@ -215,6 +216,7 @@ export function TranscriptPane({
   const lastTop = useRef(0)
   const anchor = useRef<Anchor | null>(null)
   const newest = useRef(0)
+  const { pin, shown } = useBottomPin(scroller, stick)
   const [unseenAfter, setUnseenAfter] = useState<number | null>(null)
   const unseen = useMemo(
     () => (unseenAfter === null ? 0 : countNewer(messages, unseenAfter, subagentRows)),
@@ -256,7 +258,8 @@ export function TranscriptPane({
     if (!el) {
       return
     }
-    if (pending && (messages[0]?.id ?? 0) < pending.oldest) {
+    const prepended = pending !== null && (messages[0]?.id ?? 0) < pending.oldest
+    if (prepended) {
       anchor.current = null
       if (!stick.current) {
         el.scrollTop += anchorShift(el, pending)
@@ -264,10 +267,13 @@ export function TranscriptPane({
       }
     }
     if (stick.current) {
-      el.scrollTop = el.scrollHeight
+      pin(prepended)
+    }
+    if (!covered && messages.length > 0) {
+      shown()
     }
     fill()
-  }, [messages, covered])
+  }, [messages, covered, pin, shown])
 
   useEffect(() => {
     const el = scroller.current
@@ -275,9 +281,10 @@ export function TranscriptPane({
     if (!el || !inner) {
       return undefined
     }
-    const observer = new ResizeObserver(() => {
+    // A scroller that changed size lands at once; rows that grew glide into view.
+    const observer = new ResizeObserver((entries) => {
       if (stick.current) {
-        el.scrollTop = el.scrollHeight
+        pin(entries.some((entry) => entry.target === el))
       }
       fill()
     })
@@ -286,7 +293,7 @@ export function TranscriptPane({
     return () => {
       observer.disconnect()
     }
-  }, [])
+  }, [pin])
 
   useLayoutEffect(() => {
     const el = scroller.current
@@ -303,7 +310,7 @@ export function TranscriptPane({
     if (el && added > 0 && !detached) {
       stick.current = true
       setUnseenAfter(null)
-      el.scrollTop = el.scrollHeight
+      pin()
     }
   })
   useLayoutEffect(() => {
@@ -353,7 +360,8 @@ export function TranscriptPane({
     if (detached) {
       stretch.backToLatest()
     } else if (el) {
-      el.scrollTop = el.scrollHeight
+      stick.current = true
+      pin()
     }
   }
 

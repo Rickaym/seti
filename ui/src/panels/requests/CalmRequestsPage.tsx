@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-react'
 import { CalmPageBar } from '@/components/CalmPageBar'
 import { RelativeTime } from '@/components/RelativeTime'
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { LeavingList } from '@/components/motion/Leaving'
+import { outcomeOf } from '@/components/motion/presence'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useScopedRequests } from '@/hooks/useScope'
@@ -28,6 +30,8 @@ const ORDER: readonly RequestKind[] = ['tools', 'plans', 'questions', 'access', 
 const HOLDS: ReadonlySet<RequestKind> = new Set(['tools', 'plans', 'questions'])
 
 const sizeOf = (group: RequestGroup, kind: RequestKind) => group[kind].length
+
+const idOf = ({ id }: { id: string }) => id
 
 /** Who asked and when, and Open, which jumps to the agent; notes from the EA or you have no Open. */
 function AskedBy({ group }: { group: RequestGroup }) {
@@ -67,36 +71,60 @@ function KindCards({ kind, group, answers, onAnswered }: KindProps) {
   if (kind === 'questions') {
     return <QuestionsCard title={group.title} questions={group.questions} answers={answers} />
   }
-  const done = (id: string) => () => {
-    onAnswered(id)
-  }
   return (
     <>
-      {kind === 'notes' &&
-        group.notes.map((note) => <KnowledgeCard key={note.id} note={note} onChanged={done(note.id)} />)}
-      {kind === 'access' &&
-        group.access.map((request) => <ChangeCard key={request.id} request={request} onAnswered={done(request.id)} />)}
-      {(kind === 'tools' || kind === 'plans') &&
-        group[kind].map((request) => (
-          <PermissionCard key={request.id} request={request} onAnswered={done(request.id)} />
-        ))}
+      {kind === 'notes' && (
+        <LeavingList items={group.notes} keyOf={idOf}>
+          {(note) => (
+            <KnowledgeCard
+              note={note}
+              onChanged={() => {
+                onAnswered(note.id)
+              }}
+            />
+          )}
+        </LeavingList>
+      )}
+      {kind === 'access' && (
+        <LeavingList items={group.access} keyOf={idOf}>
+          {(request, settle) => (
+            <ChangeCard
+              request={request}
+              onAnswered={(decision) => {
+                settle(outcomeOf(decision))
+                onAnswered(request.id)
+              }}
+            />
+          )}
+        </LeavingList>
+      )}
+      {(kind === 'tools' || kind === 'plans') && (
+        <LeavingList items={group[kind]} keyOf={idOf}>
+          {(request, settle) => (
+            <PermissionCard
+              request={request}
+              onAnswered={(decision) => {
+                settle(outcomeOf(decision))
+                onAnswered(request.id)
+              }}
+            />
+          )}
+        </LeavingList>
+      )}
     </>
   )
 }
 
 interface SectionProps {
   kind: RequestKind
+  /** The agents that ask for this kind. */
   groups: readonly RequestGroup[]
   answers: Answers
   onAnswered: (id: string) => void
 }
 
 /** Every pending request of one kind across agents, under its name and count. */
-function KindSection({ kind, groups, answers, onAnswered }: SectionProps) {
-  const asking = groups.filter((group) => sizeOf(group, kind) > 0)
-  if (asking.length === 0) {
-    return null
-  }
+function KindSection({ kind, groups: asking, answers, onAnswered }: SectionProps) {
   const count = asking.reduce((sum, group) => sum + sizeOf(group, kind), 0)
   const label = KIND_LABEL[kind]
   return (
@@ -106,20 +134,28 @@ function KindSection({ kind, groups, answers, onAnswered }: SectionProps) {
         {label}
         <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
       </h2>
-      {asking.map((group) => (
-        <section
-          key={group.key}
-          aria-label={`Requests from ${group.title}`}
-          data-task-id={group.taskId ?? undefined}
-          className="flex flex-col gap-1.5"
-        >
-          <AskedBy group={group} />
-          <KindCards kind={kind} group={group} answers={answers} onAnswered={onAnswered} />
-        </section>
-      ))}
+      <LeavingList items={asking} keyOf={(group) => group.key}>
+        {(group) => (
+          <section
+            aria-label={`Requests from ${group.title}`}
+            data-task-id={group.taskId ?? undefined}
+            className="flex flex-col gap-1.5"
+          >
+            <AskedBy group={group} />
+            <KindCards kind={kind} group={group} answers={answers} onAnswered={onAnswered} />
+          </section>
+        )}
+      </LeavingList>
     </section>
   )
 }
+
+/** The kinds that have requests waiting, in the page's order, each with the agents that ask. */
+const kindSections = (groups: readonly RequestGroup[]) =>
+  ORDER.flatMap((kind) => {
+    const asking = groups.filter((group) => sizeOf(group, kind) > 0)
+    return asking.length === 0 ? [] : [{ kind, groups: asking }]
+  })
 
 /** Shown when nothing waits: one line, nothing drawn. */
 function NothingWaits() {
@@ -144,15 +180,11 @@ export function CalmRequestsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 max-md:px-3 max-md:py-4">
         <div className="mx-auto flex max-w-190 flex-col gap-7">
           {!waiting && <NothingWaits />}
-          {ORDER.map((kind) => (
-            <KindSection
-              key={kind}
-              kind={kind}
-              groups={list.groups}
-              answers={list.answers}
-              onAnswered={list.answered}
-            />
-          ))}
+          <LeavingList items={kindSections(list.groups)} keyOf={(section) => section.kind}>
+            {({ kind, groups }) => (
+              <KindSection kind={kind} groups={groups} answers={list.answers} onAnswered={list.answered} />
+            )}
+          </LeavingList>
           <AckSection />
         </div>
       </div>

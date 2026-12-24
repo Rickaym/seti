@@ -6229,6 +6229,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `WhatsApp chat`, and a thread without a known title keeps its generic name. Two threads with
   one subject stay two nodes. `GET /api/home` carries these sources as names and counts only: no message text,
   sender, address or number, and a title only for the user's own read.
+- API-50: A request or question card that goes, answered here, elsewhere or expired, leaves
+  where it stood instead of vanishing: it turns inert at once, so no answer goes twice, and focus
+  moves to the next card's first control or, with a keyboard, to the chat's message box. A card
+  answered here first shows what the answer did (Allowed, Denied) for 450 ms; then it fades and
+  folds its height away in 220 ms, so the cards and rows after it slide into place. A new card
+  fades in. This holds in an agent's chat, the Requests page and drawer, a desk and the
+  notifications. A chat at its newest line stays there through the fold, and rows that arrive
+  glide down to it in 200 ms, or move at once past a screen and a half; a chat scrolled up keeps
+  the row in view where it is. Under reduced motion a card goes at once and nothing glides. A
+  failed answer leaves the card in place with its failure notice.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

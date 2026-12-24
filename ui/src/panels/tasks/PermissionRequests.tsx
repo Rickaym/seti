@@ -199,7 +199,7 @@ const denial = (decision: PermissionDecision, plain: Plain, message: string) =>
 
 interface CardProps {
   request: PermissionRequest
-  onAnswered: () => void
+  onAnswered: (decision: PermissionDecision) => void
   className?: string
 }
 
@@ -252,7 +252,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         }
         try {
           await answerPermission(request, body)
-          onAnswered()
+          onAnswered(decision)
           return true
         } catch (e) {
           toast.error(errorText(e))
