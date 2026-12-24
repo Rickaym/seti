@@ -13,7 +13,7 @@ import { teamMessages } from './store/team.js'
 import { withReceipts } from './team-receipts.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { userApi } from './test-api.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { EA_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -38,7 +38,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const { sendRaw } = userApi(app)
+const { sendRaw, getRaw } = userApi(app)
 
 const made: string[] = []
 const WORDS = 'Yes, ship the fix to main after the checks'
@@ -106,9 +106,9 @@ async function listedAs(url: string, auth?: Record<string, string>): Promise<Tea
 
 const find = (list: readonly TeamMessage[], id: number) => list.find((message) => message.id === id)
 
-/** Opens the group chat stream with `headers`, inside whatever source the caller runs as. */
-async function openStream(url = '/team/stream', headers: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, { headers: { host: 'localhost', ...headers } })
+/** Opens the group chat stream with `auth`, inside whatever source the caller runs as. */
+async function openStream(url = '/team/stream', auth?: Record<string, string>) {
+  const res = await getRaw(url, auth === undefined ? {} : { auth })
   const body: ReadableStream<Uint8Array> | null = res.body
   const reader = body?.getReader()
   if (res.status !== 200 || reader === undefined) {
@@ -140,7 +140,7 @@ function eventData(text: string, name: string): unknown {
 }
 
 /** A request as an agent's or a mod's in-process call: no token, so the caller's source stands. */
-const asCaller = async (url: string) => app.request(`/api${url}`, { headers: { host: 'localhost' } })
+const asCaller = async (url: string) => getRaw(url, { auth: {} })
 
 describe('receipts in the group chat (CHAT-22)', () => {
   it('gives the user the receipt and whether it counts, on every page of the messages', async () => {
