@@ -9,6 +9,7 @@ import {
   type HomeSummary,
   type HomeTally,
 } from '@seti/shared'
+import { homeSourceList } from './home-sources.js'
 import { homeStore, type MergedLink, type TurnDay } from './store/home.js'
 import { openToolCalls } from './tool-calls.js'
 
@@ -20,7 +21,7 @@ const ZONE_SLACK_MS = 15 * 3_600_000
 /** Readers in different timezones or days each get their own counts, up to this many. */
 const CACHE_KEYS = 16
 
-type Counted = Omit<HomeSummary, 'live'>
+type Counted = Omit<HomeSummary, 'live' | 'sources'>
 
 const cache = new Map<string, { at: number; mark: string; summary: Promise<Counted> }>()
 
@@ -216,7 +217,8 @@ async function counted(query: HomeQuery, now: number): Promise<Counted> {
   return summary
 }
 
-/** The shipping metrics: PRs merged, turns, cost and time running, and the calls running now. */
+/** The shipping metrics, the calls running now and what wakes agents. */
 export async function homeSummary(query: HomeQuery = {}, now = Date.now()): Promise<HomeSummary> {
-  return { ...(await counted(query, now)), live: liveCalls() }
+  const [summary, sources] = await Promise.all([counted(query, now), homeSourceList(now)])
+  return { ...summary, live: liveCalls(), sources }
 }

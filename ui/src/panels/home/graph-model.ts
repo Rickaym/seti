@@ -3,6 +3,7 @@ import {
   type AgentColor,
   type ArchivedTaskEntry,
   type HomeAgentStats,
+  type HomeSource,
   type HomeSummary,
   type SubtaskBrief,
   type TaskDisplayStatus,
@@ -11,7 +12,7 @@ import {
 import { plainLine } from '@/components/markdown-text/parsed'
 import { toolName } from '@/lib/tool-summary'
 
-export type GraphNodeKind = 'agent' | 'subagent' | 'repo' | 'tool'
+export type GraphNodeKind = 'agent' | 'subagent' | 'repo' | 'tool' | 'source'
 
 /** What a node stands for and how it draws; positions live in the renderer. */
 export interface GraphNodeSpec {
@@ -33,8 +34,8 @@ export interface GraphEdgeSpec {
   id: string
   source: string
   target: string
-  kind: 'repo' | 'subagent' | 'tool' | 'delegate'
-  /** A subagent or tool call that runs now; it animates. */
+  kind: 'repo' | 'subagent' | 'tool' | 'delegate' | 'source'
+  /** A subagent or tool call that runs now, or a source that just woke its agent; it animates. */
   live: boolean
 }
 
@@ -47,12 +48,21 @@ export interface GraphFilters {
   repos: boolean
   tools: boolean
   subagents: boolean
+  /** Channels, followed threads and desks that wake the agents. */
+  sources: boolean
   archived: boolean
   /** Size agents by what they cost over 30 days instead of how many turns they ran. */
   cost: boolean
 }
 
-export const DEFAULT_FILTERS: GraphFilters = { repos: true, tools: true, subagents: true, archived: false, cost: false }
+export const DEFAULT_FILTERS: GraphFilters = {
+  repos: true,
+  tools: true,
+  subagents: true,
+  sources: true,
+  archived: false,
+  cost: false,
+}
 
 interface GraphInput {
   tasks: readonly TaskListEntry[]
@@ -67,6 +77,11 @@ const LABEL_MAX = 28
 
 const agentNodeId = (taskId: string) => `agent:${taskId}`
 const subagentNodeId = (taskId: string, toolUseId: string) => `sub:${taskId}:${toolUseId}`
+const sourceNodeId = (sourceId: string) => `source:${sourceId}`
+
+/** The channel, thread or desk a source node stands for; undefined for other nodes. */
+export const sourceOf = (node: GraphNodeSpec, summary: HomeSummary | null): HomeSource | undefined =>
+  node.kind === 'source' ? summary?.sources.find((source) => sourceNodeId(source.id) === node.id) : undefined
 
 const clip = (text: string, max = LABEL_MAX) => (text.length > max ? `${text.slice(0, max - 1)}...` : text)
 
@@ -191,6 +206,30 @@ function addDelegates(b: Builder, shown: readonly (TaskListEntry | ArchivedTaskE
   }
 }
 
+/** A node per source that wakes a shown agent, with a line to each; live while it just fired. */
+function addSources(b: Builder, summary: HomeSummary): void {
+  for (const source of summary.sources) {
+    const wakes = source.wakes.filter((wake) => b.nodes.has(agentNodeId(wake.task_id)))
+    if (wakes.length === 0) {
+      continue
+    }
+    const id = sourceNodeId(source.id)
+    b.node({
+      id,
+      kind: 'source',
+      label: clip(source.name),
+      radius: 7,
+      color: null,
+      taskId: null,
+      status: null,
+      subagent: null,
+    })
+    for (const wake of wakes) {
+      b.edge({ source: id, target: agentNodeId(wake.task_id), kind: 'source', live: wake.live })
+    }
+  }
+}
+
 /** The nodes and edges the Home graph draws, from the agent list and the Home summary. */
 export function buildGraph(input: GraphInput): GraphModel {
   const stats = new Map(input.summary?.agents.map((agent) => [agent.task_id, agent]))
@@ -205,6 +244,9 @@ export function buildGraph(input: GraphInput): GraphModel {
     addAgent(b, task, agentRadius(size(task.id), top), input)
   }
   addDelegates(b, shown)
+  if (input.summary !== null && input.filters.sources) {
+    addSources(b, input.summary)
+  }
   if (input.summary !== null && input.filters.tools) {
     addLiveCalls(b, input.summary)
   }

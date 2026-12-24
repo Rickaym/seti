@@ -3,6 +3,7 @@ import {
   CircleDollarSign,
   FolderGit2,
   Plug,
+  RadioTower,
   Scan,
   SlidersHorizontal,
   Workflow,
@@ -23,12 +24,18 @@ import type { GraphFilters } from './graph-model'
 const CALM_FIT =
   'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent'
 
-const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon][] = [
-  ['repos', 'Repos', FolderGit2],
-  ['tools', 'Tools', Plug],
-  ['subagents', 'Subagents', Workflow],
-  ['archived', 'Archived', Archive],
-  ['cost', 'Size by cost', CircleDollarSign],
+const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon, hint: string][] = [
+  ['repos', 'Repos', FolderGit2, 'The repos each agent works in'],
+  ['tools', 'Tools', Plug, 'The tool calls running now'],
+  ['subagents', 'Subagents', Workflow, 'The subagents running now'],
+  [
+    'sources',
+    'Sources',
+    RadioTower,
+    'The webhooks, pollers, reminders, followed threads and desks that wake each agent; a line moves while one just fired',
+  ],
+  ['archived', 'Archived', Archive, 'Archived agents too'],
+  ['cost', 'Size by cost', CircleDollarSign, 'Size agents by what they cost over 30 days, not by their turns'],
 ]
 
 interface FilterProps {
@@ -55,20 +62,21 @@ function ShowMenu({ filters, onChange, narrow }: FilterProps) {
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="end">
-        {TOGGLES.map(([key, label, Icon]) => (
-          <DropdownMenuCheckboxItem
-            key={key}
-            checked={filters[key]}
-            onCheckedChange={(on) => {
-              onChange(key, on)
-            }}
-            onSelect={(event) => {
-              event.preventDefault()
-            }}
-          >
-            <Icon />
-            {label}
-          </DropdownMenuCheckboxItem>
+        {TOGGLES.map(([key, label, Icon, hint]) => (
+          <Hint key={key} side="left" text={hint}>
+            <DropdownMenuCheckboxItem
+              checked={filters[key]}
+              onCheckedChange={(on) => {
+                onChange(key, on)
+              }}
+              onSelect={(event) => {
+                event.preventDefault()
+              }}
+            >
+              <Icon />
+              {label}
+            </DropdownMenuCheckboxItem>
+          </Hint>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>

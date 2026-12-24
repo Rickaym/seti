@@ -12,6 +12,7 @@ function stored(): GraphFilters {
       repos: pick('repos'),
       tools: pick('tools'),
       subagents: pick('subagents'),
+      sources: pick('sources'),
       archived: pick('archived'),
       cost: pick('cost'),
     }

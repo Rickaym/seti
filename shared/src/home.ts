@@ -57,6 +57,36 @@ export interface HomeMerge {
   task_ids: string[]
 }
 
+/** What wakes agents on Home's graph: a channel by its source, a followed thread or a desk. */
+export const HOME_SOURCE_KINDS = ['webhook', 'poller', 'reminder', 'thread', 'desk'] as const
+export type HomeSourceKind = (typeof HOME_SOURCE_KINDS)[number]
+
+/** A source that reached an agent this recently draws its line to the agent as live. */
+export const HOME_SOURCE_LIVE_MS = 5 * 60_000
+
+/** An agent a source wakes; `live` while it reached the agent within `HOME_SOURCE_LIVE_MS`. */
+export interface HomeSourceWake {
+  task_id: string
+  live: boolean
+}
+
+/** A channel agents subscribe to, a thread they follow or a desk that is on; names and counts. */
+export interface HomeSource {
+  /** `channel:<id>`, `thread:<first follow id>` or `desk:<task id>`; never a chat's own id. */
+  id: string
+  kind: HomeSourceKind
+  /** The service a thread lives in, such as slack, or a webhook sender's brand mark; else null. */
+  service: string | null
+  name: string
+  /** The channel to open on the Channels page; null for a thread or a desk. */
+  channel_id: string | null
+  wakes: HomeSourceWake[]
+  /** When it last reached any agent it wakes; null when it never has. */
+  last_fired_at: string | null
+  /** How often it reached an agent in the last 24 hours. */
+  fired_24h: number
+}
+
 /** A tool call an agent or one of its subagents runs right now. */
 export interface HomeLiveCall {
   task_id: string
@@ -79,6 +109,8 @@ export interface HomeSummary {
   /** The latest merges, newest first, up to `HOME_RECENT_LIMIT`. */
   recent: HomeMerge[]
   live: HomeLiveCall[]
+  /** Channels, followed threads and desks that wake agents, by name. */
+  sources: HomeSource[]
 }
 
 const count = (label: string) => orDefault(label, z.number().nonnegative(), 0)
@@ -113,6 +145,17 @@ const homeDay = z.object({
   run_ms: count('run_ms'),
 })
 
+const homeSource = z.object({
+  id: z.string(),
+  kind: z.enum(HOME_SOURCE_KINDS),
+  service: orDefault('source service', z.string().nullable(), null),
+  name: z.string(),
+  channel_id: orDefault('source channel', z.string().nullable(), null),
+  wakes: lenientArray('source wake', z.object({ task_id: z.string(), live: z.boolean() })),
+  last_fired_at: orDefault('source fired', z.string().nullable(), null),
+  fired_24h: count('fired_24h'),
+})
+
 const homeMerge = z.object({ pr_url: z.string(), merged_at: z.string(), task_ids: z.array(z.string()) })
 
 /** The Home page reads `GET /api/home` with this, keeping what parses when a field drifts. */
@@ -132,4 +175,5 @@ export const homeSummarySchema: ResponseSchema<HomeSummary> = z.object({
       since: z.string(),
     }),
   ),
+  sources: lenientArray('home source', homeSource),
 })

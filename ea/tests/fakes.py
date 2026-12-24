@@ -540,6 +540,28 @@ def default_home() -> dict[str, Any]:
             {"task_id": "gone", **tally, "merged_30d": 3, "cost_30d_usd": 11},
         ],
         "live": [{"task_id": TASK_LOGIN, "tool": "Bash", "subagent": None, "since": ""}],
+        "sources": [
+            {
+                "id": "thread:4",
+                "kind": "thread",
+                "service": "slack",
+                "name": "#builds thread",
+                "channel_id": None,
+                "wakes": [{"task_id": TASK_LOGIN, "live": False}],
+                "last_fired_at": None,
+                "fired_24h": 0,
+            },
+            {
+                "id": "channel:hook-1",
+                "kind": "webhook",
+                "service": "github",
+                "name": "Repo events",
+                "channel_id": "hook-1",
+                "wakes": [{"task_id": TASK_LOGIN, "live": True}, {"task_id": "gone", "live": False}],
+                "last_fired_at": (NOW - timedelta(minutes=3)).isoformat(),
+                "fired_24h": 4,
+            },
+        ],
     }
 
 

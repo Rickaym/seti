@@ -33,10 +33,11 @@ interface EdgeStyle {
   width: number
 }
 
-/** Live edges take their agent's colour. */
-function edgeStyle(edge: SimEdge, source: SimNode, ink: GraphInk): EdgeStyle {
+/** Live edges take their agent's colour: the source's, or the target's for a line from a source. */
+function edgeStyle(edge: SimEdge, ends: [SimNode, SimNode], ink: GraphInk): EdgeStyle {
   if (edge.spec.live) {
-    return { colour: ink.agent(source.color), alpha: 0.95, width: 1.75 }
+    const agent = edge.spec.kind === 'source' ? ends[1] : ends[0]
+    return { colour: ink.agent(agent.color), alpha: 0.95, width: 1.75 }
   }
   return { colour: ink.muted, alpha: 0.6, width: 1 }
 }
@@ -49,7 +50,7 @@ function drawEdges(ctx: CanvasRenderingContext2D, scene: Scene): void {
     if (source === null || target === null) {
       continue
     }
-    const style = edgeStyle(edge, source, scene.ink)
+    const style = edgeStyle(edge, [source, target], scene.ink)
     const focused = scene.focus === null || (scene.focus.has(source.id) && scene.focus.has(target.id))
     ctx.globalAlpha = focused ? style.alpha : style.alpha * DIM
     ctx.strokeStyle = style.colour
@@ -178,6 +179,18 @@ function drawNode(ctx: CanvasRenderingContext2D, node: SimNode, scene: Scene): v
       ctx.strokeStyle = ink.muted
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
       ctx.strokeRect(x - r, y - r, 2 * r, 2 * r)
+      return
+    case 'source':
+      ctx.fillStyle = ink.card
+      ctx.strokeStyle = ink.muted
+      ctx.beginPath()
+      ctx.moveTo(x, y - r)
+      ctx.lineTo(x + r, y)
+      ctx.lineTo(x, y + r)
+      ctx.lineTo(x - r, y)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
   }
 }
 

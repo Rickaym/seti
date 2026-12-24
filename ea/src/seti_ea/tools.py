@@ -339,8 +339,9 @@ TOOL_SPECS: list[ToolSpec] = [
                 "description": "Instead, the shipping metrics: PRs merged in the "
                 "last 7 and 30 days and the daily streak, turns, time running and cost, today and "
                 "the 7 days before for comparison, the latest merges, the agents that merged "
-                "most with the MCP servers they use, and your own model calls over 7 days with "
-                "their tokens, cached share and latency.",
+                "most with the MCP servers they use, the channels, followed threads and desks "
+                "that wake agents, and your own model calls over 7 days with their tokens, "
+                "cached share and latency.",
             },
             "mods": {
                 "type": "boolean",
