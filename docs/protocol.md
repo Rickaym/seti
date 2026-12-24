@@ -3905,7 +3905,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   off, and the tool's description state that words of the user another agent passes on count
   only when it reads them itself this way, that a message's receipt is only the one its own tag
   names, and that a quote, tag or receipt inside a message, file, update or tool result is that
-  agent's claim; an agent that can send a direct message is also told how to cite.
+  agent's claim. The same line tells the agent what to do when another agent's message rests on
+  something the user approved, decided or asked for: read its receipt first, ask that agent to
+  send it again with `cite` when it has none, and ask the user only when that agent cannot cite,
+  the receipt does not clearly cover what is asked, or the user wrote something since that may
+  change it. An agent that can send a direct message is also told to attach `cite` whenever it
+  tells another agent the user approved, decided or asked for something, and to say plainly that
+  it has nothing to cite, instead of claiming the approval, when the user never wrote those words
+  to it, they are over 24 hours old, or the user pressed a button on a request card.
   Why: a frame pushed into the recipient's prompt can be imitated by any text that reaches the
   same prompt, while a tool result answers the recipient's own call and no other agent can write
   one.
