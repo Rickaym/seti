@@ -61,6 +61,7 @@ const source = (id: string, wakes: HomeSource['wakes'], extra: Partial<HomeSourc
   kind: 'webhook',
   service: null,
   name: `Source ${id}`,
+  title: null,
   channel_id: null,
   wakes,
   last_fired_at: null,
@@ -152,6 +153,23 @@ describe('buildGraph', () => {
       'source:thread:7>agent:b',
     ])
     expect(sources[1] === undefined ? undefined : sourceOf(sources[1], woken)?.service).toBe('slack')
+  })
+
+  it('labels a named thread by its title, and two threads of one subject stay two nodes', () => {
+    const named = { kind: 'thread' as const, service: 'gmail', name: 'Gmail thread', title: 'Quarterly plan' }
+    const twice: HomeSummary = {
+      ...summary,
+      sources: [
+        source('thread:8', [{ task_id: 'a', live: false }], named),
+        source('thread:9', [{ task_id: 'b', live: false }], named),
+      ],
+    }
+    const graph = buildGraph({ tasks: [task('a'), b], archived: [], summary: twice, filters: DEFAULT_FILTERS })
+    const sources = graph.nodes.filter((node) => node.kind === 'source')
+    expect(sources.map((node) => [node.id, node.label])).toEqual([
+      ['source:thread:8', 'Quarterly plan'],
+      ['source:thread:9', 'Quarterly plan'],
+    ])
   })
 
   it('hides the sources when their filter is off', () => {

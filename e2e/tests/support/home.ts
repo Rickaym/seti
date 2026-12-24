@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
-import { openSeedDb } from './db.js'
+import type { HomeSummary } from '@seti/shared'
+import { openSeedDb, type SeedDb } from './db.js'
 import { paths } from './env.js'
 import { unique } from './fixtures.js'
 
@@ -82,6 +83,76 @@ export async function seedSource(agentId: string, prefix: string): Promise<Sourc
   )
   await db.close()
   return { id, name }
+}
+
+export interface NamedThreads {
+  group: string
+  subject: string
+}
+
+/**
+ * The agent follows a WhatsApp group under the name Seti learned for it, a direct chat with a
+ * person's name and a Gmail thread; the page's answer supplies the thread's subject.
+ */
+export async function seedNamedThreads(agentId: string, prefix: string): Promise<NamedThreads> {
+  const db = openSeedDb()
+  const tail = String(Date.now() % 1_000_000).padStart(6, '0')
+  const group = unique(prefix)
+  const at = hoursAgo(1)
+  for (const [jid, name] of [
+    [`120363000000${tail}@g.us`, group],
+    [`49170000${tail}@s.whatsapp.net`, 'Dana'],
+  ] as const) {
+    await db.run(
+      `INSERT INTO whatsapp_name (jid, is_group, name, name_key, source, first_seen, last_seen)
+         VALUES (?, ? LIKE '%@g.us', ?, ?, 'e2e', ?, ?)`,
+      jid,
+      jid,
+      name,
+      name.toLowerCase(),
+      at,
+      at,
+    )
+    await follow(db, agentId, 'whatsapp', jid)
+  }
+  await follow(db, agentId, 'gmail', `19ae4c0fe2e${tail}`)
+  await db.close()
+  return { group, subject: `${unique('Offsite venue')} for the spring planning days with the whole team` }
+}
+
+async function follow(db: SeedDb, agentId: string, service: string, place: string): Promise<void> {
+  const at = hoursAgo(1)
+  await db.run(
+    `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
+       last_activity_at, created_at, lifetime) VALUES (?, ?, '', ?, ?, ?, NULL, ?, ?, ?, 'kept')`,
+    agentId,
+    service,
+    place,
+    place,
+    at,
+    at,
+    at,
+    at,
+  )
+}
+
+/** The Gmail thread's subject on Home, as Seti holds it once its reader or a send saw it. */
+export async function withHomeSubject(page: Page, agentId: string, subject: string): Promise<void> {
+  await page.route(/\/api\/home(\?|$)/, async (route) => {
+    const answer = await route.fetch()
+    const text = await answer.text()
+    if (answer.status() !== 200 || text === '') {
+      await route.fulfill({ response: answer })
+      return
+    }
+    const body = JSON.parse(text) as { data: HomeSummary }
+    const sources = body.data.sources.map((source) =>
+      source.service === 'gmail' && source.wakes.some((wake) => wake.task_id === agentId)
+        ? { ...source, title: subject }
+        : source,
+    )
+    await route.fulfill({ response: answer, json: { ...body, data: { ...body.data, sources } } })
+  })
 }
 
 const STEP = 22

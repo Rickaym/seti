@@ -217,7 +217,7 @@ function addSources(b: Builder, summary: HomeSummary): void {
     b.node({
       id,
       kind: 'source',
-      label: clip(source.name),
+      label: clip(source.title ?? source.name),
       radius: 7,
       color: null,
       taskId: null,

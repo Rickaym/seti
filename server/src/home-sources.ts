@@ -1,6 +1,7 @@
 import { CUSTOM_WEBHOOK_SOURCE, HOME_SOURCE_LIVE_MS, type HomeSource, type HomeSourceWake } from '@seti/shared'
 import { webhookSender } from './channels/source-info.js'
 import { homeSources, type ChannelWake, type ThreadWake } from './store/home-sources.js'
+import { placeTitles } from './threads/thread-names.js'
 
 const DAY_MS = 86_400_000
 
@@ -66,6 +67,7 @@ export async function homeSourceList(now: number): Promise<HomeSource[]> {
     homeSources.threads(since),
     homeSources.desks(since),
   ])
+  const titles = await placeTitles(threads.map((row) => ({ ...row, channel: row.container })))
   return [
     ...gather(
       channels,
@@ -75,18 +77,20 @@ export async function homeSourceList(now: number): Promise<HomeSource[]> {
         kind: row.source,
         service: senderMark(row),
         name: row.name,
+        title: null,
         channel_id: row.channel_id,
       }),
       liveSince,
     ),
     ...gather(
-      threads,
+      threads.map((row, index) => ({ ...row, title: titles[index] ?? null })),
       (row) => `${row.service}:${row.container}:${row.thread}`,
       (row) => ({
         id: `thread:${String(row.follow_id)}`,
         kind: 'thread',
         service: row.service,
         name: threadName(row),
+        title: row.title,
         channel_id: null,
       }),
       liveSince,
@@ -94,7 +98,14 @@ export async function homeSourceList(now: number): Promise<HomeSource[]> {
     ...gather(
       desks,
       (row) => row.task_id,
-      (row) => ({ id: `desk:${row.task_id}`, kind: 'desk', service: null, name: 'Desk', channel_id: null }),
+      (row) => ({
+        id: `desk:${row.task_id}`,
+        kind: 'desk',
+        service: null,
+        name: 'Desk',
+        title: null,
+        channel_id: null,
+      }),
       liveSince,
     ),
   ]

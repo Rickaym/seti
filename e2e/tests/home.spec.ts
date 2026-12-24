@@ -1,6 +1,7 @@
 import { expect, test } from './support/fixtures.js'
 import { sectionButton } from './support/frame.js'
-import { findNode, graphFilter, seedShipped, seedSource } from './support/home.js'
+import { findNode, graphFilter, seedNamedThreads, seedShipped, seedSource, withHomeSubject } from './support/home.js'
+import { shot } from './support/thread-replies.js'
 
 test('Home is the landing page and counts what each agent shipped', async ({ page }) => {
   const agent = await seedShipped('Home shipped')
@@ -68,4 +69,24 @@ test('a webhook that woke an agent shows as a source, and clicking it opens its 
   await expect(card).toContainText('Last 24h')
   await page.mouse.click(found?.x ?? 0, found?.y ?? 0)
   await expect(page).toHaveURL(new RegExp(`#settings/channels/${hook.id}$`))
+})
+
+test('a followed group and Gmail thread read by their names, a direct chat stays generic', async ({ page }) => {
+  test.slow()
+  const agent = await seedShipped('Home named')
+  const named = await seedNamedThreads(agent.id, 'Book club')
+  await withHomeSubject(page, agent.id, named.subject)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const home = page.waitForResponse(/\/api\/home(\?|$)/)
+  await page.goto('/')
+  expect(await (await home).text()).not.toContain('Dana')
+  await expect(page.getByRole('complementary', { name: 'Metrics' }).getByText(agent.title)).toBeVisible()
+  const card = page.getByTestId('home-card')
+  expect(await findNode(page, named.group, async (x, y) => page.mouse.move(x, y))).not.toBeNull()
+  await expect(card).toContainText('WhatsApp group, wakes 1 agent')
+  await shot(page, 'home-named-group')
+  expect(await findNode(page, named.subject, async (x, y) => page.mouse.move(x, y))).not.toBeNull()
+  await expect(card).toContainText('Gmail thread, wakes 1 agent')
+  await expect(card.getByRole('heading', { name: named.subject })).toBeVisible()
+  await shot(page, 'home-named-mail')
 })
