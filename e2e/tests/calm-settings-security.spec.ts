@@ -44,7 +44,10 @@ test('a credential reads as a page under Credentials and goes back to it', async
   await expect(strip(page)).toContainText('Credentials')
   await expect(strip(page)).toContainText('Default')
   await expect(main(page).getByRole('heading', { name: 'Default', level: 2 })).toBeVisible()
-  await expect(main(page).getByRole('region', { name: 'GitHub tokens' })).toHaveCSS('border-top-left-radius', '16px')
+  await expect(main(page).getByRole('region', { name: 'GitHub', exact: true })).toHaveCSS(
+    'border-top-left-radius',
+    '16px',
+  )
   await expect(pageButton(page, 'Credentials')).toHaveAttribute('aria-current', 'page')
   await main(page).getByRole('button', { name: 'Back to credentials' }).click()
   await expect(page).toHaveURL(/#settings\/credentials$/)

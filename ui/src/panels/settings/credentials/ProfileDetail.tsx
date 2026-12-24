@@ -17,7 +17,8 @@ import { ProfileTitle } from './ProfileTitle'
 
 function deleteMessage(profile: CredentialProfile): string {
   const { agents } = profile
-  const tokens = 'Its GitHub tokens and AWS role are deleted; its connections and SSH hosts leave its agents.'
+  const tokens =
+    'Its GitHub tokens, GitHub App and AWS role are deleted; its connections and SSH hosts leave its agents.'
   if (agents.length === 0) {
     return `${tokens} No agent uses it.`
   }

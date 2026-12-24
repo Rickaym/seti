@@ -74,7 +74,7 @@ export const SANDBOX_POLICY_DEFAULT: SandboxPolicy = {
   updated_at: null,
 }
 
-/** Whether the egress proxy has a fine-grained token from Secrets for agents' GitHub requests. */
+/** Whether the Default credential has a GitHub token or App for agents' GitHub requests. */
 export type GitHubTokenMode = 'agent' | 'none'
 
 /** Where sandboxed agents' Claude credential comes from: the token in Secrets or the host login. */

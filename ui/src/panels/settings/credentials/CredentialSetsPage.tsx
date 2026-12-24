@@ -134,7 +134,7 @@ function SetList() {
       header={
         <SettingsHeader
           title="Credentials"
-          description="A credential is the bundle an agent picks: GitHub tokens, an AWS role, SSH hosts and the connections it carries. The Claude token below covers every agent. Saved values are never shown again."
+          description="A credential is the bundle an agent picks: GitHub tokens or a GitHub App, an AWS role, SSH hosts and the connections it carries. The Claude token below covers every agent. Saved values are never shown again."
           actions={
             <Hint text="New credential">
               <Button
