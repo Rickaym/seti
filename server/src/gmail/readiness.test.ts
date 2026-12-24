@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpLogin, McpTokens } from '../mcp-oauth.js'
 import { auditEvents } from '../store/audit.js'
 import { checkMailThreading, mailThreading } from './readiness.js'
@@ -63,6 +63,19 @@ const PROFILE_OK = { status: 200, body: { emailAddress: ADDRESS, messagesTotal: 
 const refusal = (status: number, reason: string) => ({
   status,
   body: { error: { code: status, message: `Refused for ${ADDRESS}`, details: [{ reason }] } },
+})
+
+/** Moves the clock past the window in which a check answers again without asking Google. */
+const later = () => {
+  vi.setSystemTime(Date.now() + 11_000)
+}
+
+const checks = async () => (await auditEvents.page({ kind: 'system.mail_readiness_checked', limit: 50 })).events.length
+
+vi.useFakeTimers({ toFake: ['Date'] })
+beforeEach(later)
+afterAll(() => {
+  vi.useRealTimers()
 })
 
 describe('checkMailThreading', () => {
@@ -177,7 +190,49 @@ describe('checkMailThreading', () => {
   it('calls nothing without a sign-in or when the sign-in cannot be refreshed', async () => {
     const fake = google(FULL, PROFILE_OK)
     expect((await checkMailThreading(tokens([]), fake.fetcher)).detail?.reason).toBe('no_sign_in')
+    later()
     expect((await checkMailThreading(tokens([LOGIN], null), fake.fetcher)).detail?.reason).toBe('token_refused')
     expect(fake.seen).toEqual([])
+  })
+
+  it('reports a Google error, not a refused sign-in, when tokeninfo cannot answer the request', async () => {
+    for (const info of [
+      { status: 400, body: { error: 'invalid_request' } },
+      { status: 405, body: {} },
+    ]) {
+      later()
+      const result = await checkMailThreading(tokens([LOGIN]), google(info, PROFILE_OK).fetcher)
+      expect(result.detail).toMatchObject({ reason: 'google_error', scopes: [], profile: '2xx' })
+    }
+  })
+
+  it('reads no more than 64 KiB of an answer', async () => {
+    const huge = {
+      status: 403,
+      body: { pad: 'x'.repeat(70_000), error: { details: [{ reason: 'SERVICE_DISABLED' }] } },
+    }
+    const result = await checkMailThreading(tokens([LOGIN]), google(FULL, huge).fetcher)
+    expect(result.detail?.reason).toBe('token_refused')
+  })
+
+  it('shares one check between concurrent asks and answers again within 10 seconds', async () => {
+    const fake = google(FULL, PROFILE_OK)
+    const before = await checks()
+    const [one, two] = await Promise.all([
+      checkMailThreading(tokens([LOGIN]), fake.fetcher),
+      checkMailThreading(tokens([LOGIN]), fake.fetcher),
+    ])
+    expect(one).toEqual(two)
+    vi.setSystemTime(Date.now() + 9_000)
+    expect(await checkMailThreading(tokens([LOGIN]), fake.fetcher)).toEqual(one)
+    expect(fake.seen).toHaveLength(2)
+    expect(await checks()).toBe(before + 1)
+  })
+
+  it('surfaces a fault in Seti as an error that names neither the token nor a body', async () => {
+    const broken = (async () => Promise.resolve(null)) as unknown as typeof fetch
+    const failed = checkMailThreading(tokens([LOGIN]), broken)
+    await expect(failed).rejects.toThrow('The Gmail check failed in Seti (TypeError)')
+    await expect(failed).rejects.not.toThrow(TOKEN)
   })
 })

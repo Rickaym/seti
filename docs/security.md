@@ -1129,7 +1129,8 @@ whether the host's sign-in to Google's Gmail MCP server also works on the Gmail 
 agent, a sandbox or another node, sends the sign-in's access token to two Google addresses: in the
 body of a request to `oauth2.googleapis.com/tokeninfo`, which answers with the scopes the token
 carries, and in the `Authorization` header of a read of your Gmail profile at
-`gmail.googleapis.com`. Redirects are refused and each request stops after 15 seconds.
+`gmail.googleapis.com`. Redirects are refused, each request stops after 15 seconds, Seti reads at
+most 64 KiB of an answer, and a result under 10 seconds old answers a repeated Check.
 
 Nothing is sent, drafted or changed in your mailbox. Seti keeps the scope names, whether they
 cover sending, reading and the send-as settings, the profile call's status class and a reason

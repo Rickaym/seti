@@ -151,13 +151,16 @@ describe('credentialFindings', () => {
 })
 
 describe('Google OAuth tokens', () => {
-  const access = ['ya29', `a0Ad${'Xy7_kQ-9'.repeat(6)}.Zb`].join('.')
-  const refresh = ['1', '', `0g${'Rt4-Wm_8'.repeat(8)}`].join('/')
+  const access = ['ya29', `a0Ad${'Xy7_kQ-9'.repeat(6)}`, 'Zb'].join('.')
+  const tail = `0g${'Rt4-Wm_8'.repeat(9)}`
+  const refresh = ['1', '', tail].join('/')
+  const encoded = ['1', '2F', `2F${tail}`].join('%')
 
   it.each([
     ['an access token in prose', `token is ${access} now`, access],
     ['an access token in JSON', JSON.stringify({ accessToken: access }), access],
-    ['a refresh token in a form body', `grant_type=refresh_token&rt=${refresh}`, refresh],
+    ['a raw refresh token after a plain key', `g: ${refresh}`, refresh],
+    ['a percent-encoded refresh token in a form body', `state=xyz&g=${encoded}&scope=openid`, tail],
     ['a refresh token in JSON', JSON.stringify({ refresh }), refresh],
   ])('redacts %s in both rule sets', (_name, text, secret) => {
     expect(redactCredentials(text)).not.toContain(secret)
@@ -165,20 +168,38 @@ describe('Google OAuth tokens', () => {
     expect(redactCredentials(text)).toContain('[redacted]')
   })
 
+  it('keeps the form body readable around a percent-encoded token', () => {
+    expect(redactSecrets(`state=xyz&g=${encoded}&scope=openid`)).toBe('state=xyz&g=[redacted]&scope=openid')
+  })
+
+  it('leaves a sentence ending after an access token its period', () => {
+    expect(redactCredentials(`The token was ${access}.`)).toBe('The token was [redacted].')
+  })
+
   it('names each kind and leaves look-alikes alone', () => {
-    expect(credentialFindings(`a ${access}\nb ${refresh}`)).toEqual([
+    expect(credentialFindings(`a ${access}\nb ${refresh}\nc ${encoded}`)).toEqual([
       { line: 1, kind: 'Google access token' },
       { line: 2, kind: 'Google refresh token' },
+      { line: 3, kind: 'Google refresh token' },
     ])
-    for (const text of ['x = 1//2', 'see https://1//short', 'ya29.short', 'http://example.com/1//path']) {
+    for (const text of [
+      'x = 1//2',
+      'chunk = total_items_in_the_queue_for_this_run * 1//number_of_workers_available_on_this_host_now',
+      '// 1//2026-12-24-notes-about-the-release-and-the-migration-order-for-the-next-run',
+      'see https://1//short',
+      'ya29.short',
+      'http://example.com/1//path',
+    ]) {
       expect(redactCredentials(text), text).toBe(text)
+      expect(redactSecrets(text), text).toBe(text)
     }
   })
 
   it('stays linear on long runs of token characters', () => {
-    const long = `ya29.${'a.'.repeat(200_000)} 1//${'b-'.repeat(200_000)}`
+    const long = `ya29.${'a'.repeat(30)}${'.a'.repeat(200_000)} 1//0${'b-'.repeat(200_000)} ya29.${'a.'.repeat(200_000)}`
     const started = performance.now()
     expect(redactCredentials(long)).toContain('[redacted]')
+    expect(redactSecrets(long)).toContain('[redacted]')
     expect(performance.now() - started).toBeLessThan(2000)
   })
 })

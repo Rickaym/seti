@@ -53,15 +53,46 @@ const statusClass = (status: number) => {
   return status < 500 ? '4xx' : '5xx'
 }
 
+/** Any failure of a request to reach Google: refused connection, timeout or redirect. */
+class Unreachable extends Error {}
+
+/** One request to Google; a failure of the request itself, never of Seti's code, is Unreachable. */
+async function ask(fetcher: Fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetcher(url, { ...init, signal: AbortSignal.timeout(CALL_MS), redirect: 'error' })
+  } catch {
+    throw new Unreachable()
+  }
+}
+
+/** The body read up to MAX_BODY bytes and no further; null past the cap or when the read fails. */
+async function cappedText(res: Response): Promise<string | null> {
+  const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader()
+  if (reader === undefined) {
+    return ''
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      size += read.value.byteLength
+      if (size > MAX_BODY) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(read.value)
+    }
+  } catch {
+    return null
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 /** The answer's JSON, read only to sort it and then dropped; {} when it is not small JSON. */
 async function jsonOf(res: Response): Promise<Json> {
-  if (Number(res.headers.get('content-length') ?? 0) > MAX_BODY) {
-    await res.body?.cancel()
-    return {}
-  }
-  const text = await res.text()
+  const text = await cappedText(res)
   try {
-    const parsed: unknown = text.length > MAX_BODY ? null : JSON.parse(text)
+    const parsed: unknown = text === null ? null : JSON.parse(text)
     return isRecord(parsed) ? parsed : {}
   } catch {
     return {}
@@ -81,29 +112,31 @@ function errorReason(body: Json): MailThreadingReason | null {
   return null
 }
 
+interface TokenInfo {
+  status: number
+  /** Google said the token itself is invalid, not that it could not answer the request. */
+  refused: boolean
+  scopes: string[]
+}
+
 /** Asks Google which scopes the access token carries, sending it in the body, never the URL. */
-async function tokenScopes(token: string, fetcher: Fetch): Promise<{ status: number; scopes: string[] }> {
-  const res = await fetcher(TOKENINFO_URL, {
+async function tokenScopes(token: string, fetcher: Fetch): Promise<TokenInfo> {
+  const res = await ask(fetcher, TOKENINFO_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body: new URLSearchParams({ access_token: token }).toString(),
-    signal: AbortSignal.timeout(CALL_MS),
-    redirect: 'error',
   })
-  if (!res.ok) {
-    await res.body?.cancel()
-    return { status: res.status, scopes: [] }
-  }
   const body = await jsonOf(res)
-  return { status: res.status, scopes: typeof body.scope === 'string' ? scopeNames(body.scope) : [] }
+  if (!res.ok) {
+    return { status: res.status, refused: res.status < 500 && body.error === 'invalid_token', scopes: [] }
+  }
+  return { status: res.status, refused: false, scopes: typeof body.scope === 'string' ? scopeNames(body.scope) : [] }
 }
 
 /** Calls the Gmail API's profile with the token and keeps only its status and error reason. */
 async function profile(token: string, fetcher: Fetch): Promise<{ status: number; why: MailThreadingReason | null }> {
-  const res = await fetcher(PROFILE_URL, {
+  const res = await ask(fetcher, PROFILE_URL, {
     headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
-    signal: AbortSignal.timeout(CALL_MS),
-    redirect: 'error',
   })
   if (res.ok) {
     await res.body?.cancel()
@@ -113,7 +146,7 @@ async function profile(token: string, fetcher: Fetch): Promise<{ status: number;
 }
 
 interface Answers {
-  info: number
+  info: TokenInfo
   profile: number
   why: MailThreadingReason | null
   covered: boolean
@@ -123,10 +156,10 @@ function reasonOf({ info, profile: status, why, covered }: Answers): MailThreadi
   if (why !== null) {
     return why
   }
-  if (status === 401 || status === 403 || (info >= 400 && info < 500)) {
+  if (status === 401 || status === 403 || info.refused) {
     return 'token_refused'
   }
-  if (status >= 300 || info >= 300) {
+  if (status >= 300 || info.status >= 300) {
     return 'google_error'
   }
   return covered ? null : 'scope_missing'
@@ -142,9 +175,12 @@ export async function probeGmailToken(token: string, fetcher: Fetch = fetch): Pr
     const answer = await profile(token, fetcher)
     const has = (wanted: ReadonlySet<string>) => info.scopes.some((scope) => wanted.has(scope))
     const [send, read, settings] = [has(SEND), has(READ), has(SETTINGS)]
-    const answers = { info: info.status, profile: answer.status, why: answer.why, covered: send && read }
+    const answers = { info, profile: answer.status, why: answer.why, covered: send && read }
     return { reason: reasonOf(answers), scopes: info.scopes, send, read, settings, profile: statusClass(answer.status) }
-  } catch {
-    return unreached('network')
+  } catch (e) {
+    if (e instanceof Unreachable) {
+      return unreached('network')
+    }
+    throw new Error(`The Gmail check failed in Seti (${e instanceof Error ? e.name : typeof e})`)
   }
 }

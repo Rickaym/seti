@@ -9,8 +9,10 @@ export const MAX_LONG_DETAIL_TEXT = 4000
 export const SECRET_WORD = String.raw`(?:password|passwd|secret|token|credentials?|api[_-]?key|apikey|access[_-]?key|private[_-]?key|key)`
 const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s&"',;]+)`
 
-const GOOGLE_ACCESS_TOKEN = /\bya29\.[\w.-]{20,4096}/g
-const GOOGLE_REFRESH_TOKEN = /(?<![\w/.])1\/\/[\w-]{30,4096}/g
+/** Dots join a Google token's parts, so a sentence's closing period stays outside it. */
+const GOOGLE_ACCESS_TOKEN = /\bya29\.[\w-]{20,4096}(?:\.[\w-]{1,4096}){0,16}/g
+/** Raw or percent-encoded, as in a form body: `1//0` or `1%2F%2F0` and the token characters. */
+const GOOGLE_REFRESH_TOKEN = /(?<![\w/.])1(?:\/\/|%2[Ff]%2[Ff])0[\w-]{60,4096}/g
 
 /** Bounded repeats keep every rule linear, even on megabytes of dotted or minified text. */
 const RULES: [RegExp, string][] = [
