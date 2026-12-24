@@ -8,6 +8,7 @@ import {
   type CredentialProfile,
   type CredentialsOverview,
   type GitHubAppInput,
+  type ProfileAppSummary,
   type ProfileSummary,
   type TaskAccessInput,
 } from '@seti/shared'
@@ -66,6 +67,13 @@ async function profileView(id: string): Promise<CredentialProfile> {
   return view(await requireProfile(id))
 }
 
+async function appSummary(profileId: string): Promise<ProfileAppSummary | null> {
+  const { app } = await profileGitHub(profileId, true)
+  return app === null
+    ? null
+    : { name: app.name, bot: app.bot, owners: app.owners, error: app.error, checked_at: app.checked_at }
+}
+
 export async function profileSummaries(): Promise<ProfileSummary[]> {
   const [list, counts] = await Promise.all([profiles.list(), profiles.agentCounts()])
   return Promise.all(
@@ -75,6 +83,7 @@ export async function profileSummaries(): Promise<ProfileSummary[]> {
       builtin: isDefault(profile.id),
       agents: counts.get(profile.id) ?? 0,
       access_items: (await credentialAccess.all(profile.id)).length + (await credentialHosts.list(profile.id)).length,
+      github_app: await appSummary(profile.id),
     })),
   )
 }

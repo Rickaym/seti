@@ -1,4 +1,4 @@
-import type { CredentialProfile, CredentialsOverview, GitHubAppInput } from '@seti/shared'
+import type { CredentialProfile, CredentialsOverview, GitHubAppInput, ProfileSummary } from '@seti/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
@@ -285,6 +285,36 @@ describe('reading a credential', () => {
     await credentialsOverview(false)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(github.calls).toHaveLength(calls)
+  })
+})
+
+describe('who may read it', () => {
+  it("shows the EA the App's name, bot, owners and error in the credential list, never the key", async () => {
+    await profileOf('PUT', URL_APP, INPUT)
+    const res = await send('GET', '/credential-profiles', undefined, { ...LOCAL, ...EA_AUTH })
+    expect(res.status, res.text).toBe(200)
+    expect(res.text).not.toContain('PRIVATE KEY')
+    expect(res.text).not.toContain(TEST_CLIENT_ID)
+    const [summary] = (JSON.parse(res.text) as { data: ProfileSummary[] }).data
+    expect(summary?.github_app).toMatchObject({
+      name: 'Octo App',
+      bot: 'octo-app[bot]',
+      owners: ['octo-org', 'octocat'],
+      error: null,
+    })
+    expect(new Set(Object.keys(summary?.github_app ?? {}))).toEqual(
+      new Set(['name', 'bot', 'owners', 'error', 'checked_at']),
+    )
+  })
+
+  it('says in the settings document only whether an App is set', async () => {
+    const before = await send('GET', '/settings-doc')
+    expect(before.text).toContain('"github":{"default":"not set","owners":{},"app":"not set"}')
+    await profileOf('PUT', URL_APP, INPUT)
+    const after = await send('GET', '/settings-doc')
+    expect(after.text).toContain('"app":"set"')
+    expect(after.text).not.toContain(TEST_CLIENT_ID)
+    expect(after.text).not.toContain('Octo App')
   })
 })
 

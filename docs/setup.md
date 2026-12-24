@@ -788,8 +788,9 @@ A credential is the bundle an agent picks, managed in Settings, Credentials. The
 holds what Seti had before credentials; more of them let different agents use different access. A
 credential carries:
 
-- Fine-grained GitHub tokens: a default one, and one per user or organization for repos the default
-  cannot reach. Without one, agents reach GitHub anonymously.
+- GitHub sign-in: fine-grained tokens, a default one and one per user or organization for repos the
+  default cannot reach, and a GitHub App, whose work shows as its bot account. Without either,
+  agents reach GitHub anonymously.
 - An AWS role that Seti assumes with the host's own AWS credentials, with the trust and
   permission policies to create it with.
 - An access set: on or off for SSH hosts, AWS, MCP servers, context packs and plugins, and hosts its
@@ -797,6 +798,20 @@ credential carries:
   every agent.
 - Connections: each connection is switched on per credential, from either page, and a new one is in
   none.
+
+To have a credential's agents act as a GitHub App:
+
+1. On GitHub, open Settings, Developer settings, GitHub Apps, New GitHub App. Give it a name, turn
+   off Webhook, and grant the repository permissions its agents need, with Contents read at least.
+2. Create it, note its Client ID, and under Private keys generate a key; GitHub downloads a `.pem`
+   file.
+3. Install the App on each user or organization its agents work in, on all or chosen repositories.
+4. In Seti, open Settings, Credentials, the credential, and press Set on its GitHub App row. Enter
+   the Client ID and paste the `.pem` file or pick it with Key file, then Save.
+
+Seti signs in as the App before it saves, then shows the bot login and the accounts the App is
+installed on; Test signs in again. An owner's own token still wins over the App, and the App wins
+over the default token ([Security](security.md#github-app-sign-in) has the details).
 
 Each agent picks a credential in the New agent dialog or its details; a change applies from its
 next turn. Credentials apply to sandboxed agents (SEC-1 in

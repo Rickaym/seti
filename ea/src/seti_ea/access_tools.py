@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from seti_ea.format import and_list, clip, plural
 from seti_ea.gate import CONFIRMED, Confirmations, ask, gate_key
+from seti_ea.question_tools import DATA_NOTE, data
 from seti_ea.reach_text import reach_text
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import (
@@ -113,9 +114,11 @@ ACCESS_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "set_agent_profile",
-        "Give an agent other credentials: the named bundle whose GitHub tokens, AWS role and connections its "
-        "sandbox proxy adds, from its next turn. Without a name it only says which set the agent has "
-        "and which exist. You cannot see or change what a credential holds. Changes need the user's yes.",
+        "Give an agent other credentials: the named bundle whose GitHub tokens or GitHub App, AWS role and "
+        "connections its sandbox proxy adds, from its next turn. Without a name it only says which set the "
+        "agent has, which exist, and for each with a GitHub App the bot it signs in as, the accounts it is "
+        "installed on and its last error. You never see a token or key, and only the user sets, tests or "
+        "removes a GitHub App, in Settings under Credentials. Changes need the user's yes.",
         {
             "task": TASK_REF,
             "profile": {"type": "string", "description": "The credentials' name, such as Default."},
@@ -144,6 +147,34 @@ def _item_id(item: Mapping[str, Any]) -> str:
 def _pick_item(items: list[dict[str, Any]], ref: str, kind: str) -> dict[str, Any]:
     found = pick(items, ref, _item_id, name_of, lambda _i: [])
     return only(found, ref, KIND_WORDS[kind].removesuffix("s"), name_of, "Call agent_access to see them.")
+
+
+def app_line(profile: Mapping[str, Any]) -> str:
+    """Which GitHub App a credential signs agents in as, where, and its last error; "" without one."""
+    app = profile.get("github_app")
+    if not isinstance(app, dict):
+        return ""
+    name = name_of(profile)
+    who = str(app.get("bot") or app.get("name") or "")
+    owners = [str(owner) for owner in app.get("owners") or []]
+    error = app.get("error")
+    if who:
+        where = f"installed on {and_list(owners)}" if owners else "not installed on any account yet"
+        line = f"{name} signs agents in to GitHub as the App {who}, {where}."
+    elif error:
+        line = f"{name} has a GitHub App."
+    else:
+        line = f"{name} has a GitHub App that Seti is still checking with GitHub."
+    if error:
+        line += f" Its last sign-in failed: {data(error, 'GitHub', 300)}"
+    return line
+
+
+def profiles_text(profiles: list[dict[str, Any]]) -> str:
+    """Every credential's name, then the GitHub App of each that has one."""
+    apps = [line for line in map(app_line, profiles) if line]
+    note = [DATA_NOTE] if any("<data" in line for line in apps) else []
+    return " ".join([f"Credentials: {and_list([name_of(p) for p in profiles])}.", *apps, *note])
 
 
 def _host_line(host: Mapping[str, Any]) -> str:
@@ -387,9 +418,8 @@ class AccessTools:
         current = names.get(str(task.get("profile_id")), "Default")
         ref = arg_str(args, "profile", required=False)
         if not ref:
-            listed = and_list([name_of(p) for p in profiles])
             return ToolResult(
-                f"{title} uses the credentials {current}. Credentials: {listed}.",
+                f"{title} uses the credentials {current}. {profiles_text(profiles)}",
                 clip(f"Credentials of {title}", 70),
             )
         found = pick(profiles, ref, lambda p: str(p.get("id", "")), name_of, lambda _p: [])

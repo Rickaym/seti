@@ -180,8 +180,12 @@ const credential = documented(
   {
     aws: awsDoc,
     github: documented(
-      { default: secretState, owners: keyedBy(secretState) },
-      { default: 'The token for requests that name no owner', owners: 'Tokens per owner' },
+      { default: secretState, owners: keyedBy(secretState), app: secretState },
+      {
+        default: 'The token for requests that name no owner',
+        owners: 'Tokens per owner',
+        app: 'The GitHub App agents sign in as, set in Settings; its key never appears here',
+      },
     ),
     connections: z.array(z.string()),
     ssh_hosts: z.array(z.string()),
@@ -195,7 +199,7 @@ const credential = documented(
   },
   {
     aws: 'The AWS role agents assume',
-    github: 'Whether code-host tokens are set; tokens never appear here',
+    github: 'Whether code-host tokens and a GitHub App are set; tokens and keys never appear here',
     connections: 'Connections it carries, by name',
     ssh_hosts: 'SSH hosts its access set turns on, by alias',
     access: 'What its agents get unless they chose their own; an item not named follows the default',

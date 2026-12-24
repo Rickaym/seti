@@ -3201,6 +3201,21 @@ connections to one; NET-5 says how its reach shows that.
   the request gets no token, never the default token. A failure, without the key, the JWT or a
   token and cut to 300 characters, stays the App's last error until the same sign-in, owner list
   or owner works again; an owner the App is not installed on is not an error.
+- SEC-24: A credential's GitHub section in Settings MUST show a GitHub App row. Without an App it
+  reads "Not set", styled as normal, with Set. With one it shows the bot login (else the name,
+  else the client id), the owners it is installed on, and its last error when there is one, with
+  the client id and permissions in a tooltip, and offers Test, Replace and Remove. While the App
+  has neither been checked nor failed since a restart it reads "Checking with GitHub" and reloads
+  every few seconds, at most twenty times, until GitHub answers. Set and Replace take the client
+  id and the private key, pasted into a masked field or picked as a `.pem` file; the key field is
+  emptied once it is sent, whatever the answer, and the key is never shown again. A refusal and a
+  failed Test raise a failure toast with GitHub's reason. Remove first confirms, naming the bot
+  and what the credential's agents fall back to (the default token, else no sign-in). The
+  credential list counts the App among its GitHub sign-ins, and the Sandbox page and status bar
+  describe GitHub access as the Default credential's token or App. The EA's credential list
+  (`GET /api/credential-profiles`) gives each credential's App as its name, bot, owners, last
+  error and when it was checked, never the client id, permissions or key; the settings document
+  gives only whether an App is set.
 
 ## 9. Shared tools
 

@@ -75,6 +75,9 @@ export interface CredentialsOverview {
   host_role: string | null
 }
 
+/** A credential's GitHub App as anyone may see it: who it signs in as and where, never its key. */
+export type ProfileAppSummary = Pick<ProfileGitHubApp, 'name' | 'bot' | 'owners' | 'error' | 'checked_at'>
+
 /** A credential as anyone may see it, the EA included: its name and how many agents use it. */
 export interface ProfileSummary {
   id: string
@@ -83,6 +86,8 @@ export interface ProfileSummary {
   agents: number
   /** How many items and hosts its access set names; 0 when its agents follow the defaults alone. */
   access_items: number
+  /** The GitHub App it signs agents in as; null when it has none. */
+  github_app: ProfileAppSummary | null
 }
 
 export const profileAwsInput = awsSettingsInput
