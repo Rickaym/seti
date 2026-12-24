@@ -9,6 +9,9 @@ export const MAX_LONG_DETAIL_TEXT = 4000
 export const SECRET_WORD = String.raw`(?:password|passwd|secret|token|credentials?|api[_-]?key|apikey|access[_-]?key|private[_-]?key|key)`
 const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s&"',;]+)`
 
+const GOOGLE_ACCESS_TOKEN = /\bya29\.[\w.-]{20,4096}/g
+const GOOGLE_REFRESH_TOKEN = /(?<![\w/.])1\/\/[\w-]{30,4096}/g
+
 /** Bounded repeats keep every rule linear, even on megabytes of dotted or minified text. */
 const RULES: [RegExp, string][] = [
   [/\b((?:proxy-)?authorization\s*[:=]\s*)[^\r\n"']+/gi, `$1${REDACTED}`],
@@ -16,6 +19,8 @@ const RULES: [RegExp, string][] = [
   [/(\b[a-z][\w+.-]{0,30}:\/\/)[^\s/@:]{1,256}(?::[^\s/@]{0,256})?@/gi, `$1${REDACTED}@`],
   [/\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_live_|xox[abeoprs]-|xapp-|glpat-|fak_|cfat_|whsec_)[\w-]{8,}/g, REDACTED],
   [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
+  [GOOGLE_ACCESS_TOKEN, REDACTED],
+  [GOOGLE_REFRESH_TOKEN, REDACTED],
   [/\beyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, REDACTED],
   [new RegExp(String.raw`([\w.-]{0,64}${SECRET_WORD}["']?)(\s{0,8}[=:]\s{0,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
   [new RegExp(String.raw`(\s--?[\w-]{0,64}${SECRET_WORD})(\s{1,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
@@ -43,6 +48,8 @@ const CREDENTIAL_RULES: CredentialRule[] = [
   { pattern: /\bsk_[a-f0-9]{32,}\b/g, replacement: REDACTED, kind: 'secret key' },
   { pattern: /\bAIza[\w-]{35}\b/g, replacement: REDACTED, kind: 'Google API key' },
   { pattern: /\bAKIA[0-9A-Z]{16}\b/g, replacement: REDACTED, kind: 'AWS access key' },
+  { pattern: GOOGLE_ACCESS_TOKEN, replacement: REDACTED, kind: 'Google access token' },
+  { pattern: GOOGLE_REFRESH_TOKEN, replacement: REDACTED, kind: 'Google refresh token' },
   { pattern: /\bsha256~[\w-]{20,}/g, replacement: REDACTED, kind: 'OpenShift token' },
   { pattern: /(?<![A-Za-z])eyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, replacement: REDACTED, kind: 'JWT' },
   {

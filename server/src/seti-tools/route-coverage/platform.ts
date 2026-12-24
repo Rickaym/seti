@@ -65,6 +65,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
     'review',
     'Turn Mail replies on or off. Server refuses the EA (notEa MAIL_SWITCH); Seti then reads followed Gmail threads',
   ),
+  'POST /api/channels/mail-replies/check': user(
+    'security',
+    'Check whether the Gmail sign-in can send threaded replies. Server refuses the EA and agents (userOnly MAIL_CHECK); the check uses the sign-in token',
+  ),
   'POST /api/channels/pollers': ea('create_poller'),
   'GET /api/channels/pollers/:id': ea('get_channel'),
   'PUT /api/channels/pollers/:id': ea('update_poller'),

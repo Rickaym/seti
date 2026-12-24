@@ -150,6 +150,39 @@ describe('credentialFindings', () => {
   })
 })
 
+describe('Google OAuth tokens', () => {
+  const access = ['ya29', `a0Ad${'Xy7_kQ-9'.repeat(6)}.Zb`].join('.')
+  const refresh = ['1', '', `0g${'Rt4-Wm_8'.repeat(8)}`].join('/')
+
+  it.each([
+    ['an access token in prose', `token is ${access} now`, access],
+    ['an access token in JSON', JSON.stringify({ accessToken: access }), access],
+    ['a refresh token in a form body', `grant_type=refresh_token&rt=${refresh}`, refresh],
+    ['a refresh token in JSON', JSON.stringify({ refresh }), refresh],
+  ])('redacts %s in both rule sets', (_name, text, secret) => {
+    expect(redactCredentials(text)).not.toContain(secret)
+    expect(redactSecrets(text)).not.toContain(secret)
+    expect(redactCredentials(text)).toContain('[redacted]')
+  })
+
+  it('names each kind and leaves look-alikes alone', () => {
+    expect(credentialFindings(`a ${access}\nb ${refresh}`)).toEqual([
+      { line: 1, kind: 'Google access token' },
+      { line: 2, kind: 'Google refresh token' },
+    ])
+    for (const text of ['x = 1//2', 'see https://1//short', 'ya29.short', 'http://example.com/1//path']) {
+      expect(redactCredentials(text), text).toBe(text)
+    }
+  })
+
+  it('stays linear on long runs of token characters', () => {
+    const long = `ya29.${'a.'.repeat(200_000)} 1//${'b-'.repeat(200_000)}`
+    const started = performance.now()
+    expect(redactCredentials(long)).toContain('[redacted]')
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+})
+
 describe('session material', () => {
   const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const jwt = [

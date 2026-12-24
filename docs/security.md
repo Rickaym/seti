@@ -1121,6 +1121,22 @@ host relay always ask you. Each yes is audited as `mcp.confirmation_answered` wi
 with the rule's text, id and scope when a rule was the yes. Every other question comes to you,
 and a question that asks for a secret is declined (PERM-27).
 
+## Checking the Gmail sign-in for threaded replies
+
+The Check button on the Gmail row of the Mail replies card, on the Channels page, finds out
+whether the host's sign-in to Google's Gmail MCP server also works on the Gmail REST API
+([THR-18](protocol.md#10-inbound-events)). Seti runs it only when you press Check. Its server, never an
+agent, a sandbox or another node, sends the sign-in's access token to two Google addresses: in the
+body of a request to `oauth2.googleapis.com/tokeninfo`, which answers with the scopes the token
+carries, and in the `Authorization` header of a read of your Gmail profile at
+`gmail.googleapis.com`. Redirects are refused and each request stops after 15 seconds.
+
+Nothing is sent, drafted or changed in your mailbox. Seti keeps the scope names, whether they
+cover sending, reading and the send-as settings, the profile call's status class and a reason
+word, in its memory only, until it restarts. It never stores or logs the token, your address or
+Google's answers. Each check is audited with whether it was ready, the reason and the scope names.
+The EA, agents and mods cannot run the check and see only whether the result was ready.
+
 ## Treating an MCP server as Slack, mail or WhatsApp
 
 Seti knows a messaging server by where it connects or what it runs, never by its name. For any
@@ -1690,8 +1706,8 @@ Seti redacts credentials in what agents print before it stores a transcript row,
 request or an audit event, and again whenever it shows or hands one on. It knows a secret by its
 shape or by the name that carries it, and keeps the name so the row still reads:
 
-- Private keys, vendor token prefixes, cloud access keys, passwords in URLs and secret-named env
-  lines.
+- Private keys, vendor token prefixes, cloud access keys, Google OAuth access tokens (`ya29.`)
+  and refresh tokens (`1//`), passwords in URLs and secret-named env lines.
 - JWTs wherever they appear, and base64 JSON sessions such as a Supabase `base64-` cookie.
 - Session and token-like values in `Cookie` and `Set-Cookie` headers, in `curl -b` and
   `--cookie`, and in `document.cookie` output. Cookie names, attributes and short values such as

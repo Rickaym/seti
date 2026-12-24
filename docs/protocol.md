@@ -3674,6 +3674,25 @@ connections to one; NET-5 says how its reach shows that.
   the EA's waiting-update notices, transcript readers and mods never get the title; for other
   agents, mods and paired devices a follow's title is empty, and audit records keep the ids alone.
   Without a title a follow reads as before, and a Slack follow keeps its channel name.
+- THR-18: Seti checks whether the host's sign-in to Google's Gmail MCP server can send threaded
+  replies through the Gmail REST API only when the user presses Check, never on a timer or a read.
+  The control plane refreshes the token as THR-11's reads do, posts it in the body of a request to
+  `https://oauth2.googleapis.com/tokeninfo`, then calls
+  `GET https://gmail.googleapis.com/gmail/v1/users/me/profile` with it, each within 15 seconds and
+  refusing redirects; no agent, sandbox or other node makes either request. Seti keeps only the
+  scope names Google returns, whether they cover sending (`mail.google.com`, `gmail.send`,
+  `gmail.compose` or `gmail.modify`), reading messages (`mail.google.com`, `gmail.modify` or
+  `gmail.readonly`) and the send-as settings, the profile call's status class, and the reason
+  when not ready: no sign-in, the token refused, the Gmail API disabled in the Cloud project, a
+  scope missing, Google unreachable or a Google error. It never stores or logs the token, the
+  account's address or a response body, and it sends no mail. The result lives in the server's
+  memory, so after a restart it reads Not checked until the next Check. Each check is audited as
+  `system.mail_readiness_checked` with whether it was ready, the reason and the scope names. The
+  server refuses the check to the EA, agents and mods, and gives them the state word alone (not
+  checked, ready or not ready).
+- THR-19: The Gmail row of the Mail replies card on the Channels page shows one line, "Threaded
+  replies: Ready", "Not checked" or "Not ready: " with the reason in plain words, muted as a
+  normal state, with a Check button; its tooltip gives when Seti checked and the scope names.
 
 ## 11. Pull requests
 
