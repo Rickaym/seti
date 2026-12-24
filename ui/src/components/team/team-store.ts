@@ -274,6 +274,16 @@ export class TeamChatStore {
     }
   }
 
+  /** A message again, now with what Seti added since, such as a receipt; unknown ones are skipped. */
+  replaceMessage(message: TeamMessage): void {
+    const swap = (list: readonly TeamMessage[]) => list.map((shown) => (shown.id === message.id ? message : shown))
+    const { window } = this.state
+    this.update({
+      messages: swap(this.state.messages),
+      window: window === null ? null : { ...window, messages: swap(window.messages) },
+    })
+  }
+
   setMembers(members: readonly TeamMember[]): void {
     this.update({ members })
   }

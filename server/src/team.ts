@@ -271,7 +271,7 @@ function inputFor(message: TeamMessage, { kind, receipt }: Pick<Plan, 'kind' | '
     title: clip(title, TITLE_CHARS),
     body: message.text,
     url: null,
-    ...(receipt === undefined ? {} : { receipt }),
+    ...(receipt === undefined ? {} : { receipt: { ...receipt, cited_at: message.created_at } }),
   }
 }
 
@@ -437,5 +437,6 @@ export async function postDirect(
     return { message, deliveries, unknown: [], archived: [] }
   }
   await auditReceipt(message, to, receipt)
+  publishTeam({ type: 'receipt', message_id: message.id })
   return { message, deliveries, unknown: [], archived: [], user_words: receiptAck(receipt) }
 }

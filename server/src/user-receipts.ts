@@ -6,6 +6,7 @@ import {
   oneLine,
   rowEvents,
   splitHandover,
+  receiptAge,
   receiptLength,
   USER_TEXT_CHARS,
   withoutHidden,
@@ -238,7 +239,7 @@ export async function auditReceipt(message: TeamMessage, to: TaskRecipient, rece
     kind: 'team.user_words_shown',
     subject_type: 'task',
     subject_id: to.task.id,
-    summary: `@${receipt.handle} showed @${to.member.handle} the user's ${what} of ${receipt.said_at} (${String(length)} characters)`,
+    summary: `@${receipt.handle} showed @${to.member.handle} the user's own ${what}, said ${receiptAge(receipt.said_at, Date.now())} before (${String(length)} characters)`,
     detail: {
       message_id: String(message.id),
       from_task_id: receipt.task_id,

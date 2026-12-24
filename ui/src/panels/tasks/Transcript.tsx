@@ -184,7 +184,7 @@ function PlainRow({ props, row }: { props: RowProps; row: Exclude<WireRow, Runti
     case 'prompt':
       return <PromptEntry taskId={props.taskId} row={row} voice={props.voice} />
     case 'input':
-      return <InputEntry taskId={props.taskId} input={row.payload} queued={props.queued} />
+      return <InputEntry taskId={props.taskId} input={row.payload} queued={props.queued} at={row.created_at} />
     case 'notice':
       return <NoticeEntry notice={row.payload} />
     case 'seti':

@@ -1512,6 +1512,12 @@ own Allow still decide every call. The audit records each delivered receipt as
 `team.user_words_shown` and every read as `team.user_words_read`, with ids, times and the
 length, never the words (CHAT-21).
 
+You see every receipt in Seti: a "Your words" chip on the direct message in the recipient's
+transcript, in the group chat and on the citing agent's call opens your words, the agent's text
+around them and whether the recipient read them (CHAT-22). The group chat route and its stream
+add the receipt only to requests from you, in Seti's page or with your own token; the EA,
+agents, mods and paired devices get the messages without it.
+
 The guarantee is only as strong as the rule that a prompt without `from` is yours. Two things can
 write one: whoever holds your user token, since it acts as you, and the node that runs an agent's
 session, which writes the prompt rows it is told to send. Keep the token as you keep a password.

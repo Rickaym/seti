@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
+import { UserWordsChip } from '@/components/user-words/UserWordsChip'
 import { RETRYING_LABEL } from '@/hooks/useClientSend'
 import { useFindMarks, type FindMarks } from '@/hooks/useFindMarks'
 import { useTasks } from '@/hooks/useTasks'
@@ -58,6 +59,10 @@ function AuthorChip({ message, handles, colorOf }: ChipProps) {
     </a>
   )
 }
+
+/** The agent a direct message went to, by its handle now when it still has one. */
+const recipientHandle = (message: TeamMessage, handles: ReadonlyMap<string, string>) =>
+  `@${(message.to_task_id === null ? undefined : handles.get(message.to_task_id)) ?? message.to_handle ?? 'agent'}`
 
 /** The message a send will become, for its text to render as the stored one will. */
 const asMessage = (send: PendingSend): TeamMessage => ({
@@ -228,6 +233,13 @@ export function TeamMessageList({
               <AuthorChip message={message} handles={handles} colorOf={colorOf} />
               {message.author_kind === 'task' && <MemberMarks member={memberOf(message.author_task_id)} />}
               {isDirect(message) && <DirectMark message={message} handles={handles} />}
+              {message.receipt !== undefined && (
+                <UserWordsChip
+                  messageId={message.id}
+                  known={{ receipt: message.receipt, citedAt: message.created_at, lapsed: message.receipt.lapsed }}
+                  to={recipientHandle(message, handles)}
+                />
+              )}
               <RelativeTime iso={message.created_at} className="text-meta text-muted-foreground" />
               <CopyButton text={message.text} label="Copy reply" className="ml-auto pointer-fine:hidden" />
             </div>

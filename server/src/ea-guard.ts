@@ -16,6 +16,12 @@ const fromMod = (): boolean => currentRequestSource()?.via === 'mod'
 /** True for anyone acting for the user rather than the user: the EA, an agent or a mod. */
 export const fromDelegate = (): boolean => fromEa() || fromAgent() || fromMod()
 
+/** True only for the user, in Seti's page or with its own token; false for every other caller. */
+export function fromUserAtSeti(): boolean {
+  const via = currentRequestSource()?.via
+  return via === 'local' || via === 'session' || via === 'public'
+}
+
 /**
  * What no mod may do at any tier: run programs, see or change security settings, credentials,
  * connections or secrets, share, write as the user, or install, enable or grant mods.
@@ -135,11 +141,10 @@ export const userOnly =
 export const userAtSeti =
   (what: string, refusal: string): MiddlewareHandler =>
   async (c, next) => {
-    const via = currentRequestSource()?.via
-    if (via === 'ea') {
+    if (fromEa()) {
       return refuseEa(c, what)
     }
-    if (via !== 'local' && via !== 'session' && via !== 'public') {
+    if (!fromUserAtSeti()) {
       return fail(c, 403, 'Forbidden', refusal)
     }
     await next()

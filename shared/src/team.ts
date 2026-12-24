@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { clientSendId } from './client-send.js'
 import type { TaskStatus } from './tasks.js'
-import type { UserWordsAck } from './user-words.js'
+import type { UserReceiptView, UserWordsAck } from './user-words.js'
 
 export const TEAM_AUTHOR_KINDS = ['user', 'ea', 'task', 'mod'] as const
 export type TeamAuthorKind = (typeof TEAM_AUTHOR_KINDS)[number]
@@ -79,6 +79,8 @@ export interface TeamMessage {
   /** The id the user's browser sent the post with, which tells its reply box the post arrived. */
   client_id?: string | null
   created_at: string
+  /** The user's words its author attached to a direct message; only the user's reads carry it. */
+  receipt?: UserReceiptView
 }
 
 export const isDirect = (message: Pick<TeamMessage, 'to_kind'>): boolean => message.to_kind !== null
@@ -188,7 +190,11 @@ export const teamMemberInput = z
     'Pass a handle, deafened or muted',
   )
 
-export type TeamStreamEvent = { type: 'message'; message: TeamMessage } | { type: 'member'; member: TeamMember }
+export type TeamStreamEvent =
+  | { type: 'message'; message: TeamMessage }
+  | { type: 'member'; member: TeamMember }
+  /** Seti stored a receipt on this direct message; the user's streams send it with the receipt. */
+  | { type: 'receipt'; message_id: number }
 
 /** The folder of a task's workspace that files other agents send it land in, by sender handle. */
 export const TEAM_INBOX_DIR = 'inbox'
