@@ -26,6 +26,7 @@ import { forgetLimitSignals, noteLimitSignals } from './limit-signals.js'
 import { settleLimitEnd, turnStarted } from './limit-wait.js'
 import { reportMemoryEvent } from './memory-scope.js'
 import { serveNode } from './node-link.js'
+import { answerOutputScrub, knownValueRedactor } from './output-scrub-task.js'
 import { outwardCalls } from './outward.js'
 import type { Alongside } from './pg.js'
 import { openPrompt } from './prompt-open.js'
@@ -49,6 +50,7 @@ import { egressDays } from './store/egress-days.js'
 import { hadRunningSubtask } from './subtask-cache.js'
 import { publishFolded, publishSubtasks } from './subtask-prs.js'
 import { publish } from './task-events.js'
+import { forgetTaskValues } from './task-secret-values.js'
 import { followSentThreads } from './threads/follow.js'
 import { forgetToolCalls, trackToolCalls } from './tool-calls.js'
 import { turnAsks } from './turn-asking.js'
@@ -99,7 +101,10 @@ async function withCost(taskId: string, m: ClaudeMessage): Promise<ClaudeMessage
   return cost === null ? m : withTurnCost(m, cost)
 }
 
-async function record(taskId: string, body: MessageBody, events: readonly RuntimeEvent[]): Promise<void> {
+async function record(taskId: string, raw: MessageBody, rawEvents: readonly RuntimeEvent[]): Promise<void> {
+  const redact = await knownValueRedactor(taskId)
+  const body = { ...raw, payload: redact(raw.payload) } as MessageBody
+  const events = redact(rawEvents)
   const outward = outwardCalls(events)
   noteLimitSignals(taskId, body)
   trackToolCalls(taskId, events)
@@ -185,6 +190,7 @@ async function sessionClosed(taskId: string, since: number | null): Promise<void
   forgetRuleNotes(taskId)
   forgetSessionTools(taskId)
   forgetGmailReads(taskId)
+  forgetTaskValues(taskId)
   if (since !== null && (await hadRunningSubtask(taskId, since))) {
     await publishSubtasks(taskId, openQuerySince(taskId))
   }
@@ -244,6 +250,7 @@ serveNode({
   answer: {
     'prompt.open': async (taskId, ask) => openPrompt(taskId, ask, appendMessage),
     'session.lost': async (taskId, ask) => sessionLost(taskId, ask, appendMessage),
+    'output.scrub': answerOutputScrub,
     ...setupAnswers,
     ...turnAnswers,
     ...secretAnswers,

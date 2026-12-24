@@ -133,6 +133,7 @@ describe('credentialFindings', () => {
       { line: 2, kind: 'access token' },
       { line: 2, kind: 'secret in an env line' },
       { line: 3, kind: 'private key' },
+      { line: 6, kind: 'AWS secret key' },
       { line: 6, kind: 'secret in an env line' },
       { line: 7, kind: 'password in a URL' },
     ])
@@ -386,5 +387,67 @@ describe('session material', () => {
   it('is idempotent', () => {
     const once = redactCredentials(storage)
     expect(redactCredentials(once)).toBe(once)
+  })
+})
+
+describe('the shape rules fixed for output an agent acts on', () => {
+  const fake = (...parts: string[]) => parts.join('')
+  const npmToken = fake('npm_', 'Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4zAb7c')
+  const tempKey = fake('ASIA', 'QWERTYUIOP', 'ASDFGH')
+  const secretKey = fake('wJalrXUtnFEMI', '/K7MDENG/bPxRfiCY', 'EXAMPLEKEY')
+  const sessionToken = fake('IQoJb3JpZ2luX2Vj', 'EXAMPLE'.repeat(20))
+  const placeholder = fake('seti-secret-', 'openai-', '0123456789abcdef'.repeat(2))
+
+  it('keeps npm variables and redacts real npm tokens', () => {
+    const env = ['npm_package_version=1.4.2', 'npm_config_registry=https://registry.npmjs.org/'].join('\n')
+    expect(redactCredentials(env)).toBe(env)
+    expect(redactCredentials(`//registry.npmjs.org/:_authToken=${npmToken}`)).not.toContain(npmToken)
+  })
+
+  it('redacts temporary AWS keys and the JSON that aws configure export-credentials prints', () => {
+    const json = JSON.stringify({
+      Version: 1,
+      AccessKeyId: tempKey,
+      SecretAccessKey: secretKey,
+      SessionToken: sessionToken,
+      Expiration: '2026-12-24T10:00:00+00:00',
+    })
+    const out = redactCredentials(json)
+    expect(out).not.toContain(tempKey)
+    expect(out).not.toContain(secretKey)
+    expect(out).not.toContain(sessionToken)
+    expect(out).toContain('"Expiration":"2026-12-24T10:00:00+00:00"')
+    expect(redactSecrets(`aws ${tempKey} s3 ls`)).toBe('aws [redacted] s3 ls')
+    const ini = `[default]\naws_secret_access_key = ${secretKey}\naws_session_token = ${sessionToken}`
+    expect(redactCredentials(ini)).toBe('[default]\naws_secret_access_key = [redacted]\naws_session_token = [redacted]')
+  })
+
+  it('keeps code that names AWS fields', () => {
+    const code = [
+      'const creds = { secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY, sessionToken: token }',
+      'if (body.SessionToken === undefined) throw new Error("no SessionToken")',
+    ].join('\n')
+    expect(redactCredentials(code)).toBe(code)
+  })
+
+  it('keeps an env line that holds a Seti placeholder', () => {
+    const line = `OPENAI_API_KEY=${placeholder}`
+    expect(redactCredentials(line)).toBe(line)
+    expect(credentialFindings(line)).toEqual([])
+  })
+
+  it('exempts only a whole placeholder or marker, never a value that starts with one', () => {
+    const secret = fake('Pw', '9xQ2vL7mN4kR8sT1')
+    expect(redactCredentials('API_KEY="[hidden by Seti: AWS secret key]"')).toBe(
+      'API_KEY="[hidden by Seti: AWS secret key]"',
+    )
+    for (const line of [
+      `API_KEY="[hidden by Seti: x] ${secret}"`,
+      `API_KEY=seti-secret-${secret}`,
+      `API_KEY=${placeholder}${secret}`,
+      `curl -H "X-Api-Key: [hidden by Seti: x] ${secret}" https://api.example.com`,
+    ]) {
+      expect(redactCredentials(line), line).not.toContain(secret)
+    }
   })
 })

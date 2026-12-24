@@ -27,8 +27,7 @@ import { McpAuthDialog } from '@/panels/capabilities/McpAuthDialog'
 import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { AccessFooter } from './AccessFooter'
 import { AccessList } from './AccessList'
-import { DockerRow } from './DockerSwitch'
-import { ProxyRow } from './ProxySwitch'
+import { AccessSwitches } from './AccessSwitches'
 import { ReachGroups } from './ReachGroups'
 import type { SettingsTab } from './ReachLever'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
@@ -336,19 +335,7 @@ export function TaskAccessDialog({
               }}
             />
           )}
-          {view !== null && (
-            <div className="grid gap-3 md:grid-cols-2">
-              <ProxyRow task={task} sandboxed={view.sandboxed} onSaved={onChanged} />
-              <DockerRow
-                task={task}
-                docker={view.docker}
-                onSaved={(on) => {
-                  setView({ ...view, docker: { ...view.docker, on } })
-                  onChanged()
-                }}
-              />
-            </div>
-          )}
+          {view !== null && <AccessSwitches task={task} view={view} setView={setView} onChanged={onChanged} />}
           {view !== null && view.hosts.length > 0 && (
             <TaskHostsRow
               taskId={task.id}

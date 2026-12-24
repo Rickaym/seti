@@ -31,6 +31,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
     'tools.list': none,
     'tool.call': none,
     'call.decide': none,
+    'output.scrub': none,
   }
   serveNode({ journal, answer: answers })
   return { journal, open }

@@ -30,6 +30,7 @@ import { setInputMode } from './inputs.js'
 import { setTaskFolder } from './list-folders.js'
 import { slashRefusal } from './mods/commands.js'
 import { setTaskNotificationsMuted } from './notifications.js'
+import { setTaskScrubOutput } from './output-scrub-task.js'
 import { setTaskUnsandboxedProxy } from './proxy-switch.js'
 import { removeQueued } from './queued-removal.js'
 import { quietLinksByTask, quietPrOf } from './quiet-prs.js'
@@ -122,6 +123,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     [input.seti_control, async (task) => changeSetiControl(task, input.seti_control ?? task.seti_control)],
     [input.workers, async (task) => setTaskWorkers(task, input.workers ?? task.workers)],
     [input.docker, async (task) => setTaskDocker(task, input.docker ?? task.docker)],
+    [input.scrub_output, async (task) => setTaskScrubOutput(task, input.scrub_output ?? false)],
     [input.color, async (task) => setTaskColor(task, input.color === undefined ? task.color : input.color)],
     [input.workspace_id, async (task) => setTaskWorkspace(task, input.workspace_id ?? task.workspace_id)],
     [input.folder, async (task) => setTaskFolder(task, input.folder === undefined ? task.folder : input.folder)],

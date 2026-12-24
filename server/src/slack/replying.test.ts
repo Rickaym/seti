@@ -55,7 +55,15 @@ describe('the message a Slack reply answers', () => {
       fromHint: 'Slack user U0DANA0001',
       at: '2026-11-24 10:00:00 +03',
       excerpt: 'Can someone check the staging build?\nIt failed twice today',
+      cut: false,
     })
+  })
+
+  it('keeps every line of a long newest reply, up to the cap', async () => {
+    const lines = Array.from({ length: 8 }, (_, i) => `Step ${String(i + 1)} is done.`)
+    const task = await readerTask(OFFICIAL, [{ ts: '1764000100.000100', lines, from: 'Lee Park' }])
+    const block = await replyingOf(task, { channel_id: CHANNEL, message: 'On it', thread_ts: THREAD })
+    expect(block).toMatchObject({ excerpt: lines.join('\n'), cut: false })
   })
 
   it('shows the newest reply the read showed as the message it answers', async () => {

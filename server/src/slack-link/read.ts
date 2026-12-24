@@ -5,6 +5,7 @@ import { tasks } from '../db.js'
 import { callHostRead, hostServerPin } from '../host-relay.js'
 import { markedSlackClients } from '../mcp-marks.js'
 import { taskMcpServers } from '../mcp-selection.js'
+import { scrubRelayedResult } from '../output-scrub-task.js'
 import { loadsUserServers } from '../runtimes/capabilities.js'
 import { mcpMarks } from '../store/mcp-host.js'
 import { slackNames } from '../store/slack-names.js'
@@ -77,13 +78,17 @@ export const slackReadCall = (server: string, args: Record<string, unknown>): To
   mcp: { server, tool: READ_TOOL },
 })
 
-/** Reads only where the agent's own call would run unasked; otherwise the agent calls it itself. */
+/**
+ * Reads only where the agent's own call would run unasked; otherwise the agent calls it itself.
+ * The text goes into the agent's prompt, so it is scrubbed as a relayed result.
+ */
 async function readThread(taskId: string, server: string, args: Record<string, unknown>, signal: AbortSignal) {
   const task = await tasks.get(taskId)
   if (task === undefined || !(await hostCallRunsUnasked(task, slackReadCall(server, args)))) {
     return null
   }
-  return answerText(await callHostRead(taskId, { server, tool: READ_TOOL, args }, signal))
+  const read = await callHostRead(taskId, { server, tool: READ_TOOL, args }, signal)
+  return answerText(await scrubRelayedResult(taskId, read))
 }
 
 const DEPS: SlackLinkDeps = { server: openSlackServer, read: readThread, deadlineMs: DEADLINE_MS }

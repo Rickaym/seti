@@ -27,6 +27,7 @@ import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
 import { keptPlain } from '@/lib/message-edit'
+import { headlineOf } from '@/lib/replying'
 import { isPlan } from '@/lib/request-call'
 import { permissionCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
@@ -80,7 +81,14 @@ function CallLines({ request, draft, onSend }: LinesProps) {
   const email = plain?.email ?? null
   return (
     <>
-      {plain !== null && <PlainWords plain={restOf(plain, request)} bare={draft !== null} className="text-sm" />}
+      {plain !== null && (
+        <PlainWords
+          plain={restOf(plain, request)}
+          headline={headlineOf(plain)}
+          bare={draft !== null}
+          className="text-sm"
+        />
+      )}
       {email !== null && request.plain !== null && (
         <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />
       )}
@@ -109,7 +117,7 @@ interface SendProps {
 function EditableSend({ plain, draft, shown, tool, onSend }: SendProps) {
   return (
     <>
-      <ReplyingTo replying={plain?.replying} />
+      <ReplyingTo replying={plain?.replying} card={{ headline: headlineOf(plain) }} />
       <MessageEditor draft={draft} shown={shown} tool={tool} onSubmit={onSend} />
     </>
   )

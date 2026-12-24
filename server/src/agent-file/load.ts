@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { formatBytes, oneLine, type ImportAgentFileInput, type Task } from '@seti/shared'
+import { DEFAULT_PROFILE_ID, formatBytes, oneLine, type ImportAgentFileInput, type Task } from '@seti/shared'
 import { newAgentRoot } from '../agent-paths.js'
 import { createAgentRoot, rootWorkFolder } from '../agent-root.js'
 import { audit } from '../audit.js'
@@ -12,6 +12,7 @@ import { refuseUnderFloor } from '../disk-hold.js'
 import { refuseDelegates } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
+import { redactImportedHistory } from '../output-scrub-task.js'
 import { removeEmptyDir, removeOwnedDir } from '../owned-dirs.js'
 import { sessionHistory } from '../runtimes/claude/session-history.js'
 import { claudeStoredSessions } from '../runtimes/claude/stored-sessions.js'
@@ -144,7 +145,7 @@ async function createMovedAgent(file: AgentFile, placed: Placed, made: Made): Pr
       session_id: placed.sessionId,
       source_session_id: null,
     },
-    placed.history,
+    await redactImportedHistory(DEFAULT_PROFILE_ID, placed.history),
   )
   made.saved()
   await agentRoots.set(placed.id, root)

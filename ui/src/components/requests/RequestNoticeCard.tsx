@@ -31,6 +31,7 @@ import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { markedHidden } from '@/lib/hidden-marks'
 import { keptPlain } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
+import { headlineOf } from '@/lib/replying'
 import { callJson } from '@/lib/request-call'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
@@ -162,7 +163,7 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
       >
         <PlainWords plain={plain} bare />
       </button>
-      {plain.email === null && <ReplyingTo replying={plain.replying} />}
+      {plain.email === null && <ReplyingTo replying={plain.replying} card={{ headline: headlineOf(plain) }} />}
       <Message plain={plain} {...message} />
       <Hint text={raw.hint}>
         <Button

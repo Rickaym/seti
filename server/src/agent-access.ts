@@ -26,7 +26,7 @@ import { netItems } from './net-access.js'
 import { pluginLoaded, setDefaultPluginEnabled } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { hostMap, sshReach, sshRoute, type SshReach } from './ssh-config.js'
-import { accessDefaults, taskAccess, type StoredAccessKind } from './store/access.js'
+import { accessDefaults, taskAccess, taskOutputScrub, type StoredAccessKind } from './store/access.js'
 import { taskHosts } from './store/change-requests.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { credentialAccess } from './store/credential-access.js'
@@ -173,6 +173,7 @@ export async function effectiveAccess(task: Task, probe = true): Promise<TaskAcc
     workers: task.workers,
     hosts: await taskHosts.list(task.id),
     docker: await dockerAccess(task, isSandboxed),
+    scrub_output: await taskOutputScrub.get(task.id),
     aws: await taskAwsOutcome(task),
     github: await taskGitHubOutcome(task),
   }
