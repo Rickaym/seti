@@ -1,5 +1,17 @@
 import { clip, oneLine, type AuditDetail } from '@seti/shared'
-import { REDACTED, redactSessions, scrubField, scrubStoragePair, sessionFindings } from './scrub-session.js'
+import {
+  applyRules,
+  isSetiText,
+  REDACTED,
+  redactSessions,
+  scrubField,
+  scrubStoragePair,
+  sessionFindings,
+  STORED_MARK,
+  type Mark,
+  type ScrubRule,
+  type Tally,
+} from './scrub-session.js'
 
 export const MAX_SUMMARY = 300
 const MAX_DETAIL_TEXT = 500
@@ -15,39 +27,47 @@ const RULES: [RegExp, string][] = [
   [/\b(bearer)\s+[\w.~+/=-]{6,}/gi, `$1 ${REDACTED}`],
   [/(\b[a-z][\w+.-]{0,30}:\/\/)[^\s/@:]{1,256}(?::[^\s/@]{0,256})?@/gi, `$1${REDACTED}@`],
   [/\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_live_|xox[abeoprs]-|xapp-|glpat-|fak_|cfat_|whsec_)[\w-]{8,}/g, REDACTED],
-  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
+  [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, REDACTED],
   [/\beyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, REDACTED],
   [new RegExp(String.raw`([\w.-]{0,64}${SECRET_WORD}["']?)(\s{0,8}[=:]\s{0,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
   [new RegExp(String.raw`(\s--?[\w-]{0,64}${SECRET_WORD})(\s{1,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
 ]
 
-interface CredentialRule {
-  pattern: RegExp
-  replacement: string
-  /** What the secret scan of a share calls a match. */
-  kind: string
-}
+const always = (_match: string, _groups: unknown, mark: string) => mark
 
 /** Credentials recognisable by their shape alone, so code, diffs and prose pass through intact. */
-const CREDENTIAL_RULES: CredentialRule[] = [
+const CREDENTIAL_RULES: ScrubRule[] = [
   {
-    pattern: /-----BEGIN ([A-Z ]{0,40}PRIVATE KEY)-----[A-Za-z0-9+/=\s]+-----END [A-Z ]{0,40}PRIVATE KEY-----/g,
-    replacement: `-----BEGIN $1-----\n${REDACTED}\n-----END $1-----`,
+    pattern: /-----BEGIN (?<label>[A-Z ]{0,40}PRIVATE KEY)-----[A-Za-z0-9+/=\s]+-----END [A-Z ]{0,40}PRIVATE KEY-----/g,
+    replace: (_match, { label = '' }, mark) => `-----BEGIN ${label}-----\n${mark}\n-----END ${label}-----`,
     kind: 'private key',
   },
   {
-    pattern: /\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_live_|xox[abeoprs]-|xapp-|glpat-|fak_|cfat_|npm_|whsec_)[\w-]{8,}/g,
-    replacement: REDACTED,
+    pattern: /\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_live_|xox[abeoprs]-|xapp-|glpat-|fak_|cfat_|whsec_)[\w-]{8,}/g,
+    replace: always,
     kind: 'access token',
   },
-  { pattern: /\bsk_[a-f0-9]{32,}\b/g, replacement: REDACTED, kind: 'secret key' },
-  { pattern: /\bAIza[\w-]{35}\b/g, replacement: REDACTED, kind: 'Google API key' },
-  { pattern: /\bAKIA[0-9A-Z]{16}\b/g, replacement: REDACTED, kind: 'AWS access key' },
-  { pattern: /\bsha256~[\w-]{20,}/g, replacement: REDACTED, kind: 'OpenShift token' },
-  { pattern: /(?<![A-Za-z])eyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, replacement: REDACTED, kind: 'JWT' },
+  { pattern: /\bnpm_[A-Za-z0-9]{36}(?![\w-])/g, replace: always, kind: 'access token' },
+  { pattern: /\bsk_[a-f0-9]{32,}\b/g, replace: always, kind: 'secret key' },
+  { pattern: /\bAIza[\w-]{35}\b/g, replace: always, kind: 'Google API key' },
+  { pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, replace: always, kind: 'AWS access key' },
   {
-    pattern: /(\b[a-z][\w+.-]{0,30}:\/\/[^\s/@:]{1,256}:)[^\s/@$<{][^\s/@]{0,256}@/gi,
-    replacement: `$1${REDACTED}@`,
+    pattern:
+      /(?<label>(?<![A-Za-z0-9])(?:[Ss]ecret_?[Aa]ccess_?[Kk]ey|SECRET_ACCESS_KEY)[\s"']{0,10}[:=][\s"']{0,10})[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])/g,
+    replace: (_match, { label = '' }, mark) => `${label}${mark}`,
+    kind: 'AWS secret key',
+  },
+  {
+    pattern:
+      /(?<label>\b(?:SessionToken|Token|aws_session_token|AWS_SESSION_TOKEN)["']?\s{0,8}[:=]\s{0,8}["']?)[A-Za-z0-9/+]{100,4096}={0,2}/g,
+    replace: (_match, { label = '' }, mark) => `${label}${mark}`,
+    kind: 'AWS session token',
+  },
+  { pattern: /\bsha256~[\w-]{20,}/g, replace: always, kind: 'OpenShift token' },
+  { pattern: /(?<![A-Za-z])eyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, replace: always, kind: 'JWT' },
+  {
+    pattern: /(?<label>\b[a-z][\w+.-]{0,30}:\/\/[^\s/@:]{1,256}:)[^\s/@$<{][^\s/@]{0,256}@/gi,
+    replace: (_match, { label = '' }, mark) => `${label}${mark}@`,
     kind: 'password in a URL',
   },
 ]
@@ -56,22 +76,30 @@ const ENV_LINE = /^([ \t]*(?:export[ \t]+)?)([A-Z][A-Z0-9_]*)=("[^"\n]*"|'[^'\n]
 const SECRET_NAME = /KEY|TOKEN|SECRET|PASSW(?:OR)?D|CREDENTIAL/
 const PLACEHOLDER = /^["']?[$<{/~.]/
 const ENV_VALUE_MIN = 8
+const ENV_KIND = 'secret in an env line'
 
 const isSecretEnv = (name: string, value: string) =>
-  SECRET_NAME.test(name) && value.length >= ENV_VALUE_MIN && !PLACEHOLDER.test(value)
+  SECRET_NAME.test(name) && value.length >= ENV_VALUE_MIN && !PLACEHOLDER.test(value) && !isSetiText(value)
 
 /** `NAME=value` lines of env files and shell exports whose name says the value is a secret. */
-function redactEnvLines(text: string): string {
-  return text.replace(ENV_LINE, (line: string, lead: string, name: string, value: string) =>
-    isSecretEnv(name, value) ? `${lead}${name}=${REDACTED}` : line,
-  )
+function redactEnvLines(text: string, mark: Mark, tally?: Tally): string {
+  return text.replace(ENV_LINE, (line: string, lead: string, name: string, value: string) => {
+    if (!isSecretEnv(name, value)) {
+      return line
+    }
+    tally?.(ENV_KIND)
+    return `${lead}${name}=${mark(ENV_KIND)}`
+  })
+}
+
+/** The shape-only rules with each hidden value written by `mark`, each one told to `tally`. */
+export function scrubShapes(text: string, mark: Mark, tally?: Tally): string {
+  const shaped = applyRules(text, CREDENTIAL_RULES, mark, tally)
+  return redactSessions(redactEnvLines(shaped, mark, tally), mark, tally)
 }
 
 /** Redacts only unmistakable credentials; used on transcripts, where code must stay readable. */
-export function redactCredentials(text: string): string {
-  const shaped = CREDENTIAL_RULES.reduce((out, rule) => out.replace(rule.pattern, rule.replacement), text)
-  return redactSessions(redactEnvLines(shaped))
-}
+export const redactCredentials = (text: string): string => scrubShapes(text, STORED_MARK)
 
 /** A credential redactCredentials would hide, by its 1-based line and kind, never its value. */
 export interface CredentialFinding {
@@ -116,7 +144,7 @@ export function credentialFindings(text: string): CredentialFinding[] {
   }
   for (const match of text.matchAll(ENV_LINE)) {
     if (isSecretEnv(match[2] ?? '', match[3] ?? '')) {
-      add(match.index, 'secret in an env line')
+      add(match.index, ENV_KIND)
     }
   }
   return [...found.values()].sort((a, b) => (a.line === b.line ? a.kind.localeCompare(b.kind, 'en') : a.line - b.line))

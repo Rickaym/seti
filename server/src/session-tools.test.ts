@@ -7,7 +7,9 @@ import { tasks } from './db.js'
 import { sessionHost } from './runtime-host.js'
 import './session-ingest.js'
 import { callSessionTool, noteSessionApproval, registerSessionMcpServers } from './session-tools.js'
+import { taskOutputScrub } from './store/access.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
+import { noteServedValues } from './task-secret-values.js'
 
 const TASK = 'session-tools-task'
 
@@ -80,5 +82,26 @@ describe('tools Seti serves a session', () => {
       .toEqual(['mcp__probe__echo'])
     again.abort()
     expect(await held).toMatchObject({ result: { isError: true } })
+  })
+
+  it("scrubs a relayed result only while the agent's Scrub output is on", async () => {
+    const id = 'session-tools-scrub'
+    await tasks.insert({ id, title: 'Scrub', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    const task = await tasks.get(id)
+    if (task === undefined) {
+      throw new Error('task missing')
+    }
+    await permissionRules.add(id, 'allow', 'mcp__probe__echo')
+    await sessionHost(task, false, new AbortController().signal)
+    const value = ['tok-', 'Qw3Er5Ty7Ui9Op1As'].join('')
+    noteServedValues(id, [value])
+    const call = { server: 'probe', tool: 'echo', args: { text: value, times: 1 } }
+    expect(await callSessionTool(id, call, new AbortController().signal)).toMatchObject({
+      result: { content: [{ type: 'text', text: `${id}: ${value}` }] },
+    })
+    await taskOutputScrub.set(id, true)
+    expect(await callSessionTool(id, call, new AbortController().signal)).toMatchObject({
+      result: { content: [{ type: 'text', text: `${id}: [hidden by Seti: secret]` }] },
+    })
   })
 })

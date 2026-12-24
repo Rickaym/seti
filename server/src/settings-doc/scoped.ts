@@ -70,6 +70,7 @@ export async function agentSettingsDoc(taskId: string): Promise<SettingsDoc> {
     credential: access.profile.name,
     seti_control: task.seti_control,
     workers: task.workers,
+    scrub_output: access.scrub_output,
     bypass_until: task.bypass_until,
     allowed_hosts: access.hosts,
     rules: await agentRules(task.id),

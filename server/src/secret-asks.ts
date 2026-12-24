@@ -18,6 +18,7 @@ import { hostKeys } from './ssh-files.js'
 import { masterLogins } from './ssh-passwords.js'
 import { noteRefusal } from './ssh-refusals.js'
 import { assignedLogin } from './store/profile-logins.js'
+import { noteServedValues } from './task-secret-values.js'
 
 async function taskOf(taskId: string) {
   const task = await tasks.get(taskId)
@@ -63,21 +64,44 @@ async function mint(
 /** The connection's value while the agent's credential still carries it; read again each time. */
 async function connectionValueOf(taskId: string, ask: NodeAsk<'connection.value'>): Promise<string | null> {
   const row = (await taskConnections(await taskOf(taskId))).find((each) => each.id === ask.connection)
-  return row === undefined ? null : connectionToken(row, ask.refused)
+  return served(taskId, row === undefined ? null : await connectionToken(row, ask.refused))
+}
+
+/** Notes a value handed to the agent's node, so output repeating it is scrubbed; then returns it. */
+function served(taskId: string, value: string | null): string | null {
+  if (value !== null) {
+    noteServedValues(taskId, [value])
+  }
+  return value
+}
+
+async function minted(taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> {
+  if (ask.kind === 'codex') {
+    const login = await accountToken((await taskOf(taskId)).profile_id, ask.login)
+    return login === null ? { token: null } : { token: login.access_token, accountId: login.account_id }
+  }
+  return ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) }
+}
+
+function awsServed(taskId: string, answer: NodeAnswer<'aws.credentials'>): NodeAnswer<'aws.credentials'> {
+  const creds = answer.credentials
+  if (creds !== null) {
+    noteServedValues(taskId, [creds.AccessKeyId, creds.SecretAccessKey, creds.Token])
+  }
+  return answer
 }
 
 /** What the control plane answers a node's egress proxy, ssh agent or ssh masters. */
 export const secretAnswers = {
   'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> => {
-    if (ask.kind === 'codex') {
-      const login = await accountToken((await taskOf(taskId)).profile_id, ask.login)
-      return login === null ? { token: null } : { token: login.access_token, accountId: login.account_id }
-    }
-    return ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) }
+    const answer = await minted(taskId, ask)
+    served(taskId, answer.token)
+    return answer
   },
-  'aws.credentials': async (taskId: string): Promise<NodeAnswer<'aws.credentials'>> => ({
-    credentials: await awsBroker.credentials(await profileAws((await taskOf(taskId)).profile_id)),
-  }),
+  'aws.credentials': async (taskId: string): Promise<NodeAnswer<'aws.credentials'>> =>
+    awsServed(taskId, {
+      credentials: await awsBroker.credentials(await profileAws((await taskOf(taskId)).profile_id)),
+    }),
   'connection.value': async (
     taskId: string,
     ask: NodeAsk<'connection.value'>,

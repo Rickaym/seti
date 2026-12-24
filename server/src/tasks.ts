@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  DEFAULT_PROFILE_ID,
   fromMcpChoices,
   toMcpChoices,
   agentColorWord,
@@ -27,6 +28,7 @@ import { HttpError } from './http.js'
 import { watchToolChanges } from './inherited-tools.js'
 import { connectionsNow } from './live-connections.js'
 import { enabledMcp } from './mcp-selection.js'
+import { inheritOutputScrub, redactImportedHistory } from './output-scrub-task.js'
 import { errorCode } from './pg.js'
 import { enabledPlugins, taskPluginNames } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
@@ -149,6 +151,7 @@ export async function startTask(
   await taskPluginChoices.setOptOuts(id, input.disabled_plugin_ids)
   await taskMcpChoices.set(id, toMcpChoices(input))
   await applyStartAccess(await requireTask(id), access)
+  await inheritOutputScrub(id, input.delegated_by ?? null)
   await auditCreated(await requireTask(id), actor)
   track('agent_started', { runtime, sandboxed: input.sandbox, delegated: (input.delegated_by ?? null) !== null })
   await onCreated?.(id)
@@ -176,7 +179,7 @@ export async function createImportedTask(input: ImportedTaskInput): Promise<Task
   await startWorkspace(input.workspace_id)
   try {
     const row = { ...fields, repo_id: null, pr_urls: [...new Set(fields.pr_urls)], id, worktree: false }
-    await tasks.insertImported(row, history)
+    await tasks.insertImported(row, await redactImportedHistory(DEFAULT_PROFILE_ID, history))
   } catch (e) {
     throw isUniqueViolation(e) ? new HttpError(409, 'Session is already imported') : e
   }

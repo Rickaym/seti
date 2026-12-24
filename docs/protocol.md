@@ -3290,6 +3290,35 @@ connections to one; NET-5 says how its reach shows that.
   included (`GET /api/credential-profiles`), gives each credential's App as its name, bot, owners,
   last error and when it was checked, never the client id, permissions or key, and never signs in
   to GitHub; the settings document gives only whether an App is set.
+- SEC-25: Scrub output is a switch per agent, off by default. Only the user turns it on or off;
+  the EA, agents' Seti tools and mods MUST be refused (403), and each change is audited as
+  `task.access_changed` without a value. A worker that an agent with the switch on starts begins
+  with it on. The agent's settings document shows it among its security settings, read-only. While
+  it is off, the results of tools Seti relays to the agent MUST pass through unchanged.
+- SEC-26: While Scrub output is on, the control plane scrubs the result of every MCP call it relays
+  to the agent, from Seti's own tool servers or a server on the host (TOOL-15), and the Slack
+  thread text it reads for a link to put in the agent's prompt, before the agent's model reads
+  it. It first hides exact values, then the credential shapes of SEC-19's shape set.
+  Exact values are the stored values the agent's credential reaches (its connections' values and
+  the private key inside a key file, the custom endpoint's key, its GitHub tokens) and the values
+  the control plane served its node in the last day (minted tokens, sign-ins, AWS credentials),
+  each also in its base64, URL-encoded and JSON-escaped forms. A value is matched exactly only when
+  it has at least 16 characters, 8 of them distinct, and 3 of the 4 classes lower case, upper case,
+  digit and other, or at least 24 characters and 2 classes; a weaker value is left to the shape
+  rules. An exact match reads `[hidden by Seti: secret]`, naming no connection; a shape match reads
+  `[hidden by Seti: <kind>]`. A full connection placeholder (`seti-secret-<name>-<hex>`) MUST stay
+  as it is; a placeholder or marker followed by other text in the same value does not stop the
+  rest from being hidden. Image and audio data and resource blobs are not read. Matching MUST run
+  in time linear in the output, however many values the agent reaches.
+- SEC-27: A node MAY ask for the same scrub with `output.scrub` (at most 64 texts, 4 Mi characters
+  each, 16 Mi in all), only for an agent whose session it reports open; any other agent is
+  refused. Values MUST NOT leave the control plane: the answer carries the scrubbed texts and
+  findings of kinds and counts, never a value, and the control plane keeps no copy of it once sent.
+  With the switch off the texts come back as sent with no findings.
+- SEC-28: Whatever the switch, a row the agent's runtime reports, the events read from it, and the
+  history an import brings in are stored with the exact values of SEC-26 replaced by `[redacted]`,
+  in addition to credential redaction. When those values cannot be read, the row is stored with
+  credential redaction alone.
 
 ## 9. Shared tools
 

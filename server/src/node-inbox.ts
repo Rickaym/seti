@@ -6,7 +6,7 @@ import {
   type JournalAppend,
   type JournalEntry,
   type JournalReply,
-  VALUE_ASKS,
+  UNKEPT_ASKS,
 } from '@seti/shared'
 import { errorText } from './error-text.js'
 import type { JournalPosition } from './node-outbox.js'
@@ -243,7 +243,7 @@ interface Answered {
 
 /**
  * The control plane's side of asks: each ask id is answered once, and a retry gets that answer.
- * An answer that carries values is never kept: once sent, a retry asks again.
+ * An answer that carries values or tool output is never kept: once sent, a retry asks again.
  */
 export class AskLedger {
   private readonly answers = new Map<string, Answered>()
@@ -273,7 +273,7 @@ export class AskLedger {
         }),
       )
     this.answers.set(frame.id, { reply, at: this.now(), abort })
-    if (VALUE_ASKS.has(frame.ask)) {
+    if (UNKEPT_ASKS.has(frame.ask)) {
       void reply.finally(() => this.answers.delete(frame.id))
     }
     return reply

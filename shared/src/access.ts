@@ -118,6 +118,8 @@ export interface TaskAccessView {
   hosts: string[]
   /** Its Docker switch, which only the user turns on, and why it cannot apply here. */
   docker: DockerAccess
+  /** Its Scrub output switch, off by default, which only the user changes. */
+  scrub_output: boolean
   aws: AwsOutcome
   github: GitHubOutcome
 }
