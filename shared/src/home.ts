@@ -77,7 +77,13 @@ export interface HomeSource {
   kind: HomeSourceKind
   /** The service a thread lives in, such as slack, or a webhook sender's brand mark; else null. */
   service: string | null
+  /** The generic name, such as `#deploys thread` or `WhatsApp group`, which names no person. */
   name: string
+  /**
+   * A followed Gmail thread's subject or WhatsApp group's name (THR-17), only for the user's own
+   * read; null for a direct chat, for other readers and while Seti knows none.
+   */
+  title: string | null
   /** The channel to open on the Channels page; null for a thread or a desk. */
   channel_id: string | null
   wakes: HomeSourceWake[]
@@ -150,6 +156,7 @@ const homeSource = z.object({
   kind: z.enum(HOME_SOURCE_KINDS),
   service: orDefault('source service', z.string().nullable(), null),
   name: z.string(),
+  title: orDefault('source title', z.string().nullable(), null),
   channel_id: orDefault('source channel', z.string().nullable(), null),
   wakes: lenientArray('source wake', z.object({ task_id: z.string(), live: z.boolean() })),
   last_fired_at: orDefault('source fired', z.string().nullable(), null),

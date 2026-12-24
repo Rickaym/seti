@@ -1,5 +1,6 @@
 import { expect, test } from './support/fixtures.js'
-import { findNode, seedShipped, seedSource } from './support/home.js'
+import { findNode, seedNamedThreads, seedShipped, seedSource, withHomeSubject } from './support/home.js'
+import { shot } from './support/thread-replies.js'
 
 test('a phone taps a node for its card and opens the agent from it', async ({ page }) => {
   test.slow()
@@ -55,4 +56,32 @@ test('a phone taps a source for its card and opens its channel from it', async (
   await expect(card).toContainText('Webhook, wakes 1 agent')
   await card.getByRole('button', { name: 'Open' }).click()
   await expect(page).toHaveURL(new RegExp(`#settings/channels/${hook.id}$`))
+})
+
+test('a phone taps a named group and a named Gmail thread for their cards', async ({ page }) => {
+  test.slow()
+  const agent = await seedShipped('Phone named')
+  const named = await seedNamedThreads(agent.id, 'Phone club')
+  await withHomeSubject(page, agent.id, named.subject)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('complementary', { name: 'Metrics' }).getByText(agent.title)).toBeAttached()
+  const card = page.getByTestId('home-card')
+  expect(await findNode(page, named.group, async (x, y) => page.touchscreen.tap(x, y))).not.toBeNull()
+  await expect(card).toContainText('WhatsApp group, wakes 1 agent')
+  await shot(page, 'home-named-group')
+  await card.getByRole('button', { name: 'Close' }).click()
+  expect(await findNode(page, named.subject, async (x, y) => page.touchscreen.tap(x, y))).not.toBeNull()
+  await expect(card).toContainText('Gmail thread, wakes 1 agent')
+  const heading = card.getByRole('heading', { name: named.subject })
+  const at = await heading.boundingBox()
+  const finger = { pointerType: 'touch', isPrimary: true, clientX: (at?.x ?? 0) + 8, clientY: (at?.y ?? 0) + 8 }
+  await heading.dispatchEvent('pointerdown', finger)
+  await expect(page.getByRole('tooltip')).toHaveText(named.subject)
+  await heading.dispatchEvent('pointerup', finger)
+  const box = await card.boundingBox()
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  expect(wide).toBe(false)
+  await shot(page, 'home-named-mail')
 })

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ChangingText } from '@/components/ChangingText'
+import { Hint } from '@/components/Hint'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
@@ -138,6 +139,9 @@ const SOURCE_KINDS: Record<HomeSourceKind, [label: string, icon: LucideIcon]> = 
 const SERVICES: Record<string, string> = { slack: 'Slack', whatsapp: 'WhatsApp', gmail: 'Gmail' }
 
 function sourceType(source: HomeSource): string {
+  if (source.title !== null) {
+    return source.name
+  }
   if (source.kind === 'thread' && source.service !== null) {
     return `${SERVICES[source.service] ?? source.service} thread`
   }
@@ -189,6 +193,22 @@ function body(node: GraphNodeSpec, ctx: CardContext): ReactNode {
   return <RunBody node={node} ctx={ctx} />
 }
 
+/** The card's heading, cut at two lines; a thread's subject or group name is whole in its tooltip. */
+function CardTitle({ title, named, agent }: { title: string; named: boolean; agent: boolean }) {
+  const heading = (
+    <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', named ? 'break-words' : !agent && 'break-all')}>
+      {title}
+    </h3>
+  )
+  return named ? (
+    <Hint text={title} slow>
+      {heading}
+    </Hint>
+  ) : (
+    heading
+  )
+}
+
 /** The small card a hovered or tapped node shows; a tapped one can be closed or open its agent. */
 export function NodeCard({
   node,
@@ -202,8 +222,9 @@ export function NodeCard({
   onClose: (() => void) | null
 }) {
   const task = node.taskId === null ? undefined : ctx.tasks.get(node.taskId)
-  const title =
-    node.kind === 'agent' && task !== undefined ? task.title : (sourceOf(node, ctx.summary)?.name ?? node.label)
+  const source = sourceOf(node, ctx.summary)
+  const named = source?.title ?? null
+  const title = node.kind === 'agent' && task !== undefined ? task.title : (named ?? source?.name ?? node.label)
   return (
     <div
       role="dialog"
@@ -218,9 +239,7 @@ export function NodeCard({
             className="mt-1.5 size-2.5 shrink-0 rounded-full bg-(--agent-stripe)"
           />
         )}
-        <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', node.kind !== 'agent' && 'break-all')}>
-          {title}
-        </h3>
+        <CardTitle title={title} named={named !== null} agent={node.kind === 'agent'} />
         {onClose !== null && (
           <Button variant="ghost" size="icon-xs" aria-label="Close" className="-m-1 shrink-0" onClick={onClose}>
             <X />

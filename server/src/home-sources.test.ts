@@ -1,14 +1,26 @@
-import type { HomeSummary } from '@seti/shared'
+import type { HomeSource, HomeSummary } from '@seti/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { asMod } from './access.js'
 import { createApp } from './app.js'
-import { sql } from './db.js'
+import { now, sql } from './db.js'
 import { homeSourceList, threadName } from './home-sources.js'
+import { SETI_TOOLS } from './seti-tools/catalog.js'
+import { callSetiTool } from './seti-tools/server.js'
+import { whatsappNames } from './store/whatsapp-names.js'
 import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
+import { gmailTitles } from './threads/titles.js'
 
 const app = createApp()
 const { sendRaw } = userApi(app, { prefix: '/api/home' })
 const NOW = Date.now()
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
+const GROUP = '120363000000000011@g.us'
+const MAIL_ONE = '19ae4c0fe2e00011'
+const MAIL_TWO = '19ae4c0fe2e00012'
+const GENERIC = ['Gmail thread', 'Gmail thread', '#builds thread', 'WhatsApp group', 'WhatsApp chat']
+const named = (sources: readonly HomeSource[]) =>
+  sources.filter((source) => source.kind === 'thread').map((source) => [source.name, source.title])
 
 async function channel(id: string, name: string, source: 'webhook' | 'poller' | 'reminder'): Promise<void> {
   const preset = source === 'webhook' ? 'generic' : source
@@ -65,6 +77,20 @@ beforeAll(async () => {
   await reply(slack, 'm1', minutesAgo(30), 'delivered')
   await reply(slack, 'm2', minutesAgo(10), 'ignored')
   await follow('src-b', 'whatsapp', '4900000000@s.whatsapp.net', '4900000000@s.whatsapp.net')
+  await follow('src-a', 'whatsapp', GROUP, GROUP)
+  await follow('src-a', 'gmail', MAIL_ONE, MAIL_ONE)
+  await follow('src-b', 'gmail', MAIL_TWO, MAIL_TWO)
+  await whatsappNames.learn(
+    [
+      { jid: GROUP, group: true, name: 'Book club', chatted: true },
+      { jid: '4900000000@s.whatsapp.net', group: false, name: 'Dana', chatted: true },
+    ],
+    'test',
+    now(),
+  )
+  await gmailTitles.remember(MAIL_ONE, 'Re: Quarterly plan')
+  await gmailTitles.remember(MAIL_TWO, 'Quarterly plan')
+  await sql`UPDATE task SET seti_level = 'full' WHERE id = 'src-a'`
   await sql`INSERT INTO task_desk (task_id, definition, revision, updated_by, updated_at, enabled)
     VALUES ('src-b', '{}'::jsonb, 1, 'user', ${minutesAgo(900)}, true)`
   await sql`INSERT INTO desk_submission (task_id, person, action, submitted, state, created_at)
@@ -79,6 +105,7 @@ describe('homeSourceList', () => {
       kind: 'webhook',
       service: null,
       name: 'Builds',
+      title: null,
       channel_id: 'hook-builds',
       wakes: [
         { task_id: 'src-a', live: true },
@@ -98,7 +125,7 @@ describe('homeSourceList', () => {
 
   it('folds one thread followed by two agents into one source, counting replies that reached them', async () => {
     const threads = (await homeSourceList(NOW)).filter((source) => source.kind === 'thread')
-    expect(threads.map((source) => source.name)).toEqual(['#builds thread', 'WhatsApp chat'])
+    expect(threads.map((source) => source.name)).toEqual(GENERIC)
     const slack = threads.find((source) => source.service === 'slack')
     expect(slack?.wakes.map((wake) => wake.task_id)).toEqual(['src-a', 'src-b'])
     expect(slack).toMatchObject({ last_fired_at: minutesAgo(30), fired_24h: 1 })
@@ -112,7 +139,45 @@ describe('homeSourceList', () => {
 
   it('reaches the Home page through GET /api/home', async () => {
     const { data } = (await (await sendRaw('GET', '?zone=UTC')).json()) as { data: HomeSummary }
-    expect(data.sources.map((source) => source.kind)).toEqual(['webhook', 'poller', 'thread', 'thread', 'desk'])
+    expect(data.sources.map((source) => source.kind)).toEqual([
+      'webhook',
+      'poller',
+      ...GENERIC.map(() => 'thread'),
+      'desk',
+    ])
+  })
+})
+
+describe('thread titles on Home (THR-17)', () => {
+  it("names Gmail threads and WhatsApp groups for the user's own read, never a direct chat", async () => {
+    const { data } = (await (await sendRaw('GET', '?zone=UTC')).json()) as { data: HomeSummary }
+    expect(named(data.sources)).toEqual([
+      ['Gmail thread', 'Quarterly plan'],
+      ['Gmail thread', 'Quarterly plan'],
+      ['#builds thread', null],
+      ['WhatsApp group', 'Book club'],
+      ['WhatsApp chat', null],
+    ])
+    const mail = data.sources.filter((source) => source.service === 'gmail').map((source) => source.id)
+    expect(new Set(mail).size).toBe(2)
+    expect(JSON.stringify(data.sources)).not.toContain('Dana')
+  })
+
+  it('keeps the generic names for the EA, an agent, a mod and a read outside any request', async () => {
+    const generic = GENERIC.map((name) => [name, null])
+    const ea = (await (await sendRaw('GET', '?zone=UTC', undefined, EA_AUTH)).json()) as { data: HomeSummary }
+    expect(named(ea.data.sources)).toEqual(generic)
+    expect(named(await homeSourceList(NOW))).toEqual(generic)
+    expect(named(await asMod({ id: 'some-mod', grants: [] }, async () => homeSourceList(NOW)))).toEqual(generic)
+    const tool = SETI_TOOLS.find((entry) => entry.name === 'seti_overview') ?? expect.fail('No seti_overview')
+    const result = await callSetiTool(tool, 'src-a', { metrics: true })
+    const text = result.content.map((block) => block.text).join('')
+    expect(result.isError).not.toBe(true)
+    expect(named((JSON.parse(text) as HomeSummary).sources)).toEqual(generic)
+    for (const name of ['Quarterly plan', 'Book club', 'Dana']) {
+      expect(JSON.stringify(ea.data)).not.toContain(name)
+      expect(text).not.toContain(name)
+    }
   })
 })
 

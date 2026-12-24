@@ -23,9 +23,15 @@ export async function learnSentTitle(taskId: string, sent: SentMessage): Promise
   }
 }
 
-/** Whether the request may read an agent's thread titles: not a mod, device or other agent. */
-function readsTitles(taskId: string): boolean {
+/**
+ * Whether the request may read thread titles: of one agent's follows, anyone but a mod, a device
+ * or another agent; of every agent's (`null`, as on Home), only the user's own read.
+ */
+function readsTitles(taskId: string | null): boolean {
   const source = currentRequestSource()
+  if (taskId === null) {
+    return source?.via === 'session' || source?.via === 'local' || source?.via === 'public'
+  }
   if (source?.via === 'agent') {
     return source.taskId === taskId
   }
@@ -55,6 +61,20 @@ export async function withTitles<T extends Titled>(
 ): Promise<(T & { title: string | null })[]> {
   const found = readsTitles(taskId) ? await titlesOf(rows) : []
   return rows.map((row, index) => ({ ...row, title: found[index] ?? null }))
+}
+
+/** Whether a title names a place rather than a person: not a WhatsApp direct chat. */
+const namesPlace = (row: Titled) => row.service !== 'whatsapp' || row.channel.endsWith('@g.us')
+
+/**
+ * Titles of every agent's followed Gmail threads and WhatsApp groups, for the user's own read of
+ * Home; null for any other reader and for a direct chat, whose name is a person's.
+ */
+export async function placeTitles(rows: readonly Titled[]): Promise<(string | null)[]> {
+  const places = readsTitles(null) ? rows.filter(namesPlace) : []
+  const found = await titlesOf(places)
+  const titles = new Map(places.map((row, index) => [row, found[index] ?? null]))
+  return rows.map((row) => titles.get(row) ?? null)
 }
 
 /** A thread's title for the following agent's own turn, which the stored update never holds. */

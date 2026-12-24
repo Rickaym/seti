@@ -3663,7 +3663,10 @@ connections to one; NET-5 says how its reach shows that.
   Titles reach only these readers. The agent's list shows the title in place of the generic name,
   with the kind (Gmail, WhatsApp group, WhatsApp chat) as a small label beside it and the whole
   title with the ids in the row's tooltip; the user and the EA read it there, the EA in its
-  `get_task` lines for the agent asked about. The agent that follows the thread reads it in its
+  `get_task` lines for the agent asked about. Home's graph (API-30) names a followed Gmail thread
+  or WhatsApp group by its title for the user's own read of `GET /api/home` alone; a direct chat
+  stays `WhatsApp chat` there, and the EA's `seti_overview`, agents' Seti tools, mods and paired
+  devices read every source by its generic name. The agent that follows the thread reads it in its
   own `get_task` and as `thread_name` on each update from that thread in its turn, so its runtime
   session holds it. The user's transcript names the thread of such an update by the title, as in
   `Dana replied in the WhatsApp group "Team lunch"`, read from the follow when the card is shown.
@@ -6067,8 +6070,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   colour while the source reached that agent in the last five minutes. A channel only the EA
   takes gets no node. A source's card names its kind, the agents it wakes, when it last fired
   and how often in the last 24 hours, and opening it goes to the channel on the Channels page or
-  to the agent a thread or desk wakes. `GET /api/home` carries these sources as names and counts
-  only: no message text, sender, address or number.
+  to the agent a thread or desk wakes. A followed Gmail thread's node reads by its subject and a
+  WhatsApp group's by its name (THR-17), with the kind as the icon and the line under the card's
+  heading, which shows two lines and the whole name in its tooltip; a direct chat stays
+  `WhatsApp chat`, and a thread without a known title keeps its generic name. Two threads with
+  one subject stay two nodes. `GET /api/home` carries these sources as names and counts only: no message text,
+  sender, address or number, and a title only for the user's own read.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files
