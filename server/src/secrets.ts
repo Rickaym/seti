@@ -3,7 +3,7 @@ import {
   githubSecretNames,
   SECRET_NAMES,
   type GitHubOwnerToken,
-  type ProfileGitHub,
+  type GitHubTokensStatus,
   type SecretName,
   type SecretSource,
   type SecretStatus,
@@ -85,14 +85,17 @@ export const sealedSecrets = {
     secretRows.putIfAbsent(name, storeBox().seal(value, context(name)), 'settings', now()),
 }
 
-/** A profile's GitHub tokens: its default one and one per owner, set and cleared by owner name. */
+/**
+ * A profile's GitHub sign-in: its default token, one token per owner, set and cleared by owner
+ * name, and its GitHub App as one sealed JSON row.
+ */
 export function githubTokens(profileId: string) {
   const names = githubSecretNames(profileId)
   const put = async (name: StoredSecretName, value: string) =>
     secretRows.put({ name, sealed: storeBox().seal(value, context(name)), source: 'settings', at: now() })
   return {
     names,
-    status: async (): Promise<ProfileGitHub> => {
+    status: async (): Promise<GitHubTokensStatus> => {
       const row = await secretRows.get(names.token)
       const owners = (await secretRows.withPrefix(names.ownerPrefix)).map((owner) => ({
         owner: owner.name.slice(names.ownerPrefix.length),
@@ -113,14 +116,28 @@ export function githubTokens(profileId: string) {
       return { owner: owner.toLowerCase(), source: row.source, updated_at: row.updated_at }
     },
     clearOwner: async (owner: string): Promise<boolean> => secretRows.delete(names.owner(owner)),
-    /** Removes every GitHub token of a deleted profile. */
+    /** The GitHub App's row, holding `{ client_id, private_key }` sealed. */
+    app: {
+      row: async (): Promise<SecretRecord | undefined> => secretRows.get(names.app),
+      open: async (): Promise<string | null> => secret(names.app),
+      put: async (json: string): Promise<void> => {
+        await put(names.app, json)
+      },
+      clear: async (): Promise<boolean> => secretRows.delete(names.app),
+    },
+    /** Removes every GitHub token and the GitHub App of a deleted profile. */
     clearAll: async (): Promise<void> => {
       await secretRows.delete(names.token)
       await secretRows.deleteWithPrefix(names.ownerPrefix)
+      await secretRows.delete(names.app)
     },
-    /** Changes when a token is set or cleared, so sessions started with an older one restart. */
+    /** Changes when a token or the App is set or cleared, so sessions started before restart. */
     stamp: async (): Promise<string | null> => {
-      const rows = [await secretRows.get(names.token), ...(await secretRows.withPrefix(names.ownerPrefix))]
+      const rows = [
+        await secretRows.get(names.token),
+        await secretRows.get(names.app),
+        ...(await secretRows.withPrefix(names.ownerPrefix)),
+      ]
       const stamps = rows.flatMap((row) => (row === undefined ? [] : [`${row.name}@${row.updated_at}`]))
       return stamps.length === 0 ? null : stamps.toSorted((a, b) => a.localeCompare(b, 'en')).join(',')
     },

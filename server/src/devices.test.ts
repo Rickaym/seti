@@ -302,6 +302,20 @@ describe('device proofs', () => {
     expect(await credentialAccess.all('default')).toEqual([])
   })
 
+  it("never sets, clears or tests a credential's GitHub App, even with a valid proof", async () => {
+    const phone = await pair()
+    const body = { client_id: 'Iv1.0123abcd', private_key: 'not a key' }
+    for (const [route, sent] of [
+      ['PUT /api/credentials/profiles/default/github-app', body],
+      ['DELETE /api/credentials/profiles/default/github-app', undefined],
+      ['POST /api/credentials/profiles/default/github-app/test', undefined],
+    ] as const) {
+      const [method = 'POST', path = '/'] = route.split(' ')
+      const headers = await proof(phone, { htm: method, htu: `${ORIGIN}${path}` })
+      expect((await call(app, route, { ...PUBLIC, ...headers, origin: ORIGIN }, sent)).status, route).toBe(403)
+    }
+  })
+
   it('never answers a held call, even naming a question the user said yes to the EA', async () => {
     const phone = await pair()
     const path = '/api/tasks/any/permission-requests/5e1f00d5-0000-4000-8000-00000000000a'

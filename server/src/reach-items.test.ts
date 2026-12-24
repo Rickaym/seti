@@ -58,7 +58,7 @@ const ACCESS: TaskAccessView = {
   hosts: [],
   docker: { on: false, unavailable: null, holders: [], stopped: null },
   aws: { state: 'off', role: 'arn:aws:iam::123456789012:role/ops', region: 'eu-central-1' },
-  github: { state: 'set', default: true, owners: [] },
+  github: { state: 'set', default: true, owners: [], app: false },
 }
 
 interface Fixture {

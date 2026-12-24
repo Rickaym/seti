@@ -29,6 +29,9 @@ export type SecretSource = 'settings' | 'import'
 /** The Default profile's GitHub token, under the name it had before credential profiles. */
 export const DEFAULT_GITHUB_TOKEN = 'github_agent_token'
 
+/** The Default profile's GitHub App: its client id and private key as JSON. */
+export const DEFAULT_GITHUB_APP = 'github_app'
+
 /** Fine-grained GitHub tokens reach one resource owner each, so agents can hold one per owner. */
 export const GITHUB_OWNER_TOKEN_PREFIX = 'github_agent_token:'
 export type GitHubOwnerSecretName = `${typeof GITHUB_OWNER_TOKEN_PREFIX}${string}`
@@ -36,17 +39,28 @@ export type GitHubOwnerSecretName = `${typeof GITHUB_OWNER_TOKEN_PREFIX}${string
 /** GitHub tokens of a credential profile other than Default. */
 export type ProfileSecretName = `profile:${string}`
 
-/** Where a profile keeps its GitHub tokens; Default keeps the names they had before profiles. */
+/** Where a profile keeps its GitHub sign-in; Default keeps the names they had before profiles. */
 export function githubSecretNames(profileId: string): {
   token: typeof DEFAULT_GITHUB_TOKEN | ProfileSecretName
   ownerPrefix: string
   owner: (owner: string) => GitHubOwnerSecretName | ProfileSecretName
+  app: typeof DEFAULT_GITHUB_APP | ProfileSecretName
 } {
   if (profileId === 'default') {
-    return { token: DEFAULT_GITHUB_TOKEN, ownerPrefix: GITHUB_OWNER_TOKEN_PREFIX, owner: githubOwnerSecret }
+    return {
+      token: DEFAULT_GITHUB_TOKEN,
+      ownerPrefix: GITHUB_OWNER_TOKEN_PREFIX,
+      owner: githubOwnerSecret,
+      app: DEFAULT_GITHUB_APP,
+    }
   }
   const token: ProfileSecretName = `profile:${profileId}:github_agent_token`
-  return { token, ownerPrefix: `${token}:`, owner: (owner) => `${token}:${owner.toLowerCase()}` }
+  return {
+    token,
+    ownerPrefix: `${token}:`,
+    owner: (owner) => `${token}:${owner.toLowerCase()}`,
+    app: `profile:${profileId}:github_app`,
+  }
 }
 
 /** Private keys of Seti's ssh-agent, by key id. */
@@ -84,6 +98,7 @@ export type StoredSecretName =
   | typeof EA_PROVIDER_KEY_SECRET
   | typeof SEARCH_EMBEDDER_KEY_SECRET
   | typeof DEFAULT_GITHUB_TOKEN
+  | typeof DEFAULT_GITHUB_APP
   | GitHubOwnerSecretName
   | SshKeySecretName
   | SshPasswordSecretName

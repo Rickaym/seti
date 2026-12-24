@@ -10,6 +10,7 @@ import {
 } from '@seti/shared'
 import { SETI_HOME } from './config.js'
 import { errorText } from './error-text.js'
+import { appTokenFor, appTokenPicked, noteOwner, type AppAnswer } from './github-app-sign-in.js'
 import { githubTokens, secret, secrets } from './secrets.js'
 
 /** The env file that held the agent token before the secret store; imported once at startup. */
@@ -43,7 +44,7 @@ export async function importAgentTokenFile(file: string = LEGACY_AGENT_TOKEN_FIL
   }
 }
 
-/** Changes when a profile's GitHub token is set or cleared, so its sessions restart. */
+/** Changes when a profile's GitHub token or App is set or cleared, so its sessions restart. */
 export const agentTokenStamp = async (profileId: string = DEFAULT_PROFILE_ID) => githubTokens(profileId).stamp()
 
 async function openToken(name: StoredSecretName): Promise<string | null> {
@@ -58,18 +59,53 @@ async function openToken(name: StoredSecretName): Promise<string | null> {
 /** Whose GitHub token covers requests naming no owner: an older agent's first repo's, else none. */
 export const tokenOwner = (task: Pick<Task, 'repos'>) => task.repos[0]?.slug.split('/')[0] ?? null
 
-/**
- * The fine-grained token the egress proxy puts on sandboxed agents' GitHub requests, never the gh
- * login's: the profile's token for the owner when it has one, else its default; null when neither
- * opens. A profile never falls back to another profile's tokens.
- */
-export async function agentToken(profileId: string, owner: string | null = null): Promise<string | null> {
-  const { names } = githubTokens(profileId)
-  const own = owner !== null && isGitHubOwner(owner) ? await openToken(names.owner(owner)) : null
-  return own ?? openToken(names.token)
+/** How a GitHub request may use the credential's App. */
+export interface AgentTokenOptions {
+  /** Whether the request itself names the owner; one Seti guessed never uses the App. */
+  named?: boolean
+  /** An owner-less GraphQL or search request, which the App may sign through one installation. */
+  pick?: boolean
+  /** The asking agent, whose latest owner breaks a tie between installations. */
+  taskId?: string
 }
 
-/** Whether the Default profile has a GitHub token; one that will not open still counts as set. */
+async function viaApp(profileId: string, owner: string | null, options: AgentTokenOptions): Promise<AppAnswer> {
+  if (owner !== null && options.named === true) {
+    return appTokenFor(profileId, owner, options.taskId)
+  }
+  return options.pick === true ? appTokenPicked(profileId, options.taskId) : 'none'
+}
+
+/**
+ * The sign-in the egress proxy puts on sandboxed agents' GitHub requests, never the gh login's:
+ * the profile's token for the owner, else its GitHub App's installation token when the App is
+ * installed on the owner the request names (or, for owner-less GraphQL and search, on the owner
+ * it picks), else its default token; null when none opens. A failure of the App other than "not
+ * installed" gives null, never the default token. A profile never falls back to another profile's
+ * sign-in.
+ */
+export async function agentToken(
+  profileId: string,
+  owner: string | null = null,
+  options: AgentTokenOptions = { named: owner !== null },
+): Promise<string | null> {
+  const { names } = githubTokens(profileId)
+  const valid = owner !== null && isGitHubOwner(owner) ? owner : null
+  const own = valid === null ? null : await openToken(names.owner(valid))
+  if (own !== null) {
+    if (options.named === true && options.taskId !== undefined && valid !== null) {
+      await noteOwner(profileId, valid, options.taskId)
+    }
+    return own
+  }
+  const app = await viaApp(profileId, valid, options)
+  if (app === 'refused') {
+    return null
+  }
+  return app === 'none' ? openToken(names.token) : app.token
+}
+
+/** Whether the Default profile has a GitHub token or App; one that will not open still counts. */
 export async function githubTokenMode(): Promise<GitHubTokenMode> {
   return (await agentTokenStamp()) === null ? 'none' : 'agent'
 }

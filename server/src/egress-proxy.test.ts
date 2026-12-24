@@ -16,6 +16,7 @@ import type { EgressAws } from './egress-aws.js'
 import { connectionRule, mcpLoginRules } from './egress-connections.js'
 import {
   ANTHROPIC_HOST,
+  builtinCredential,
   connectorOf,
   directAddress,
   githubOwnerOf,
@@ -341,6 +342,34 @@ describe('githubOwnerOf', () => {
     }
     expect(githubOwnerOf('github.com', '/-bad-/repo.git')).toBeNull()
     expect(githubOwnerOf('api.github.com', '/repos/a--b/x')).toBeNull()
+  })
+})
+
+describe('the GitHub sign-in a request asks for', () => {
+  it('lets owner-less GraphQL and search pick an App installation, and never user requests', async () => {
+    const asked: [string | null, boolean][] = []
+    const credentials: EgressCredentials = {
+      claude: async () => Promise.resolve(null),
+      github: async (owner, pick) => {
+        asked.push([owner, pick === true])
+        return Promise.resolve(null)
+      },
+      connector: async () => Promise.resolve(null),
+    }
+    const paths = ['/graphql', '/search/issues?q=x', '/user', '/user/repos', '/notifications', '/repos/Octocat/x']
+    for (const requestPath of paths) {
+      await builtinCredential(credentials, 'api.github.com', requestPath)
+    }
+    await builtinCredential(credentials, 'github.com', '/graphql')
+    expect(asked).toEqual([
+      [null, true],
+      [null, true],
+      [null, false],
+      [null, false],
+      [null, false],
+      ['octocat', false],
+      ['graphql', false],
+    ])
   })
 })
 

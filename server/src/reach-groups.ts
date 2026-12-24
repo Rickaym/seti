@@ -205,7 +205,11 @@ function githubItem(facts: ReachFacts): ReachItem {
       return reachItem({
         ...base,
         state: 'on',
-        detail: [...(github.default ? ['every owner'] : []), ...github.owners].join(', '),
+        detail: [
+          ...(github.default ? ['every owner'] : []),
+          ...github.owners,
+          ...(github.app ? ['GitHub App'] : []),
+        ].join(', '),
         used: facts.routeUse.get('github') ?? null,
       })
   }

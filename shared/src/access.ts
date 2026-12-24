@@ -83,8 +83,9 @@ export type AwsOutcome =
   | { state: 'no_role'; profile: string }
   | { state: 'host'; host_role: string | null }
 
-/** What the agent's GitHub calls carry: its set's tokens, none, or this machine's own login. */
-export type GitHubOutcome = { state: 'set'; default: boolean; owners: string[] } | { state: 'none' } | { state: 'host' }
+/** What the agent's GitHub calls carry: its set's tokens or App, none, or this machine's login. */
+export type GitHubOutcome =
+  { state: 'set'; default: boolean; owners: string[]; app: boolean } | { state: 'none' } | { state: 'host' }
 
 /** The agent's AWS in one line, the same in its settings, its task.md and the EA's view. */
 export function awsOutcomeLine(aws: AwsOutcome): string {

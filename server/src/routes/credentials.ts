@@ -3,6 +3,7 @@ import {
   accessSaveInput,
   credentialHostInput,
   credentialHostParams,
+  githubAppInput,
   githubOwnerName,
   profileAwsInput,
   profileInput,
@@ -23,8 +24,10 @@ import {
   setProfileAccess,
   setProfileAws,
   setProfileGitHub,
+  setProfileGitHubApp,
   setProfileHost,
   setProfileSshHost,
+  testProfileGitHubApp,
 } from '../credential-profiles.js'
 import { notEa } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
@@ -70,6 +73,15 @@ export const credentialRoutes = new Hono()
   )
   .delete('/profiles/:id/github/:owner', async (c) =>
     ok(c, await setProfileGitHub(c.req.param('id'), ownerOf(c), null)),
+  )
+  .put('/profiles/:id/github-app', validId, validJson(githubAppInput), async (c) =>
+    ok(c, await setProfileGitHubApp(c.req.valid('param').id, c.req.valid('json'))),
+  )
+  .delete('/profiles/:id/github-app', validId, async (c) =>
+    ok(c, await setProfileGitHubApp(c.req.valid('param').id, null)),
+  )
+  .post('/profiles/:id/github-app/test', validId, async (c) =>
+    ok(c, await testProfileGitHubApp(c.req.valid('param').id)),
   )
   .put('/profiles/:id/access', validId, validJson(taskAccessInput), async (c) =>
     ok(c, await setProfileAccess(c.req.valid('param').id, c.req.valid('json'))),

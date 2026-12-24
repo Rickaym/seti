@@ -31,7 +31,7 @@ async function rules() {
 }
 
 async function credentials() {
-  const { profiles } = await credentialsOverview()
+  const { profiles } = await credentialsOverview(false)
   const tokens = await secrets.list()
   return {
     credentials: Object.fromEntries(

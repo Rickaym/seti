@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { AccessKind } from './access.js'
 import { awsSettingsInput, type AwsSettings } from './aws.js'
 import type { ProfileConnection } from './connections.js'
+import type { ProfileGitHubApp } from './github-app.js'
 import { domainEntry } from './sandbox.js'
 import type { GitHubOwnerToken, SecretSource } from './secrets.js'
 
@@ -20,10 +21,16 @@ export type ProfileInput = z.infer<typeof profileInput>
 
 export const profileParams = z.object({ id: z.string().min(1).max(64) })
 
-export interface ProfileGitHub {
+/** A credential's GitHub tokens: the default one and one per owner, never a value. */
+export interface GitHubTokensStatus {
   /** The token for requests that name no owner or an owner without its own. */
   default: { configured: boolean; source: SecretSource | null; updated_at: string | null }
   owners: GitHubOwnerToken[]
+}
+
+/** How a credential signs agents in to GitHub: its tokens, and its GitHub App when it has one. */
+export interface ProfileGitHub extends GitHubTokensStatus {
+  app: ProfileGitHubApp | null
 }
 
 export interface ProfileAgent {

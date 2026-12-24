@@ -246,14 +246,15 @@ const askSchemas = {
   'hook.compact': { ask: z.object({}), answer: z.object({ instructions: z.string().nullable() }) },
   /**
    * A credential the agent's egress proxy puts on a request: the Claude token of the login its
-   * session started on, the GitHub token for an owner, the claude.ai connectors token, or the
-   * host's sign-in to the MCP server at a URL.
+   * session started on, the GitHub sign-in for an owner (`pick` for an owner-less GraphQL or
+   * search request a GitHub App may sign), the claude.ai connectors token, or the host's sign-in
+   * to the MCP server at a URL.
    */
   'secret.mint': {
     ask: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('codex'), login: z.uuid() }),
       z.object({ kind: z.literal('claude'), login: z.string().nullable() }),
-      z.object({ kind: z.literal('github'), owner: z.string().nullable() }),
+      z.object({ kind: z.literal('github'), owner: z.string().nullable(), pick: z.boolean().optional() }),
       z.object({ kind: z.literal('connector'), login: z.string().nullish() }),
       z.object({ kind: z.literal('mcp'), url: z.url() }),
     ]),

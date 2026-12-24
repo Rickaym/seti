@@ -54,7 +54,8 @@ async function mint(
     }
     case 'github': {
       const task = await taskOf(taskId)
-      return agentToken(task.profile_id, ask.owner ?? tokenOwner(task))
+      const named = ask.owner !== null
+      return agentToken(task.profile_id, ask.owner ?? tokenOwner(task), { named, pick: ask.pick === true, taskId })
     }
   }
 }

@@ -7,6 +7,7 @@ import {
   type AwsSettings,
   type CredentialProfile,
   type CredentialsOverview,
+  type GitHubAppInput,
   type ProfileSummary,
   type TaskAccessInput,
 } from '@seti/shared'
@@ -15,6 +16,7 @@ import { audit } from './audit.js'
 import { awsHostRole } from './aws-credentials.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { clearApp, profileGitHub, storeApp, testApp } from './github-app-sign-in.js'
 import { HttpError } from './http.js'
 import { watchToolChanges } from './inherited-tools.js'
 import { connectionsNow } from './live-connections.js'
@@ -38,9 +40,10 @@ async function requireProfile(id: string): Promise<ProfileRow> {
   return profile
 }
 
-async function view(profile: ProfileRow): Promise<CredentialProfile> {
+/** A credential as the API shows it; `refresh` lets a stale GitHub App sign in in the background. */
+async function view(profile: ProfileRow, refresh = true): Promise<CredentialProfile> {
   const [github, connections, agents, hosts, items, allowed] = await Promise.all([
-    githubTokens(profile.id).status(),
+    profileGitHub(profile.id, refresh),
     connectionRows.profileList(profile.id),
     profiles.agents(profile.id),
     profileSshHosts(profile.id),
@@ -51,10 +54,12 @@ async function view(profile: ProfileRow): Promise<CredentialProfile> {
   return { ...profile, builtin: isDefault(profile.id), github, connections, agents, ssh_hosts: hosts, access }
 }
 
-export async function credentialsOverview(): Promise<CredentialsOverview> {
+/** Every credential; the settings document passes false for `refresh`, never signing in to GitHub. */
+export async function credentialsOverview(refresh = true): Promise<CredentialsOverview> {
   const list = await profiles.list()
   const region = list.find((profile) => isDefault(profile.id))?.aws.region ?? AWS_SETTINGS_DEFAULT.region
-  return { profiles: await Promise.all(list.map(view)), host_role: await awsHostRole(region) }
+  const shown = await Promise.all(list.map(async (profile) => view(profile, refresh)))
+  return { profiles: shown, host_role: await awsHostRole(region) }
 }
 
 async function profileView(id: string): Promise<CredentialProfile> {
@@ -121,7 +126,7 @@ export async function renameProfile(id: string, name: string): Promise<Credentia
   return profileView(id)
 }
 
-/** Deletes a profile; its tasks fall back to Default and its GitHub tokens go with it. */
+/** Deletes a profile; its tasks fall back to Default and its GitHub tokens and App go with it. */
 export async function deleteProfile(id: string): Promise<void> {
   const profile = await requireProfile(id)
   if (isDefault(id)) {
@@ -131,6 +136,7 @@ export async function deleteProfile(id: string): Promise<void> {
   const hosts = await profileSshHosts(id)
   const refresh = await watchToolChanges({ profile: id }, enabledMcp, enabledPlugins)
   await profiles.remove(id)
+  await clearApp(id)
   await githubTokens(id).clearAll()
   for (const agent of agents) {
     const task = await tasks.get(agent.id)
@@ -200,6 +206,46 @@ export async function setProfileGitHub(
     detail: { profile: profile.name, name: 'github_agent_token', owner },
   })
   return profileView(id)
+}
+
+const APP_WHAT = "change a credential's GitHub App"
+
+/** Sets or clears a credential's GitHub App; GitHub must accept the key before it is stored. */
+export async function setProfileGitHubApp(id: string, input: GitHubAppInput | null): Promise<CredentialProfile> {
+  refuseDelegates(APP_WHAT)
+  const profile = await requireProfile(id)
+  let clientId: string | null
+  if (input === null) {
+    const cleared = await clearApp(id)
+    if (!cleared.removed) {
+      return view(profile)
+    }
+    clientId = cleared.clientId
+  } else {
+    await storeApp(id, input)
+    clientId = input.client_id
+  }
+  await profiles.touch(id)
+  const app = clientId === null ? 'the GitHub App' : `the GitHub App ${clientId}`
+  await audit.record({
+    actor: 'user',
+    kind: input === null ? 'system.secret_cleared' : 'system.secret_set',
+    subject_type: 'credential_profile',
+    subject_id: id,
+    summary: `${input === null ? 'Cleared' : 'Set'} ${app} of the credential ${profile.name}`,
+    detail: { profile: profile.name, name: 'github_app', client_id: clientId },
+  })
+  return profileView(id)
+}
+
+/** Signs in as the credential's App again and shows what GitHub said, or why it refused. */
+export async function testProfileGitHubApp(id: string): Promise<CredentialProfile> {
+  refuseDelegates(APP_WHAT)
+  const profile = await requireProfile(id)
+  if (!(await testApp(id))) {
+    throw new HttpError(404, `The credential ${profile.name} has no GitHub App`)
+  }
+  return view(profile)
 }
 
 const KIND_NAME: Record<AccessKind, string> = {
