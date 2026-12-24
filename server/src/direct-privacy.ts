@@ -29,8 +29,7 @@ export function transcriptReader(): TranscriptReader {
   return source?.via === 'agent' ? { kind: 'task', taskId: source.taskId } : { kind: 'user' }
 }
 
-/** Seti tools that send a direct message whenever `to` is set. */
-const DIRECT_TOOLS = new Set(['mcp__seti__post_team_chat', 'mcp__seti__message_worker'])
+const POST_TOOL = 'mcp__seti__post_team_chat'
 const DIRECT_LINE = /^direct:? +@([a-z0-9][a-z0-9-]*)/im
 const DIRECT_HEADING = /### \d+ [^\n]*, direct to /
 /** How seti tools that read the group chat mark a direct message in what they return. */
@@ -118,7 +117,7 @@ function blockOther(block: Block): Other {
     return null
   }
   const to = typeof block.input.to === 'string' ? block.input.to.trim().replace(/^@/, '').toLowerCase() : ''
-  if (block.name !== undefined && DIRECT_TOOLS.has(block.name) && to !== '') {
+  if (block.name === POST_TOOL && to !== '') {
     return to === 'ea' ? { kind: 'ea' } : { kind: 'handle', handle: to }
   }
   const handle = DIRECT_LINE.exec(Object.values(block.input).map(textOf).join('\n'))?.[1]?.toLowerCase()

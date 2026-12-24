@@ -3747,7 +3747,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: an agent that sees another is busy or waits on the user can wait for its turn to end
   instead of messaging it.
 - CHAT-19: An agent MAY attach `cite`, an excerpt of 2 to 300 characters, to a direct message to
-  another agent (`post_team_chat` with `to`, or `message_worker`), to show it words the user gave
+  another agent (`post_team_chat` with `to`, which a worker and its lead also have at Self), to show it words the user gave
   the citing agent. Seti matches the excerpt, with hidden characters removed and whitespace and
   case folded, against the citing agent's own newest 200 messages from the user and 100 answers
   the user gave its questions, never anyone else's rows. A message counts only when the user typed
@@ -3807,8 +3807,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   any access. Each delivered one is audited as `team.user_words_shown` with the message id, both
   agents, the source kind and id, when the user said it, its length and the later count when
   cited, never the words. The receipt is part of the direct message (CHAT-6): no reader but the
-  user and the recipient gets it from a transcript, the citing agent included, and a
-  `message_worker` call is hidden like a `post_team_chat` with `to`. `read_team_chat` gives each
+  user and the recipient gets it from a transcript, the citing agent included. `read_team_chat` gives each
   direct message's receipt number and contains frame tags in each message's text. The EA cannot
   cite: its posts already speak for the user, and words it relayed never become a receipt. The
   guarantee rests on who can write a prompt row without `from`: the holder of the user's token

@@ -179,12 +179,9 @@ async function levelContext(task: Task): Promise<string | null> {
   return task.delegated_by === null ? SELF_LEADING[await leadingOf(task)] : WORKER_SELF
 }
 
-/** Seti tools that send another agent a direct message, which can carry a receipt. */
-const SENDS_DIRECT = new Set(['post_team_chat', 'message_worker'])
-
 /** What every agent hears of receipts, and how to cite when it can send a direct message. */
 async function receiptContext(task: Task): Promise<string> {
-  const cites = toolsForAgent(task, await leadingOf(task)).some((entry) => SENDS_DIRECT.has(entry.name))
+  const cites = toolsForAgent(task, await leadingOf(task)).some((entry) => entry.name === 'post_team_chat')
   return cites ? `${RECEIPT_RULE} ${CITE_HINT}` : RECEIPT_RULE
 }
 

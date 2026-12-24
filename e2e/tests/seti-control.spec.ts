@@ -41,7 +41,7 @@ test('Seti control is Self by default; set to Full, the agent lists agents and m
   const seti = page.getByRole('list', { name: 'Access' }).getByRole('listitem').filter({ hasText: 'Seti' })
   await expect(seti).toContainText('Seti Self')
 
-  await send(request, caller.id, setiPrompt('read_team_chat'))
+  await send(request, caller.id, setiPrompt('find_in_team_chat', { query: 'hello' }))
   await expect(transcript(page)).toContainText(NO_SETI_TOOLS)
   await send(request, caller.id, setiPrompt('set_agent_color', { color: 'teal' }))
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${caller.id}`)).color).toBe('#3baca6')
