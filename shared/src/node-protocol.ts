@@ -171,6 +171,15 @@ const toolCall = z.object({ tool: z.string(), input: z.record(z.string(), z.unkn
 /** A call a hook holds, with the runtime's id of it where the hook gives one. */
 const heldCall = toolCall.extend({ id: z.string().optional() })
 
+const OUTPUT_TEXT_CHARS = 4 * 1024 * 1024
+const OUTPUT_TOTAL_CHARS = 16 * 1024 * 1024
+
+/** The texts of one tool result, capped in number and size. */
+const outputTexts = z
+  .array(z.string().max(OUTPUT_TEXT_CHARS))
+  .max(64)
+  .refine((texts) => texts.reduce((sum, text) => sum + text.length, 0) <= OUTPUT_TOTAL_CHARS, 'Too much output')
+
 const askSchemas = {
   /** Records the prompt row of a message going out, or queued when a turn runs. */
   'prompt.open': {
@@ -364,6 +373,18 @@ const askSchemas = {
       call_id: z.string().max(200).exactOptional(),
     }),
     answer: z.object({ result: z.unknown() }),
+  },
+  /**
+   * Tool output the agent's model is about to read, scrubbed where the agent's Scrub output is on:
+   * the shape rules and the exact values its credential reaches, which never leave the control
+   * plane. With the switch off the texts come back as sent. Findings hold kinds and counts only.
+   */
+  'output.scrub': {
+    ask: z.object({ texts: outputTexts }),
+    answer: z.object({
+      texts: z.array(z.string()),
+      findings: z.array(z.object({ kind: z.string(), count: z.int().positive() })),
+    }),
   },
 }
 export type NodeAskType = keyof typeof askSchemas

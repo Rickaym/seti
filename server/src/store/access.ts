@@ -42,3 +42,20 @@ export const taskAccess = {
       ON CONFLICT (task_id, kind, item) DO UPDATE SET enabled = excluded.enabled`
   },
 }
+
+/** The agent's Scrub output switch, kept as a task_access row of its own kind; no row is off. */
+export const taskOutputScrub = {
+  get: async (taskId: string): Promise<boolean> => {
+    const [row] = await sql<{ enabled: boolean }[]>`SELECT enabled FROM task_access
+      WHERE task_id = ${taskId} AND kind = 'output' AND item = 'scrub'`
+    return row?.enabled === true
+  },
+  set: async (taskId: string, on: boolean): Promise<void> => {
+    if (!on) {
+      await sql`DELETE FROM task_access WHERE task_id = ${taskId} AND kind = 'output' AND item = 'scrub'`
+      return
+    }
+    await sql`INSERT INTO task_access (task_id, kind, item, enabled) VALUES (${taskId}, 'output', 'scrub', true)
+      ON CONFLICT (task_id, kind, item) DO UPDATE SET enabled = true`
+  },
+}

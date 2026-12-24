@@ -1647,6 +1647,30 @@ Redaction is a second line of defence. A session or key an agent printed has alr
 agent and its model provider, so revoke it (sign the session out, rotate the key) even when Seti
 shows `[redacted]`.
 
+Transcript rows also have the exact secret values the agent's credential reaches replaced with
+`[redacted]`: its connections' values, the custom endpoint's key, its GitHub tokens, and the
+tokens and AWS credentials Seti served its proxy in the last day.
+
+## Scrub output
+
+Scrub output is a switch in each agent's access, off by default. Only you turn it on; the EA,
+agents and mods are refused. While it is on, Seti hides secrets in tool output before the agent's
+model reads it, which matters most when that model runs on a server you host and log yourself.
+It covers the MCP results Seti relays to the agent: its own tools and the servers that run on the
+host. It hides values by their shape, as transcript
+redaction does, and by exact match with the values the agent's credential reaches and the values
+Seti served its proxy, also in base64, URL-encoded and JSON-escaped form. Values shorter than 8
+characters are left alone. Each hidden value reads `[hidden by Seti: <kind>]`, and placeholders
+such as `seti-secret-stripe-...` stay as they are. The values never leave the control plane: a
+session host sends the text there and gets the cleaned text back.
+
+Scrub output reduces accidental exposure, such as an agent running `cat .env` or `env`. It is not
+a boundary against a hostile agent. An agent can base64 a file, print it one character per line,
+compress it, or write a script whose output no rule knows, and an exact match misses a value that
+is split or re-encoded. The boundary stays what it was: no secrets in the sandbox, and values
+added by the proxy on their hosts only. It can also hide text the agent needs, which is why it
+starts off.
+
 ## What dreams keep out of memory
 
 A dream writes notes that every later session of the agent loads, so Seti keeps out of them what
@@ -1794,6 +1818,8 @@ keep and how long your messages run. Read the file before you share it; it is pl
 
 - Redaction knows secrets by shape and name, so a secret in a format it does not know reaches the
   transcript as printed.
+- Scrub output starts off, and when on it is damage reduction, not a boundary: an agent that wants
+  a secret can read it past the scrubber (Scrub output above).
 - systemd 255's user manager cannot decrypt credentials, so the key files are plain files the Seti
   user can read, and Seti does not encrypt the database. An unsandboxed agent runs as that user and
   can read them. Full-disk encryption is the control for data at rest.

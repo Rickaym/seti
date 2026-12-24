@@ -3201,6 +3201,28 @@ connections to one; NET-5 says how its reach shows that.
   the request gets no token, never the default token. A failure, without the key, the JWT or a
   token and cut to 300 characters, stays the App's last error until the same sign-in, owner list
   or owner works again; an owner the App is not installed on is not an error.
+- SEC-24: Scrub output is a switch per agent, off by default. Only the user turns it on or off;
+  the EA, agents' Seti tools and mods MUST be refused (403), and each change is audited as
+  `task.access_changed` without a value. The agent's settings document shows it among its security
+  settings, read-only. While it is off, the tool output the agent's model reads MUST pass through
+  unchanged.
+- SEC-25: While Scrub output is on, the control plane scrubs tool output before the agent's model
+  reads it: the credential shapes of SEC-19's shape set, then the exact values the agent's
+  credential reaches (its connections' stored values, the custom endpoint's key, its GitHub tokens)
+  and the values the control plane served its node (minted tokens, sign-ins, AWS credentials), each
+  also in its base64, URL-encoded and JSON-escaped forms. A value shorter than 8 characters is never
+  matched. Each hidden value becomes `[hidden by Seti: <kind>]`. A connection placeholder
+  (`seti-secret-<name>-<hex>`) MUST stay as it is. Matching MUST run in time linear in the output,
+  however many values the agent reaches.
+- SEC-26: The node asks for that scrub with `output.scrub` (at most 64 texts, 4 Mi characters each,
+  16 Mi in all). Values MUST NOT leave the control plane: the answer carries the scrubbed texts and
+  findings of kinds and counts, never a value. With the switch off the texts come back as sent with
+  no findings. The ask is not a value ask, so a remote node gets it too.
+- SEC-27: The result of every MCP call Seti relays to an agent, from Seti's own tool servers or a
+  server on the host (TOOL-15), is scrubbed by SEC-25 while the agent's Scrub output is on. Image
+  and audio data and resource blobs are not read.
+- SEC-28: Whatever the switch, a row the agent's runtime reports is stored with the exact values of
+  SEC-25 replaced by `[redacted]`, in addition to credential redaction.
 
 ## 9. Shared tools
 

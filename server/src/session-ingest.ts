@@ -26,6 +26,7 @@ import { forgetLimitSignals, noteLimitSignals } from './limit-signals.js'
 import { settleLimitEnd, turnStarted } from './limit-wait.js'
 import { reportMemoryEvent } from './memory-scope.js'
 import { serveNode } from './node-link.js'
+import { answerOutputScrub, redactKnownValues } from './output-scrub-task.js'
 import { outwardCalls } from './outward.js'
 import type { Alongside } from './pg.js'
 import { openPrompt } from './prompt-open.js'
@@ -99,7 +100,8 @@ async function withCost(taskId: string, m: ClaudeMessage): Promise<ClaudeMessage
   return cost === null ? m : withTurnCost(m, cost)
 }
 
-async function record(taskId: string, body: MessageBody, events: readonly RuntimeEvent[]): Promise<void> {
+async function record(taskId: string, raw: MessageBody, events: readonly RuntimeEvent[]): Promise<void> {
+  const body = { ...raw, payload: await redactKnownValues(taskId, raw.payload) } as MessageBody
   const outward = outwardCalls(events)
   noteLimitSignals(taskId, body)
   trackToolCalls(taskId, events)
@@ -243,6 +245,7 @@ serveNode({
   answer: {
     'prompt.open': async (taskId, ask) => openPrompt(taskId, ask, appendMessage),
     'session.lost': async (taskId, ask) => sessionLost(taskId, ask, appendMessage),
+    'output.scrub': answerOutputScrub,
     ...setupAnswers,
     ...turnAnswers,
     ...secretAnswers,

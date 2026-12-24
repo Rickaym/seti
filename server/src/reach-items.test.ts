@@ -57,6 +57,7 @@ const ACCESS: TaskAccessView = {
   workers: false,
   hosts: [],
   docker: { on: false, unavailable: null, holders: [], stopped: null },
+  scrub_output: false,
   aws: { state: 'off', role: 'arn:aws:iam::123456789012:role/ops', region: 'eu-central-1' },
   github: { state: 'set', default: true, owners: [], app: false },
 }

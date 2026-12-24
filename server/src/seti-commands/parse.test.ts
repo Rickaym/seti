@@ -64,6 +64,7 @@ function world(author: CommandAuthor = 'user', runtime: 'claude' | 'codex' = 'cl
       seti_control: 'self',
       workers: false,
       docker: { on: false, unavailable: null, holders: [], stopped: null },
+      scrub_output: false,
       hosts: ['api.example.com:443'],
       aws: { state: 'off', role: 'arn:aws:iam::1:role/r', region: 'eu-central-1' },
       github: { state: 'none' },

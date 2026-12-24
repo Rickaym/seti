@@ -3,6 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { NodeAnswer, NodeAsk, Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { callHostServer, closeHostServers, isHostServer, openHostServers } from './host-relay.js'
+import { scrubRelayedResult } from './output-scrub-task.js'
 import { refusal } from './relay-gate.js'
 import { CALL_ID_META, inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
 import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js'
@@ -88,12 +89,8 @@ async function servedAgain(taskId: string): Promise<Map<string, Client> | undefi
   return served.get(taskId)
 }
 
-/**
- * Runs a tool of the task's process as the agent; a server it was never handed is refused. Seti
- * decides every call on the arguments it runs with before any server sees it: a server on the
- * host in its relay, its own servers here.
- */
-export async function callSessionTool(
+/** Runs one relayed call, decided first: a server on the host in its relay, Seti's own here. */
+async function relayCall(
   taskId: string,
   call: NodeAsk<'tool.call'>,
   signal: AbortSignal,
@@ -116,4 +113,18 @@ export async function callSessionTool(
   const args = verdict.input ?? call.args
   const meta = call.call_id === undefined ? {} : { _meta: { [CALL_ID_META]: call.call_id } }
   return { result: await client.callTool({ name: call.tool, arguments: args, ...meta }, undefined, options) }
+}
+
+/**
+ * Runs a tool of the task's process as the agent; a server it was never handed is refused. Seti
+ * decides every call on the arguments it runs with before any server sees it, and the result is
+ * scrubbed while the agent's Scrub output is on.
+ */
+export async function callSessionTool(
+  taskId: string,
+  call: NodeAsk<'tool.call'>,
+  signal: AbortSignal,
+): Promise<NodeAnswer<'tool.call'>> {
+  const { result } = await relayCall(taskId, call, signal)
+  return { result: await scrubRelayedResult(taskId, result) }
 }
