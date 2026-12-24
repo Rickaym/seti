@@ -40,7 +40,8 @@ import { webhooks } from '../channels/service.js'
 import { HOOK_ID } from '../channels/signature.js'
 import { channelSources } from '../channels/source-info.js'
 import { subscriptions } from '../channels/subscriptions.js'
-import { fromEa, notEa, refuseEa } from '../ea-guard.js'
+import { fromEa, notEa, refuseEa, userOnly } from '../ea-guard.js'
+import { checkMailThreading, MAIL_CHECK } from '../gmail/readiness.js'
 import { ok, valid, validJson } from '../http.js'
 import { slackNames } from '../store/slack-names.js'
 import { threadFollows } from '../store/threads.js'
@@ -67,6 +68,7 @@ export const channelRoutes = new Hono()
   .put('/mail-replies', notEa(MAIL_SWITCH), validJson(mailRepliesInput), async (c) =>
     ok(c, await setMailReplies(c.req.valid('json').on)),
   )
+  .post('/mail-replies/check', userOnly(MAIL_CHECK), async (c) => ok(c, await checkMailThreading()))
   .route('/pollers', pollerRoutes)
   .route('/reminders', reminderRoutes)
   .post('/', validJson(channelCreateInput), async (c) => {

@@ -21,6 +21,11 @@ export const MAX_LONG_DETAIL_TEXT = 4000
 export const SECRET_WORD = String.raw`(?:password|passwd|secret|token|credentials?|api[_-]?key|apikey|access[_-]?key|private[_-]?key|key)`
 const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s&"',;]+)`
 
+/** Dots join a Google token's parts, so a sentence's closing period stays outside it. */
+const GOOGLE_ACCESS_TOKEN = /\bya29\.[\w-]{20,4096}(?:\.[\w-]{1,4096}){0,16}/g
+/** Raw or percent-encoded, as in a form body: `1//0` or `1%2F%2F0` and the token characters. */
+const GOOGLE_REFRESH_TOKEN = /(?<![\w/.])1(?:\/\/|%2[Ff]%2[Ff])0[\w-]{60,4096}/g
+
 /** Bounded repeats keep every rule linear, even on megabytes of dotted or minified text. */
 const RULES: [RegExp, string][] = [
   [/\b((?:proxy-)?authorization\s*[:=]\s*)[^\r\n"']+/gi, `$1${REDACTED}`],
@@ -28,6 +33,8 @@ const RULES: [RegExp, string][] = [
   [/(\b[a-z][\w+.-]{0,30}:\/\/)[^\s/@:]{1,256}(?::[^\s/@]{0,256})?@/gi, `$1${REDACTED}@`],
   [/\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_live_|xox[abeoprs]-|xapp-|glpat-|fak_|cfat_|whsec_)[\w-]{8,}/g, REDACTED],
   [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, REDACTED],
+  [GOOGLE_ACCESS_TOKEN, REDACTED],
+  [GOOGLE_REFRESH_TOKEN, REDACTED],
   [/\beyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, REDACTED],
   [new RegExp(String.raw`([\w.-]{0,64}${SECRET_WORD}["']?)(\s{0,8}[=:]\s{0,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
   [new RegExp(String.raw`(\s--?[\w-]{0,64}${SECRET_WORD})(\s{1,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
@@ -51,6 +58,8 @@ const CREDENTIAL_RULES: ScrubRule[] = [
   { pattern: /\bsk_[a-f0-9]{32,}\b/g, replace: always, kind: 'secret key' },
   { pattern: /\bAIza[\w-]{35}\b/g, replace: always, kind: 'Google API key' },
   { pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, replace: always, kind: 'AWS access key' },
+  { pattern: GOOGLE_ACCESS_TOKEN, replace: always, kind: 'Google access token' },
+  { pattern: GOOGLE_REFRESH_TOKEN, replace: always, kind: 'Google refresh token' },
   {
     pattern:
       /(?<label>(?<![A-Za-z0-9])(?:[Ss]ecret_?[Aa]ccess_?[Kk]ey|SECRET_ACCESS_KEY)[\s"']{0,10}[:=][\s"']{0,10})[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])/g,

@@ -5,6 +5,8 @@ import type {
   AccessDefault,
   ChannelInfo,
   ChannelSecret,
+  MailReplies,
+  MailThreading,
   ProfileSummary,
   Task,
   TaskAccessView,
@@ -16,6 +18,7 @@ import { createApp } from '../app.js'
 import { webhooks } from '../channels/service.js'
 import { hmacHex } from '../channels/signature.js'
 import { tasks } from '../db.js'
+import { checkMailThreading } from '../gmail/readiness.js'
 import { githubTokens } from '../secrets.js'
 import { setupKey } from '../session-spec.js'
 import { auditEvents } from '../store/audit.js'
@@ -283,6 +286,32 @@ describe('security settings stay with the user', () => {
     await refused(await sendRaw('DELETE', '/mcp/marks/tracker', undefined, EA))
     await refused(await sendRaw('PUT', '/mcp/tracker/client-secret', { client_secret: 'value' }, EA))
     expect((await sendRaw('POST', '/mcp/auth/some-session/complete', callback, USER)).status).not.toBe(403)
+  })
+})
+
+describe('the Gmail sign-in check stays with the user', () => {
+  it('refuses the EA and agents the check and its details, and runs it for the user', async () => {
+    const check = '/channels/mail-replies/check'
+    expect(await refused(await sendRaw('POST', check, {}, EA))).toBe(
+      'The EA cannot check the Gmail sign-in for threaded replies; the user does that in Seti',
+    )
+    await idleTask('mail-check-agent')
+    const agent = await requireTask('mail-check-agent')
+    await expect(asAgent(agent, async () => checkMailThreading())).rejects.toThrow(
+      'Agents cannot check the Gmail sign-in for threaded replies',
+    )
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toBeUndefined()
+
+    const checked = await data<MailThreading>(await sendRaw('POST', check, {}, USER))
+    expect(checked).toMatchObject({ state: 'not_ready', detail: { reason: 'no_sign_in', profile: null } })
+    const byEa = await data<MailReplies>(await sendRaw('GET', '/channels/mail-replies', undefined, EA))
+    expect(byEa.threaded).toEqual({ state: 'not_ready', detail: null })
+    const byUser = await data<MailReplies>(await sendRaw('GET', '/channels/mail-replies', undefined, USER))
+    expect(byUser.threaded.detail?.reason).toBe('no_sign_in')
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toMatchObject({
+      actor: 'user',
+      detail: { ready: false, reason: 'no_sign_in' },
+    })
   })
 })
 
