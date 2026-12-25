@@ -24,6 +24,8 @@ interface Props {
   className?: string
   /** Names the area the opened text scrolls in, at most 40vh, 30vh on touch, so buttons stay near. */
   bounded?: string
+  /** Cuts the closed text to two lines instead of three. */
+  brief?: boolean
 }
 
 /**
@@ -31,7 +33,7 @@ interface Props {
  * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
  * find, selection and copy see all of it.
  */
-export function FoldedBody({ children, className, bounded }: Props) {
+export function FoldedBody({ children, className, bounded, brief }: Props) {
   const [open, setOpen] = useState(false)
   const [over, setOver] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -102,7 +104,8 @@ export function FoldedBody({ children, className, bounded }: Props) {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
         tabIndex={scrolls ? 0 : undefined}
         className={cn(
-          !open && 'line-clamp-3 max-h-[4.5lh] overflow-hidden',
+          !open && 'overflow-hidden',
+          !open && (brief === true ? 'line-clamp-2 max-h-[3lh]' : 'line-clamp-3 max-h-[4.5lh]'),
           scrolls && 'focus-ring max-h-[40vh] overflow-y-auto rounded-sm pointer-coarse:max-h-[30vh]',
         )}
       >

@@ -117,11 +117,11 @@ function TeamEntry({ input, queued, at }: { input: TeamInput; queued: boolean; a
         <StateBadge input={input} queued={queued} />
       </div>
       {input.subject === 'user' ? (
-        <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+        <FoldedBody brief className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
           <LinkedText text={input.body} />
         </FoldedBody>
       ) : (
-        <FoldedBody className={cn(BODY, 'break-words text-foreground')}>
+        <FoldedBody brief className={cn(BODY, 'break-words text-foreground')}>
           <Suspense fallback={<div className="whitespace-pre-wrap">{input.body}</div>}>
             <Markdown text={input.body} />
           </Suspense>
