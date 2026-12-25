@@ -1,6 +1,7 @@
 import type { PendingRequests } from '@seti/shared'
 import { Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LeavingList } from '@/components/motion/Leaving'
 import { useTasks } from '@/hooks/useTasks'
 import { SubmitBar } from '@/panels/questions/QuestionsForm'
 import { KindFilterBar } from '@/panels/requests/KindFilter'
@@ -37,16 +38,17 @@ export function RequestsView({ requests, submitLabel, bare = false, onEmpty, chi
             Nothing waits on you. Agents ask here when they need you to decide or allow something.
           </p>
         )}
-        {groups.map((group) => (
-          <RequestGroupCard
-            key={group.key}
-            group={group}
-            task={tasks.find((task) => task.id === group.taskId)}
-            answers={answers}
-            bare={bare}
-            onAnswered={answered}
-          />
-        ))}
+        <LeavingList items={groups} keyOf={(group) => group.key}>
+          {(group) => (
+            <RequestGroupCard
+              group={group}
+              task={tasks.find((task) => task.id === group.taskId)}
+              answers={answers}
+              bare={bare}
+              onAnswered={answered}
+            />
+          )}
+        </LeavingList>
         {children}
       </div>
       {(answers.total > 0 || answers.summary !== null) && <SubmitBar answers={answers} label={submitLabel} />}

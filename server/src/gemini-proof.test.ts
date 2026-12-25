@@ -14,6 +14,9 @@ import { canSandbox } from './test-codex-proof.js'
 import { clearConnections } from './test-connections.js'
 import { GEMINI_HOST, geminiProofRun } from './test-gemini-proof.js'
 
+/** Seti's answer update as the model reads it: the user's pick in a seti-answer frame. */
+const ANSWERED = /seti-answer[\s\S]*Which colour\?[\s\S]*user_picked[\\": [n]*Blue/
+
 const ENTRY = process.env.SETI_GEMINI_BIN ?? ''
 const runs = ENTRY !== '' && canSandbox()
 
@@ -92,7 +95,7 @@ describe.skipIf(!runs)("a Gemini agent's reads in Seti's sandbox", () => {
     await answerQuestions({ items: [{ action: 'answer', id: open?.id ?? '', selected: ['Blue'], other: null }] })
     await vi.waitFor(
       () => {
-        expect(run.model.told(), 'the answer reaches the model').toMatch(/Which colour\?[\\": ]*Blue/)
+        expect(run.model.told(), 'the answer reaches the model').toMatch(ANSWERED)
         expect(isRunning(task.id)).toBe(false)
       },
       { timeout: 60_000, interval: 200 },

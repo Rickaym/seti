@@ -5,6 +5,8 @@ import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { grantOnce } from './permission-grants.js'
+import { isAsyncAsk, questionCalls } from './question-calls.js'
+import { noteMissedAnswers } from './question-delivery.js'
 import { expireGroup, expireCallBoundLeftovers } from './questions.js'
 import { BACKGROUND_NOTE } from './restart-resume.js'
 import { runTurn } from './runner.js'
@@ -26,18 +28,22 @@ export const isLateRequest = (requestId: string) => lateRequests.has(requestId)
  * Startup keeps what agents asked the user before the restart: questions stay open and permission
  * requests stay pending, and the answer resumes the agent's session with it. Secret questions
  * expire, since their value only ever goes to the call that waited. Those of `asked`, asks a
- * separate node still waits on, stay with their call, which the node sends again.
+ * separate node still waits on, stay with their call, which the node sends again. An
+ * ask_question group never had a call to lose, so its answers go to the agent as they always do;
+ * a settled one whose update is missing gets it now, and startup hands it over.
  */
 export async function keepLeftoverRequests(asked: ReadonlySet<string> = new Set()): Promise<void> {
+  questionCalls.nodeWaits(asked)
   await expireCallBoundLeftovers(asked)
   for (const question of await questions.openList()) {
-    if (!asked.has(question.group_id)) {
+    if (!asked.has(question.group_id) && !isAsyncAsk(question)) {
       lateGroups.set(question.group_id, question.task_id)
     }
   }
   for (const request of await permissionRequests.orphan([...asked])) {
     lateRequests.set(request.id, request.task_id)
   }
+  await noteMissedAnswers()
 }
 
 /** Sends the agent what the user decided while no call of its waited, in its own session. */

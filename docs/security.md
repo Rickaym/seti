@@ -1121,6 +1121,52 @@ host relay always ask you. Each yes is audited as `mcp.confirmation_answered` wi
 with the rule's text, id and scope when a rule was the yes. Every other question comes to you,
 and a question that asks for a secret is declined (PERM-27).
 
+## Checking the Gmail sign-in for threaded replies
+
+The Check button on the Gmail row of the Mail replies card, on the Channels page, finds out
+whether the host's sign-in to Google's Gmail MCP server also works on the Gmail REST API
+([THR-18](protocol.md#10-inbound-events)). Seti runs it only when you press Check. Its server, never an
+agent, a sandbox or another node, sends the sign-in's access token to two Google addresses: in the
+body of a request to `oauth2.googleapis.com/tokeninfo`, which answers with the scopes the token
+carries, and in the `Authorization` header of a read of your Gmail profile at
+`gmail.googleapis.com`. Redirects are refused, each request stops after 15 seconds, Seti reads at
+most 64 KiB of an answer, and a result under 10 seconds old answers a repeated Check.
+
+Nothing is sent, drafted or changed in your mailbox. Seti keeps the scope names, whether they
+cover sending, reading and the send-as settings, the profile call's status class and a reason
+word, in its memory only, until it restarts. It never stores or logs the token, your address or
+Google's answers. Each check is audited with whether it was ready, the reason and the scope names.
+The EA, agents and mods cannot run the check and see only whether the result was ready.
+
+### Composing threaded replies
+
+Seti's server can also plan and send a Gmail reply itself with the same sign-in, so that the
+reply carries `In-Reply-To`, `References`, the thread's subject and the quoted original, which
+Google's Gmail MCP server leaves out ([THR-20](protocol.md#10-inbound-events) to THR-24). No
+route, Seti tool, EA tool, mod or node ask reaches it, so nothing can make Seti send mail this way
+yet. The token stays in the server: it goes only in the `Authorization` header of requests to
+`gmail.googleapis.com`, never in a URL, and never to an agent, a sandbox or another node. Each
+request refuses redirects and stops at a time limit, and Seti reads a bounded amount of each
+answer.
+
+The answered message's HTML is someone else's content and the agent's HTML is not the user's, so
+Seti rebuilds both from scratch and keeps only formatting: nothing that runs, loads, overlays or
+hides survives, the agent's HTML loads no remote image and cannot dress itself up as a quote or a
+signature, and every fragment is closed by Seti, so none can swallow the next. Remote images in
+the quote keep the address the original had, so the reply loads nothing the original did not.
+Header values from the call or the answered message cannot carry a line break, so neither can add
+a header such as `Bcc`, and every address the call gives must be exactly one plain address.
+
+Seti does not yet send Bcc on these replies. Gmail removes the `Bcc` header from the copies it
+delivers when a message is sent through its API; that needs one live confirmation before this
+path carries Bcc, and until then a reply that names `bcc` is refused.
+
+A reply goes out at most once, exactly as planned. When Seti cannot tell whether Gmail sent it,
+such as after a timeout, it reports the outcome as unknown and only searches the mailbox for the
+reply's `Message-ID`; it never sends again, and an empty search is no proof that nothing went
+out. Seti stores and logs nothing it plans or reads. Your addresses, display name and signature
+stay in its memory for 10 minutes.
+
 ## Treating an MCP server as Slack, mail or WhatsApp
 
 Seti knows a messaging server by where it connects or what it runs, never by its name. For any
@@ -1495,6 +1541,12 @@ own Allow still decide every call. The audit records each delivered receipt as
 `team.user_words_shown` and every read as `team.user_words_read`, with ids, times and the
 length, never the words (CHAT-21).
 
+You see every receipt in Seti: a "Your words" chip on the direct message in the recipient's
+transcript, in the group chat and on the citing agent's call opens your words, the agent's text
+around them and whether the recipient read them (CHAT-22). The group chat route and its stream
+add the receipt only to requests from you, in Seti's page or with your own token; the EA,
+agents, mods and paired devices get the messages without it.
+
 The guarantee is only as strong as the rule that a prompt without `from` is yours. Two things can
 write one: whoever holds your user token, since it acts as you, and the node that runs an agent's
 session, which writes the prompt rows it is told to send. Keep the token as you keep a password.
@@ -1690,8 +1742,8 @@ Seti redacts credentials in what agents print before it stores a transcript row,
 request or an audit event, and again whenever it shows or hands one on. It knows a secret by its
 shape or by the name that carries it, and keeps the name so the row still reads:
 
-- Private keys, vendor token prefixes, cloud access keys, passwords in URLs and secret-named env
-  lines.
+- Private keys, vendor token prefixes, cloud access keys, Google OAuth access tokens (`ya29.`)
+  and refresh tokens (`1//`), passwords in URLs and secret-named env lines.
 - JWTs wherever they appear, and base64 JSON sessions such as a Supabase `base64-` cookie.
 - Session and token-like values in `Cookie` and `Set-Cookie` headers, in `curl -b` and
   `--cookie`, and in `document.cookie` output. Cookie names, attributes and short values such as

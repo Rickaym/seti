@@ -138,6 +138,11 @@ export interface Question {
   answered_by: QuestionAnswerer | null
   created_at: string
   settled_at: string | null
+  /**
+   * Set on the question list for an ask_question the user settled whose answers its agent has not
+   * read yet; they go with its next step or turn.
+   */
+  unread_by_agent?: true
 }
 
 const NO = new Set(['no', 'nope'])
@@ -190,7 +195,7 @@ export interface AnswerQuestionsResult {
   dismissed: number
   /** Questions that were no longer open, as when their agent stopped waiting. */
   skipped: number
-  /** Agents whose every question is now settled, so their tool call went back to them. */
+  /** Agents whose settled questions went back to them: to the waiting call, or as Seti's update. */
   resumed: { task_id: string; task_title: string }[]
 }
 

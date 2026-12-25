@@ -50,9 +50,10 @@ import { startModTaskEvents } from './mods/task-events.js'
 import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
 import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
-import { prDiscovery } from './pr-discovery.js'
+import { discoverAfterTurn } from './pr-discovery.js'
 import { stoppedPreface } from './process-stop.js'
 import { knownPublicHosts, surfaceHost } from './public-addresses.js'
+import { watchQuestionLifecycle } from './question-lifecycle.js'
 import { noteTurnFinished } from './restart-resume.js'
 import { settleLeftoversOnTurnStart } from './restart-waits.js'
 import { checkMovedTurn, rootMovePreface } from './root-move-turn.js'
@@ -157,7 +158,7 @@ import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
 import { subdomainProxy } from './subdomain-proxy.js'
-import { clearStallsOnTurnStart } from './task-blocked.js'
+import { refreshOnTurnChange } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { startToolsReach } from './tools-reach.js'
 import { registerLinkPreface } from './turn-prompt.js'
@@ -387,9 +388,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   onTurnEnd(checkMovedTurn)
   onTurnEnd(wakeAfterTurn)
   wakeWhenUnblocked()
-  onTurnEnd((taskId) => {
-    inBackground('pr discovery', async () => prDiscovery.run(taskId))
-  })
+  onTurnEnd(discoverAfterTurn)
   onTurnEnd(workspaceTurnEnded)
   onTurnEnd(watchDroppedPrompts)
   onTurnEnd(notifyTurnEnd)
@@ -398,7 +397,8 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   onAnyTaskEvent(notifyStatusEvent)
   onAnyTaskEvent(watchBlocked)
   onTurnEnd(statusLineTurnEnded)
-  clearStallsOnTurnStart()
+  refreshOnTurnChange()
+  watchQuestionLifecycle()
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
   watchOpenSandboxIdle((taskId) => {

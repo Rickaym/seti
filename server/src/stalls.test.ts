@@ -5,6 +5,7 @@ import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { noteSignedIn } from './mcp-session-status.js'
 import { answerPermission } from './permission-rules.js'
+import { questionCalls } from './question-calls.js'
 import { endSession, runTurn, stopTurn } from './runner.js'
 import { liveSessions } from './session-host.js'
 import { checkSilentSessions, SILENT_MS, silentReason } from './stall-watch.js'
@@ -150,16 +151,30 @@ describe('stalls', () => {
   })
 
   it.each([
-    { name: 'while a question is open', settle: false, later: SILENT_MS + 60_000, silent: false },
-    { name: 'for the time a settled question waited', settle: true, later: SILENT_MS - 60_000, silent: false },
-    { name: 'again once a settled question is that long past', settle: true, later: SILENT_MS + 60_000, silent: true },
-  ] as const)('count silence $name: $silent', async ({ settle, later, silent }) => {
+    { name: 'while a call waits on a question', held: true, settle: false, later: SILENT_MS + 60_000, silent: false },
+    { name: 'while a question no call waits on is open', held: false, settle: false, later: 0, silent: true },
+    {
+      name: 'for the time a settled question waited',
+      held: true,
+      settle: true,
+      later: SILENT_MS - 60_000,
+      silent: false,
+    },
+    {
+      name: 'again once a settled question is that long past',
+      held: true,
+      settle: true,
+      later: SILENT_MS + 60_000,
+      silent: true,
+    },
+  ] as const)('count silence $name: $silent', async ({ held, settle, later, silent }) => {
     const id = await newTask()
     await runTurn(id, 'hold')
+    const groupId = `group-${id}-${String(later)}`
     const [asked] = await questions.open([
       {
         id: `question-${id}`,
-        group_id: `group-${id}-${String(later)}`,
+        group_id: groupId,
         task_id: id,
         subagent_id: null,
         tool_use_id: `toolu-${id}`,
@@ -171,14 +186,19 @@ describe('stalls', () => {
         options: [{ label: 'Unit', description: '' }],
       },
     ])
+    if (held) {
+      questionCalls.wait(groupId)
+    }
     const seen = Date.now() + SILENT_MS + 60_000
     await checkSilentSessions(seen)
-    expect((await blockedOf(id))?.startsWith('No output') ?? false).toBe(false)
+    expect((await blockedOf(id))?.startsWith('No output') ?? false).toBe(!held)
     if (settle && asked !== undefined) {
       await questions.dismiss(asked.id, 'user')
+      questionCalls.end(groupId)
     }
     await checkSilentSessions(seen + later)
     expect((await blockedOf(id))?.startsWith('No output') ?? false).toBe(silent)
+    questionCalls.end(groupId)
     await stopTurn(id)
     await checkSilentSessions()
   })

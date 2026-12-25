@@ -9,7 +9,7 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('Away is one tap on a phone, answers requests and leaves them in Requests, one line each', async ({
+test('Away is one tap on a phone, answers what it may and leaves its answers in Requests, one line each', async ({
   page,
   request,
 }) => {
@@ -37,7 +37,7 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })
   await expect(deployRow).toBeVisible()
-  await expect(missed.getByRole('listitem')).toHaveCount(2)
+  await expect(missed.getByRole('listitem')).toHaveCount(1)
   expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(48)
   await expectFitsPhone(page, 'the Missed section')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -49,9 +49,8 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   await expect
     .poll(async () => transcriptText(request, deploy.id))
     .toContain('You may ask again for: Bash: make deploy')
-  await missed.getByRole('button', { name: 'Acknowledge all' }).tap()
   await expect(missed).toHaveCount(0)
-  for (const task of [deploy, ask, change]) {
+  for (const task of [deploy, change]) {
     await expect.poll(async () => transcriptText(request, task.id)).toContain('The user is back')
   }
 })

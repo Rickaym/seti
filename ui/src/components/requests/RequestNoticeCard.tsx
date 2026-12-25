@@ -2,6 +2,7 @@ import {
   plainActionLine,
   plainThread,
   REQUEST_ASK_LABELS,
+  UNRECOGNISED_NOTE,
   type PermissionRequest,
   type RequestAsk,
   type RequestPlain,
@@ -30,13 +31,14 @@ import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { markedHidden } from '@/lib/hidden-marks'
 import { keptPlain } from '@/lib/message-edit'
-import { messageClamps } from '@/lib/plain-message'
+import { messageClamps, saysUnrecognised } from '@/lib/plain-message'
 import { headlineOf } from '@/lib/replying'
 import { callJson } from '@/lib/request-call'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
 import { CallBlock } from './CallBlock'
+import { CardInfo } from './CardInfo'
 import { EmailView } from './EmailView'
 import { MessageEditor } from './MessageEditor'
 import { NoticeActions } from './NoticeActions'
@@ -161,24 +163,27 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
         className="focus-ring text-left text-sm hover:underline pointer-coarse:min-h-11"
         onClick={onOpen}
       >
-        <PlainWords plain={plain} bare />
+        <PlainWords plain={plain} bare quiet />
       </button>
       {plain.email === null && <ReplyingTo replying={plain.replying} card={{ headline: headlineOf(plain) }} />}
       <Message plain={plain} {...message} />
-      <Hint text={raw.hint}>
-        <Button
-          size="xs"
-          variant="ghost"
-          className="-ml-2 w-fit text-muted-foreground"
-          aria-expanded={shown}
-          onClick={() => {
-            setShown((was) => !was)
-          }}
-        >
-          {shown ? <ChevronUp /> : <ChevronDown />}
-          {raw.label}
-        </Button>
-      </Hint>
+      <div className="flex items-center gap-2">
+        <Hint text={raw.hint}>
+          <Button
+            size="xs"
+            variant="ghost"
+            className="-ml-2 w-fit text-muted-foreground"
+            aria-expanded={shown}
+            onClick={() => {
+              setShown((was) => !was)
+            }}
+          >
+            {shown ? <ChevronUp /> : <ChevronDown />}
+            {raw.label}
+          </Button>
+        </Hint>
+        <CardInfo lines={saysUnrecognised(plain) ? [{ key: 'unrecognised', text: UNRECOGNISED_NOTE }] : []} />
+      </div>
       {shown && (
         <CallBlock
           readable={raw.text === null ? null : <code>{markedHidden(raw.text).text}</code>}

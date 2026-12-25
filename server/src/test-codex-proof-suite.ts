@@ -17,6 +17,9 @@ import { CLAUDE_OPINION } from './test-opinion-sdk.js'
 
 const PROOF_BINARY = process.env.SETI_CODEX_BIN ?? ''
 
+/** Seti's answer update as the model reads it: the user's pick in a seti-answer frame. */
+const ANSWERED = /seti-answer[\s\S]*Which colour\?[\s\S]*user_picked[\\": [n]*Blue/
+
 /** Whether this host can run the proof: the pinned Codex is named and the sandbox works. */
 export const proofRuns = (): boolean => PROOF_BINARY !== '' && canSandbox()
 
@@ -55,7 +58,7 @@ export function proofSuite(split: boolean): void {
       const told = run.model.told()
       expect(fs.readFileSync(path.join(task.cwd, 'notes.txt'), 'utf8')).toBe('from codex\n')
       expect(fs.existsSync(path.join(task.cwd, 'keep.txt')), 'the denied rm did not run').toBe(true)
-      expect(told, 'the answer reaches the model').toMatch(/Which colour\?[\\": ]*Blue/)
+      expect(told, 'the answer reaches the model').toMatch(ANSWERED)
       expect(told, 'the model hears of the denial').toContain('rejected by user')
       expect(told).toContain(task.title)
       expect(told, 'a Seti tool above the level is refused').toContain(

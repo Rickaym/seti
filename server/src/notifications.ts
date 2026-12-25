@@ -39,9 +39,11 @@ import {
   vapidKeys,
   type Delivery,
 } from './push-send.js'
+import { reasonIsNews } from './question-pushes.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { notificationSettings, pushDevices, type PushRecipient } from './store/notifications.js'
 import { attentionOf } from './task-attention.js'
+import { refreshBlocked } from './task-blocked.js'
 import { askedQuestion } from './turn-asking.js'
 
 /** How long a push service keeps a notification for a device that is offline. */
@@ -103,6 +105,9 @@ async function pushAgent(task: Task, push: AgentPush, at: number): Promise<numbe
   if (task.notifications_muted || task.archived_at !== null || !firstTime(task, push.mark)) {
     return 0
   }
+  if (push.mark === 'needs_you' && !(await reasonIsNews(task))) {
+    return 0
+  }
   if (await eaCarries(task.id)) {
     return 0
   }
@@ -152,7 +157,12 @@ export async function remindAsking(task: Task, at = Date.now()): Promise<number>
   return pushAgent(task, { kind: 'needs_you', mark: 'still_waits', body }, at)
 }
 
+/**
+ * A turn's end decides whether its open questions hold the agent, so the reason line is worked
+ * out first: the agent then gets one push, as needing the user or as finished, never both.
+ */
 async function notifyStatus(taskId: string, status: TaskStatus): Promise<void> {
+  await refreshBlocked(taskId)
   const task = await tasks.get(taskId)
   const kind = task === undefined ? null : await attentionOf(task, status)
   if (task !== undefined && kind !== null) {
@@ -165,7 +175,10 @@ export function notifyTurnEnd(taskId: string, status: TaskStatus): void {
   inBackground('notifications', async () => notifyStatus(taskId, status))
 }
 
-/** Pushes a blocked agent's reason; one push per reason, as the task's update time marks it. */
+/**
+ * Pushes a blocked agent's reason: one push per reason, as the task's update time marks it, and
+ * one per question group.
+ */
 async function notifyBlocked(taskId: string): Promise<void> {
   const task = await tasks.get(taskId)
   if (task !== undefined && task.blocked !== null) {

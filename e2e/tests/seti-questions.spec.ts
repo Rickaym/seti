@@ -7,7 +7,7 @@ import { CHECKS_QUESTION, SHIP_QUESTION, setiAnswers, setiAsker } from './suppor
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-test("an agent asks through Seti's ask_question, and the card's answers come back as its result", async ({
+test("an agent asks through Seti's ask_question, and the card's answers reach it as Seti's message", async ({
   page,
   request,
 }) => {

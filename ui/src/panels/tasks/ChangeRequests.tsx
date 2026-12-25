@@ -16,6 +16,7 @@ import { useId, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { MarkdownBody } from '@/components/markdown-text/MarkdownText'
+import { CardInfo, type InfoLine } from '@/components/requests/CardInfo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -63,23 +64,28 @@ function diffOf(change: ListChange, scope: HostScope, existing: ExistingConnecti
   }
 }
 
-/** The exact change, as a line added to the list it joins. */
-function Diff({
-  change,
-  scope,
-  existing,
-}: {
+interface DiffProps {
   change: ListChange
   scope: HostScope
   existing: ExistingConnection | null
-}) {
+  /** Leave the list it joins and the Seti command out, for a card that keeps them in its info. */
+  quiet: boolean
+}
+
+/** The list a change joins and the Seti command it is, where it is a line added to a list. */
+function listFacts({ change, scope, existing }: Omit<DiffProps, 'quiet'>) {
   const [line, where] = diffOf(change, scope, existing)
-  const command = change.kind === 'command' ? null : commandLineOf(change)
+  return { line, where, command: change.kind === 'command' ? null : commandLineOf(change) }
+}
+
+/** The exact change, as a line added to the list it joins. */
+function Diff({ quiet, ...change }: DiffProps) {
+  const { line, where, command } = listFacts(change)
   return (
     <div className="flex flex-col gap-0.5">
       <code className={cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)}>+ {line}</code>
-      {where !== null && <span className="text-muted-foreground text-meta">{where}</span>}
-      {command !== null && (
+      {!quiet && where !== null && <span className="text-muted-foreground text-meta">{where}</span>}
+      {!quiet && command !== null && (
         <code className="font-mono break-all text-muted-foreground text-meta" aria-label="As a Seti command">
           {command}
         </code>
@@ -88,8 +94,39 @@ function Diff({
   )
 }
 
+/** Whether a change reads as a line added to a list, which Diff draws. */
+const listChange = (request: ChangeRequest): ListChange | null => {
+  const { change } = request
+  if (change.kind === 'shared_tool' || change.kind === 'desk' || (change.kind === 'api_key' && change.widen === true)) {
+    return null
+  }
+  return change
+}
+
+/** A change card's routine lines: the list the change joins and the Seti command it is. */
+function changeInfo(request: ChangeRequest, scope: HostScope): InfoLine[] {
+  const change = listChange(request)
+  if (change === null) {
+    return []
+  }
+  const existing = change.kind === 'api_key' ? request.existing : null
+  const { where, command } = listFacts({ change, scope, existing })
+  const lines: InfoLine[] = where === null ? [] : [{ key: 'where', text: where }]
+  return command === null
+    ? lines
+    : [...lines, { key: 'command', text: <code className="font-mono break-all">As a Seti command: {command}</code> }]
+}
+
 /** What the request changes: a proposed tool's code, a key's wider reach, or the line it adds. */
-export function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostScope }) {
+export function ChangeDetail({
+  request,
+  scope,
+  quiet = false,
+}: {
+  request: ChangeRequest
+  scope: HostScope
+  quiet?: boolean
+}) {
   const { change, existing } = request
   if (change.kind === 'shared_tool') {
     return <SharedToolProposal change={change} />
@@ -100,7 +137,7 @@ export function ChangeDetail({ request, scope }: { request: ChangeRequest; scope
   if (change.kind === 'api_key' && change.widen === true) {
     return <KeyReach change={change} existing={existing} />
   }
-  return <Diff change={change} scope={scope} existing={change.kind === 'api_key' ? existing : null} />
+  return <Diff change={change} scope={scope} existing={change.kind === 'api_key' ? existing : null} quiet={quiet} />
 }
 
 /** Whether every agent reaches the host or only this one, as the permission card asks it. */
@@ -181,7 +218,7 @@ const REPLACE_HINT = 'Replaces the stored value for every agent that uses it; em
 
 interface CardProps {
   request: ChangeRequest
-  onAnswered: () => void
+  onAnswered: (decision: AnswerChangeInput['decision']) => void
   className?: string
 }
 
@@ -204,7 +241,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
     await flight(async () => {
       try {
         await apiPost(`/tasks/${request.task_id}/change-requests/${request.id}`, parsed.data)
-        onAnswered()
+        onAnswered(parsed.data.decision)
         refreshTasks()
         refreshRequests()
         return true
@@ -237,9 +274,10 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
         <div className="flex items-start gap-2.5">
           <RequestMark label={label} />
           <p className="min-w-0 flex-1 text-foreground text-ui font-semibold">{title(edit.shown, scope)}</p>
+          <CardInfo lines={changeInfo(edit.shown, scope)} className="mt-0.5" />
         </div>
         <MarkdownBody text={request.reason} className="text-muted-foreground" />
-        <ChangeDetail request={edit.shown} scope={scope} />
+        <ChangeDetail request={edit.shown} scope={scope} quiet />
         <HostEditor
           edit={edit}
           disabled={busy}

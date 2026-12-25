@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findPrUrls } from '@seti/shared'
+import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { cachedPrHeads } from './github-cache.js'
@@ -152,3 +153,8 @@ export const prDiscovery = createPrDiscovery({
   },
   sleep,
 })
+
+/** Turn-end listener: looks for PRs the agent opened in the turn that ended. */
+export function discoverAfterTurn(taskId: string): void {
+  inBackground('pr discovery', async () => prDiscovery.run(taskId))
+}

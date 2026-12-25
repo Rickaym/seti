@@ -36,6 +36,10 @@ export function TeamChatProvider({ children }: { children: ReactNode }) {
             liveStream.received()
             store.receive([JSON.parse(event.data) as TeamMessage])
           },
+          receipt: (event) => {
+            liveStream.received()
+            store.replaceMessage(JSON.parse(event.data) as TeamMessage)
+          },
           member: (event) => {
             liveStream.received()
             store.upsertMember(JSON.parse(event.data) as TeamMember)

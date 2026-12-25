@@ -1,6 +1,8 @@
 import { listedStatus, type TaskListEntry } from '@seti/shared'
 import { Lightbulb } from 'lucide-react'
 import { ChangingText } from '@/components/ChangingText'
+import { LeavingList } from '@/components/motion/Leaving'
+import { outcomeOf } from '@/components/motion/presence'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
@@ -50,6 +52,8 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
   )
 }
 
+const idOf = ({ id }: { id: string }) => id
+
 interface RequestGroupCardProps {
   group: RequestGroup
   task: TaskListEntry | undefined
@@ -70,36 +74,41 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
     >
       {!bare && <GroupHeader group={group} task={task} />}
       <div className="space-y-3 p-0">
-        {[...group.plans, ...group.tools].map((request) => (
-          <PermissionCard
-            key={request.id}
-            request={request}
-            onAnswered={() => {
-              onAnswered(request.id)
-            }}
-          />
-        ))}
-        {group.access.map((request) => (
-          <ChangeCard
-            key={request.id}
-            request={request}
-            onAnswered={() => {
-              onAnswered(request.id)
-            }}
-          />
-        ))}
+        <LeavingList items={[...group.plans, ...group.tools]} keyOf={idOf}>
+          {(request, settle) => (
+            <PermissionCard
+              request={request}
+              onAnswered={(decision) => {
+                settle(outcomeOf(decision))
+                onAnswered(request.id)
+              }}
+            />
+          )}
+        </LeavingList>
+        <LeavingList items={group.access} keyOf={idOf}>
+          {(request, settle) => (
+            <ChangeCard
+              request={request}
+              onAnswered={(decision) => {
+                settle(outcomeOf(decision))
+                onAnswered(request.id)
+              }}
+            />
+          )}
+        </LeavingList>
         {group.questions.length > 0 && (
           <QuestionsCard title={group.title} questions={group.questions} answers={answers} />
         )}
-        {group.notes.map((note) => (
-          <KnowledgeCard
-            key={note.id}
-            note={note}
-            onChanged={() => {
-              onAnswered(note.id)
-            }}
-          />
-        ))}
+        <LeavingList items={group.notes} keyOf={idOf}>
+          {(note) => (
+            <KnowledgeCard
+              note={note}
+              onChanged={() => {
+                onAnswered(note.id)
+              }}
+            />
+          )}
+        </LeavingList>
       </div>
     </section>
   )

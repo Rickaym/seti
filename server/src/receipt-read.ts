@@ -1,10 +1,10 @@
-import { CITE_MAX_AGE_MS, type TeamMessage, type UserWordsReceipt } from '@seti/shared'
+import { CITE_MAX_AGE_MS, receiptAge, type ReceiptLapse, type TeamMessage, type UserWordsReceipt } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
-import { ageOf, attachedTo, laterOf, userPostsSince, VOUCHES, wordsOf } from './receipt-view.js'
+import { attachedTo, laterOf, userPostsSince, VOUCHES, wordsOf } from './receipt-view.js'
 import { taskInputs } from './store/inputs.js'
-import { teamMessages } from './store/team.js'
+import { teamMembers, teamMessages } from './store/team.js'
 import { userWords } from './store/user-words.js'
 import { keepsReadsPrivate } from './user-receipts.js'
 
@@ -46,12 +46,14 @@ async function countRead(callerId: string, messageId: number, receipt: UserWords
   if (reads === null) {
     return false
   }
+  const handle = (await teamMembers.get(callerId))?.handle
+  const reader = handle === undefined ? 'An agent' : `@${handle}`
   await audit.record({
     actor: 'agent',
     kind: 'team.user_words_read',
     subject_type: 'task',
     subject_id: callerId,
-    summary: `An agent read receipt ${String(messageId)} of the user's words from @${receipt.handle} (read ${String(reads)})`,
+    summary: `${reader} read the user's own words @${receipt.handle} showed it (read ${String(reads)} of ${String(READS_MAX)})`,
     detail: {
       message_id: String(messageId),
       from_task_id: receipt.task_id,
@@ -65,11 +67,11 @@ async function countRead(callerId: string, messageId: number, receipt: UserWords
 }
 
 /** Why the receipt does not count now, or null when it does. */
-async function standing(
+export async function receiptLapse(
   receipt: UserWordsReceipt,
   citedAt: string,
   at: number,
-): Promise<keyof typeof STATUS_NOTES | null> {
+): Promise<ReceiptLapse | null> {
   if (at - Date.parse(citedAt) > CITE_MAX_AGE_MS) {
     return 'expired'
   }
@@ -111,14 +113,14 @@ export async function readReceipt(callerId: string, messageId: number, at = Date
   if (!(await countRead(callerId, messageId, receipt))) {
     return { ...base, status: 'read_out', note: STATUS_NOTES.read_out }
   }
-  const status = await standing(receipt, message.created_at, at)
+  const status = await receiptLapse(receipt, message.created_at, at)
   if (status !== null) {
     return { ...base, status, note: STATUS_NOTES[status] }
   }
   return {
     ...base,
     status: 'valid',
-    age: ageOf(receipt.said_at, at),
+    age: receiptAge(receipt.said_at, at),
     ...wordsOf(receipt),
     ...(await laterOf(receipt)),
     ...(await userPostsSince(receipt.said_at)),

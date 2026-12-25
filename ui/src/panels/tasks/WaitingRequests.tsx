@@ -1,6 +1,7 @@
 import type { KnowledgeNote, Question } from '@seti/shared'
 import { BookOpen, SquareArrowOutUpRight } from 'lucide-react'
 import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { LeavingList } from '@/components/motion/Leaving'
 import { Button } from '@/components/ui/button'
 import { useAgentRequests } from '@/hooks/useRequests'
 import { questionCalls } from '@/lib/agent-requests'
@@ -55,8 +56,12 @@ export function WaitingRequests({ taskId, title }: { taskId: string; title: stri
   const questions = questionCalls(requests.questions).flat()
   return (
     <>
-      {questions.length > 0 && <PendingQuestions title={title} questions={questions} />}
-      {requests.notes.length > 0 && <PendingNotes taskId={taskId} notes={requests.notes} />}
+      <LeavingList items={questions.length > 0 ? [questions] : []} keyOf={() => 'questions'}>
+        {(shown) => <PendingQuestions title={title} questions={shown} />}
+      </LeavingList>
+      <LeavingList items={requests.notes.length > 0 ? [requests.notes] : []} keyOf={() => 'notes'}>
+        {(notes) => <PendingNotes taskId={taskId} notes={notes} />}
+      </LeavingList>
     </>
   )
 }

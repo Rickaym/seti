@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { LeavingList } from '@/components/motion/Leaving'
 import { NoticeEntry } from '@/components/notices/NoticeEntry'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import type { StackItem } from '@/lib/notice-stack'
@@ -102,9 +103,9 @@ function SheetList({ items, entries }: Pick<SheetProps, 'items' | 'entries'>) {
       aria-label="Notifications"
       className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-4"
     >
-      {items.toReversed().map((entry) => (
-        <NoticeEntry key={entry.key} entry={entry} layout={layout} entries={entries} />
-      ))}
+      <LeavingList items={items.toReversed()} keyOf={(entry) => entry.key}>
+        {(entry) => <NoticeEntry entry={entry} layout={layout} entries={entries} />}
+      </LeavingList>
     </section>
   )
 }

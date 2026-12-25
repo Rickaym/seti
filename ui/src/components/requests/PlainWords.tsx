@@ -10,7 +10,7 @@ import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { messageClamps } from '@/lib/plain-message'
+import { messageClamps, saysUnrecognised } from '@/lib/plain-message'
 import { headlineOf } from '@/lib/replying'
 import { cn } from '@/lib/utils'
 import { ReplyingTo } from './ReplyingTo'
@@ -88,6 +88,8 @@ interface Props {
   bare?: boolean
   /** The card's headline where it shows above words that leave it out, so no place repeats. */
   headline?: string
+  /** Leave out the routine line on an unrecognised server, for a card that keeps it in its info. */
+  quiet?: boolean
 }
 
 /** A call in Seti's plain words: a line per action, the facts under it, then any message it sends. */
@@ -124,7 +126,7 @@ export function ActionLine({ action }: { action: PlainAction }) {
   )
 }
 
-export function PlainWords({ plain, className, bare = false, headline }: Props) {
+export function PlainWords({ plain, className, bare = false, headline, quiet = false }: Props) {
   const facts = plainFacts(plain)
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
@@ -142,7 +144,7 @@ export function PlainWords({ plain, className, bare = false, headline }: Props) 
           {plain.reading}
         </p>
       )}
-      {plain.reading === undefined && plain.unrecognised === true && !plain.quick && (
+      {!quiet && saysUnrecognised(plain) && (
         <p data-testid="plain-unrecognised" className="text-xs text-muted-foreground">
           {UNRECOGNISED_NOTE}
         </p>

@@ -111,6 +111,75 @@ export interface MailReplies {
   error: string | null
   /** The switch is on but Seti has not checked for new mail for `MAIL_STALE_MINUTES`. */
   stale: boolean
+  /** Whether the Gmail sign-in can send threaded replies, as the user's last check found. */
+  threaded: MailThreading
+}
+
+/** Why the Gmail sign-in cannot send threaded replies, as the last check found. */
+export type MailThreadingReason =
+  'no_sign_in' | 'token_refused' | 'api_disabled' | 'scope_missing' | 'network' | 'google_error'
+
+/** Each reason in plain words, for the status line and the audit log. */
+export const MAIL_THREADING_REASONS: Record<MailThreadingReason, string> = {
+  no_sign_in: 'the host has not signed in to the Gmail MCP server',
+  token_refused: 'Google refused the sign-in; sign in again',
+  api_disabled: 'enable the Gmail API in your Google Cloud project',
+  scope_missing: 'sign in again to allow sending and reading mail',
+  network: 'Seti could not reach Google',
+  google_error: 'Google answered with an error',
+}
+
+/** What the user's last check of the Gmail sign-in found; held in memory until Seti restarts. */
+export interface MailThreadingDetail {
+  checked_at: string
+  /** Null when ready. */
+  reason: MailThreadingReason | null
+  /** The scope names Google says the token carries, without their common prefix. */
+  scopes: string[]
+  /** Whether those scopes cover sending, reading messages and reading the send-as settings. */
+  send: boolean
+  read: boolean
+  settings: boolean
+  /** The status class of the Gmail API's profile call; null when Seti did not reach it. */
+  profile: '2xx' | '4xx' | '5xx' | null
+}
+
+/** Not checked until the user asks; the EA and agents get the state word alone. */
+export interface MailThreading {
+  state: 'not_checked' | 'ready' | 'not_ready'
+  /** Null before the first check and for the EA, agents and mods. */
+  detail: MailThreadingDetail | null
+}
+
+/** Why Seti did not send a threaded reply, or cannot tell whether Gmail sent it. */
+export type MailSendReason =
+  | MailThreadingReason
+  | 'not_found'
+  | 'too_large'
+  | 'bad_attachment'
+  | 'no_recipients'
+  | 'bad_recipient'
+  | 'bcc_unconfirmed'
+  | 'rate_limited'
+  | 'rejected'
+  | 'timeout'
+  | 'server_error'
+  | 'unreadable_answer'
+
+/** Each reason in plain words, for the agent's error and the user's toast. */
+export const MAIL_SEND_REASONS: Record<MailSendReason, string> = {
+  ...MAIL_THREADING_REASONS,
+  not_found: 'Gmail has no message or thread with that id',
+  too_large: 'the reply is larger than Gmail accepts',
+  bad_attachment: 'an attachment is not base64 content Seti can send',
+  no_recipients: 'the reply has no recipient',
+  bad_recipient: 'a recipient is not a plain email address',
+  bcc_unconfirmed: 'Seti does not send Bcc on threaded replies yet',
+  rate_limited: 'Gmail asked Seti to slow down',
+  rejected: 'Gmail refused the message',
+  timeout: 'Gmail did not answer in time',
+  server_error: 'Gmail answered with a server error',
+  unreadable_answer: 'Gmail answered in a way Seti could not read',
 }
 
 /** How long Mail replies may go without a run before the switch says Seti stopped checking. */

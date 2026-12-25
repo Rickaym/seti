@@ -1,3 +1,4 @@
+import { REQUEST_REASONS as REASONS } from '@seti/shared'
 import { TOO_LONG, tooLong } from './command-size.js'
 import { HELD_MERGE, mergeBeyondHold } from './held-merge.js'
 import { anyPlace, everyPlace, insideAny, resolvePath } from './paths.js'
@@ -131,11 +132,11 @@ function autoEdit(call: PolicyCall, ctx: PolicyContext): Decision {
     return decision('allow', 'mode', 'Auto mode allows edits inside the working directories')
   }
   if (inside(call.writes, undefined, ctx)) {
-    return decision('ask', 'mode', 'A symlink leads the edit out of the working directories')
+    return decision('ask', 'mode', REASONS.symlinkEdit.text)
   }
   return ctx.classifier
     ? decision('defer', 'mode', "No rule decides it, so the runtime's classifier does")
-    : decision('ask', 'mode', 'No rule allows it')
+    : decision('ask', 'mode', REASONS.noRule.text)
 }
 
 /** What the mode does with a call no rule decided. */
@@ -153,7 +154,7 @@ function byMode(call: PolicyCall, ctx: PolicyContext): Decision {
   if (ctx.classifier && (ctx.mode === 'auto' || (ctx.mode === 'plan' && call.kind !== 'edit'))) {
     return decision('defer', 'mode', "No rule decides it, so the runtime's classifier does")
   }
-  return decision('ask', 'mode', 'No rule allows it')
+  return decision('ask', 'mode', REASONS.noRule.text)
 }
 
 /** A protected write runs in bypass, goes to the classifier in auto, and asks otherwise. */
@@ -173,17 +174,17 @@ const readsOnly = (call: PolicyCall, ctx: PolicyContext) =>
 function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyContext): Decision {
   const risk = unsafe(call, ctx)
   if (risk === 'critical') {
-    return decision('ask', 'safety', 'It removes the root, home, a top-level or a working directory')
+    return decision('ask', 'safety', REASONS.removesRoot.text)
   }
   if (risk === 'protected') {
-    return decision(protectedWrite(ctx), 'safety', 'It writes repository state or configuration that runs code')
+    return decision(protectedWrite(ctx), 'safety', REASONS.writesCode.text)
   }
   if (risk === 'linked') {
     const verdict = protectedWrite(ctx) === 'defer' ? 'ask' : protectedWrite(ctx)
-    return decision(verdict, 'safety', 'A symlink leads the write to repository state or configuration')
+    return decision(verdict, 'safety', REASONS.symlinkWrite.text)
   }
   if (ctx.mode === 'plan' && call.kind === 'edit') {
-    return decision('ask', 'plan', 'Plan mode edits nothing until the user approves the plan')
+    return decision('ask', 'plan', REASONS.planMode.text)
   }
   const allow = allowRule(
     call,
@@ -222,21 +223,21 @@ function byRules(call: PolicyCall, ctx: PolicyContext): Decision {
   const review =
     call.mcp === undefined ? undefined : ofBehavior(rules, 'review').find((p) => reviews(p.rule.text, call.name))
   if (review !== undefined) {
-    return decision('review', 'review-rule', 'A review rule holds it for the user', review)
+    return decision('review', 'review-rule', REASONS.reviewRule.text, review)
   }
   const ask = firstMatch(ofBehavior(rules, 'ask'), call, ctx)
   if (ask !== undefined) {
-    return decision('ask', 'ask-rule', 'An ask rule matches', ask)
+    return decision('ask', 'ask-rule', REASONS.askRule.text, ask)
   }
   const unread = call.command === undefined ? null : unreadable(call.command)
   if (unread !== null) {
     return decision('ask', 'unreadable', unread)
   }
   if (call.kind === 'question') {
-    return decision('ask', 'question', 'Only the user answers a question')
+    return decision('ask', 'question', REASONS.question.text)
   }
   if (call.name === 'ExitPlanMode') {
-    return decision('ask', 'plan', 'Only the user approves a plan')
+    return decision('ask', 'plan', REASONS.plan.text)
   }
   return afterRules(call, rules, ctx)
 }

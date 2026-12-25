@@ -12,6 +12,7 @@ import { elicitVerdict } from './elicitation.js'
 import { namedWrites } from './outward-push.js'
 import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
+import { compactWithQuestions } from './question-reminders.js'
 import { repeatReason } from './repeat-guard.js'
 import { reviewAsked, reviewCall } from './review-hooks.js'
 import { dropRuleAllowed } from './rule-notes.js'
@@ -131,7 +132,9 @@ export const turnAnswers = {
   }),
   'repeat.ask': async (taskId: string, ask: NodeAsk<'repeat.ask'>, signal: AbortSignal) =>
     repeatCall(taskId, ask, signal),
-  'hook.compact': async (taskId: string) => ({ instructions: (await effectiveCompact(taskId)).instructions }),
+  'hook.compact': async (taskId: string) => ({
+    instructions: await compactWithQuestions(taskId, (await effectiveCompact(taskId)).instructions),
+  }),
   'sandbox.hosts': async (taskId: string) => ({
     hosts: [...(await allowedFor(taskId)), ...chatgptHostsFor(await taskOf(taskId))],
   }),

@@ -1,3 +1,4 @@
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -104,7 +105,8 @@ test('on a phone a merge an Ask rule holds names the rule and shows the PR found
     const id = await startAsking(request, described(LIVE_MERGE, LIVE_DESCRIPTION), AGENT_PRS)
     await page.goto(`/#agents/${id}`)
     const card = requestCard(page)
-    await expect(card.getByText('Your Ask rule holds this: Bash(gh pr merge:*)', { exact: true })).toBeVisible()
+    await expect(await openCardInfo(card)).toContainText('Your Ask rule holds this: Bash(gh pr merge:*)')
+    await closeCardInfo(card)
     await expect(card.getByRole('group', { name: 'Pull request dash#3782' })).toContainText(DASH_TITLE)
     await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
     await expectFitsPhone(page, 'request an Ask rule holds')

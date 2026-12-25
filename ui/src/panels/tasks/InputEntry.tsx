@@ -27,6 +27,7 @@ import {
   GitMerge,
   GitPullRequestClosed,
   Lock,
+  MessageCircleQuestion,
   MessageSquare,
   MessageSquareReply,
   MessageSquareText,
@@ -42,6 +43,7 @@ import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { plainLine } from '@/components/markdown-text/parsed'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { UserWordsChip } from '@/components/user-words/UserWordsChip'
 import { useFollowedThread } from '@/hooks/useFollowedThread'
 import { navigate } from '@/lib/route'
 import { subtaskRouteId } from '@/lib/subtasks'
@@ -91,7 +93,7 @@ function StateBadge({ input, queued }: { input: TaskInput; queued: boolean }) {
 const TEAM_FROM: Partial<Record<string, string>> = { user: 'you', ea: 'the EA' }
 
 /** A group chat message that mentioned the task or went to every active task. */
-function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
+function TeamEntry({ input, queued, at }: { input: TeamInput; queued: boolean; at: string }) {
   const from = TEAM_FROM[input.subject] ?? input.subject
   return (
     <div className={BOX} data-kind="input" data-input={`team-${input.kind}`}>
@@ -105,6 +107,13 @@ function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
           {input.kind === 'direct' ? `Direct message from ${from}` : `Group chat, from ${from}`}
           {input.kind === 'broadcast' && <span className="font-normal text-muted-foreground"> to every agent</span>}
         </span>
+        {input.receipt !== undefined && (
+          <UserWordsChip
+            messageId={input.message_id}
+            known={{ receipt: input.receipt, citedAt: input.receipt.cited_at ?? at }}
+            to="this agent"
+          />
+        )}
         <StateBadge input={input} queued={queued} />
       </div>
       {input.subject === 'user' ? (
@@ -144,6 +153,7 @@ const SETI_STYLES: Record<SetiInput['kind'], { icon: LucideIcon; className: stri
   denied: { icon: CircleX, className: 'border-border text-muted-foreground' },
   expired: { icon: Clock, className: 'border-border text-muted-foreground' },
   back: { icon: Plane, className: 'border-primary text-primary' },
+  answered: { icon: MessageCircleQuestion, className: 'border-primary text-primary' },
 }
 
 function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {
@@ -344,10 +354,18 @@ function PrEntry({ taskId, input, queued }: PrEntryProps) {
   )
 }
 
-function SourceEntry({ taskId, input, queued }: { taskId: string; input: TaskInput; queued: boolean }) {
+interface EntryProps {
+  taskId: string
+  input: TaskInput
+  queued: boolean
+  /** When the update reached the transcript. */
+  at: string
+}
+
+function SourceEntry({ taskId, input, queued, at }: EntryProps) {
   switch (input.source) {
     case 'team':
-      return <TeamEntry input={input} queued={queued} />
+      return <TeamEntry input={input} queued={queued} at={at} />
     case 'workspace':
       return <WorkspaceEntry input={input} queued={queued} />
     case 'channel':
@@ -364,8 +382,9 @@ function SourceEntry({ taskId, input, queued }: { taskId: string; input: TaskInp
 }
 
 /** An update from outside the conversation, marked while unread, once dismissed or when quiet. */
-export function InputEntry({ taskId, input, queued }: { taskId: string; input: TaskInput; queued: boolean }) {
-  const entry = <SourceEntry taskId={taskId} input={input} queued={queued} />
+export function InputEntry(props: EntryProps) {
+  const { input } = props
+  const entry = <SourceEntry {...props} />
   if (quietReason(input) !== undefined) {
     return <div className="opacity-60">{entry}</div>
   }

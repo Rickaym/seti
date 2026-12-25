@@ -2,7 +2,7 @@ import type { Options, PermissionResult, SDKUserMessage } from '@anthropic-ai/cl
 import { aborted, fakeMessage, FakeSdk, type FakeSession } from '../../fake-sdk.js'
 import type { Launcher } from '../../launcher.js'
 import { FakeProcess, launcherOf } from '../conformance/process.js'
-import { echoOf, type Script, type ScriptCall, type Step } from '../conformance/script.js'
+import { echoOf, outputOf, type Script, type ScriptCall, type Step } from '../conformance/script.js'
 import type { Rig, SpawnRecord } from '../conformance/target.js'
 import { answered, claudeTool, isGated } from './conformance-tools.js'
 
@@ -283,7 +283,7 @@ class TurnPlayer {
         return null
       }
     }
-    const output = name === 'AskUserQuestion' ? answered(decision.updatedInput) : (call.output ?? '')
+    const output = name === 'AskUserQuestion' ? answered(decision.updatedInput) : await outputOf(call)
     yield result(output, call.fails === true)
     return id
   }

@@ -1,4 +1,5 @@
 import type { PermissionRequest, PermissionTimeoutSettings, Task } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { openSeedDb } from './support/db.js'
 import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
@@ -34,11 +35,13 @@ test('the request timeout is set, counts down and denies on a phone', async ({ p
   await page.goto(`/#agents/${task.id}`)
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(PERMISSION_COMMAND)
-  const left = card.getByText(/^denies in /)
-  await expect(left).toHaveText(/^denies in (4h 0m|3h 59m)$/)
-  await expectFitsPhone(page, 'permission request with its countdown')
+  await expect(card.getByText(/^denies in /)).toHaveCount(0)
+  await expect(await openCardInfo(card)).toContainText(/Denies in (4h 0m|3h 59m)\./)
+  await expectFitsPhone(page, 'permission request with its countdown in its info')
+  await closeCardInfo(card)
   await page.clock.fastForward(200 * MINUTE)
-  await expect(left).toHaveText(/^denies in (40m|39m)$/)
+  await expect(await openCardInfo(card)).toContainText(/Denies in (40m|39m)\./)
+  await closeCardInfo(card)
 
   const [pending] = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
   const db = openSeedDb()

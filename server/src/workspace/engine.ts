@@ -70,10 +70,11 @@ function refreshOpen(area: WorkspaceArea, taskId: string | null): void {
   }
 }
 
+/** Refreshes what a team event changes; a type it does not know, from a newer process, is ignored. */
 function onTeamEvent(event: TeamStreamEvent): void {
   if (event.type === 'message') {
     refreshOpen('chat', null)
-  } else {
+  } else if (event.type === 'member') {
     refreshOpen('members', null)
     refreshOpen('chat', event.member.task_id)
   }
