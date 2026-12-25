@@ -281,6 +281,27 @@ async def test_dismiss_updates_asks_with_the_count_then_dismisses_up_to_the_newe
     assert "Fix the logout button" not in waiting.text
 
 
+async def test_dismiss_updates_leaves_answers_to_questions_waiting(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    answers = {"source": "seti", "kind": "answered", "title": "Answered: Ship it?", "request_id": "g1"}
+    rows = [
+        {"id": 2, "kind": "input", "payload": {"source": "pr", "kind": "review", "title": "Review"}},
+        {"id": 3, "kind": "input", "payload": answers},
+    ]
+    fake_seti.task_messages[TASK_LOGOUT] = rows
+    asked, done = await confirm(tools, "dismiss_updates", {"task": "logout"})
+    assert "This dismisses 1 update waiting for Fix the logout button (1 PR update)" in asked.text
+    assert done.text == "Dismissed 1 update for Fix the logout button; its agent never gets them."
+    assert fake_seti.writes() == [("POST", f"{LOGOUT}/inputs/dismiss", {}, {"up_to": 2})]
+    assert "dismissed_at" not in answers
+    only = await tools.call("dismiss_updates", {"task": "logout", "confirmed": True})
+    assert not only.ok
+    assert only.text == (
+        "Only answers to its questions wait for Fix the logout button, and those always reach its agent."
+    )
+
+
 async def test_dismiss_updates_asks_again_when_another_update_arrived(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:

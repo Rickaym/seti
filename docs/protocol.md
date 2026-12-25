@@ -1374,7 +1374,20 @@ interrupted only for that.
   field holds it until the field is left, Hold stops it, and a secret is never sent this way. The
   question call in the transcript shows each question and, once settled, its answer: a call's
   questions are those recorded with the runtime's id of that call, which `ask_question` takes from
-  the call's MCP `_meta` when the runtime sends it.
+  the call's MCP `_meta` when the runtime sends it. While the agent has not read the answers
+  (`unread_by_agent`, ATT-4) the call shows "Not read yet", whose tooltip says the agent reads
+  them at its next step, and the mark goes once the agent has read them.
+
+- ATT-42: A running agent with open questions is not held by them (ATT-4), so its questions show
+  quietly instead of as needing the user: its row in the agent list, a grid tile and its header
+  carry a question icon in the muted text colour, with the count beside it when there are two or
+  more, and the tooltip "N open questions; still working"; the row's own tooltip carries the same
+  line. In the header the icon follows the state and opens the agent's requests in the right
+  panel, and on a phone the header's requests button shows the icon alone in place of the diamond,
+  so Back keeps the row's one count. The Requests group of such an agent reads "Still working"
+  beside its count, whose tooltip says the answers reach it at its next step. None of these marks
+  takes the attention or failure colour or adds the agent to Needs you or its counts; once the
+  agent's turn ends with a question open it is blocked and shows as Needs you does.
 
 - ATT-37: On a phone (the one-pane layout) notifications are never a stack over or between the
   content, and nothing of them moves the reply box or scrolls the transcript. What waits on the
@@ -4192,7 +4205,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   read it hands it over at startup, where Seti also writes the update of any settled group that
   lacks one; a hand-over that could not go (the session could not start, the agent's folders were
   moving) goes again when the agent's session opens or its turn ends idle, and a message taken
-  back from the queue, as a stop does, leaves it for the next turn. A rewind of the conversation
+  back from the queue, as a stop does, leaves it for the next turn. Dismissing the waiting updates
+  never drops it: the dismissal, by the user or the EA, skips it and counts only what it dismissed,
+  and the queued line offers no Dismiss while only answers wait. A rewind of the conversation
   past the turn that read the answers to a question asked before it sends those answers again.
   While questions of the agent stay open, each turn starts with one line naming them, and Claude
   Code's compaction instructions name them too. An answer the user gave stays citable (CHAT-19)
@@ -6099,7 +6114,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sidebar's section rows, the workspace switcher and the settings pages' rows, which share one
   height, icon size, gap and padding. A small control inside a toolbar, such as an icon button
   or a chip, is 28 px, and a tiny one inside a line of text 24 px. The page bar, the agent's
-  header and the side panel's tab bar are 48 px and level with each other. Icons are 16 px, and
+  header and the side panel's header are 48 px and level with each other. Icons are 16 px, and
   14 px only inside a 24 px or meta-size control. On a touch screen every control still takes
   44 px and a phone page keeps its 56 px header. A menu's items read at the UI size, the size of
   the row or button that opens it, and at the meta size under the compact density. A chat's
@@ -6167,7 +6182,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   to the screen (its repo, or its workspace while another one is open); its planet at 20 px,
   whose orbit turns there too; its name; and one quiet
   phrase: the state in a word, or its pending requests in words ("1
-  request"), which open in the right panel; then the plan's progress (API-27); then, unless the
+  request"), which open in the right panel, or the state and the quiet question icon of a running
+  agent whose only requests are its open questions (ATT-42); then the plan's progress (API-27); then, unless the
   agent asks the user, why it stands where it does, such as its status line or when a usage limit
   lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
   pressing linked PR as a small mark, its state by shape (open, merged, closed) and its number,
@@ -6181,11 +6197,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   screen; More, which
   holds every other action of the agent and its mods; and the settings cog. While the right panel
   is open beside the chat, the header spans the chat alone and ends at the panel's edge, and the
-  panel runs the agent view's whole height with its tabs level with the header. The header never
+  panel runs the agent view's whole height with its own header level with the agent's. The
+  panel's header is one row that never wraps or grows: on the right, Files, Diff, Terminal and
+  Processes as icons with tooltips, the shown one marked, arrow keys, Home and End moving between
+  them, then Close; Diff's icon carries its changed files and the review notes still to send as
+  small counts, and Processes its running processes, which its tooltip and name also say. On the
+  left sits the shown view's own controls: the Terminal tab's terminals and actions (API-34), and
+  for the other tabs the tab's name. On a phone the icons sit in the panel's page bar beside Back
+  and the agent's name, and the Terminal tab's terminals take one row under it. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
   the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
-  open from the diamond alone. A subagent's view uses the same row:
+  open from the diamond alone, or from the question icon alone for a running agent's open
+  questions (ATT-42). A subagent's view uses the same row:
   the agent with its planet and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
@@ -6228,13 +6252,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
   tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
-  or its tools. The bar stays one row and ends with the shown terminal's actions, each acting on
+  or its tools. In an agent's panel the bar is the left of the panel's one header (API-26), its
+  sub-tabs scrolling sideways when they outgrow it; on a phone, and in Doctor's dialog, it is a
+  row of its own. The bar stays one row and ends with the shown terminal's actions, each acting on
   that terminal, an agent's or a home one: the icons mods put there (MOD-29), such as the
   runbook; Find in its output (also Ctrl+Shift+F, Cmd+F on Apple) and Restart with a new shell as
   icons with tooltips; then one menu with Rename, Font, Setup (SBX-28) and, where a layout takes
   terminals, Open in that layout, which moves the shell there still running. On a phone Find and Restart fold into that
-  menu. While a phone's keyboard is up the sheet's bar, tabs and terminal bar step aside for the
-  shell's rows. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
+  menu. While a phone's keyboard is up the sheet's bar and terminal bar step aside for the
+  shell's rows, the terminal bar staying while its rename field has the keyboard. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell. A browser forgets its terminals of agents archived or deleted, whose
   shells ended with them. With no agent open, Doctor's Terminal opens the home folder's
   terminals in a dialog with the same bar, starting a home shell. On a phone More's Terminal tile

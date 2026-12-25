@@ -8,7 +8,7 @@ import type { ReplyArgs } from './args.js'
 import { prepareReply } from './deliver.js'
 import type { ReplyPlan, ReplyView } from './plan.js'
 import { ensureMailThreading } from './readiness.js'
-import { readInFull, readInThread } from './reads.js'
+import { openedInThread, seenAttachmentMessage } from './reads.js'
 
 /** Why Seti leaves an allowed reply to the connector, which sends it unthreaded as before. */
 export type MissReason =
@@ -24,9 +24,9 @@ const hostZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 /** The messages the agent read in full this turn that the reply may answer, taken at the allow. */
 export function readAnswerable(taskId: string, server: string, args: ReplyArgs): ReadonlySet<string> {
   if (args.messageId !== null) {
-    return new Set(readInFull(taskId, server, args.messageId) ? [args.messageId] : [])
+    return new Set(seenAttachmentMessage(taskId, server, args.messageId) ? [args.messageId] : [])
   }
-  return args.threadId === null ? new Set() : readInThread(taskId, server, args.threadId)
+  return args.threadId === null ? new Set() : openedInThread(taskId, server, args.threadId)
 }
 
 /** The host's Gmail sign-in while the agent may use it; null without one or when it is off. */

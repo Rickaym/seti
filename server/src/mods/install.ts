@@ -26,9 +26,10 @@ import { modHost } from './bundled.js'
 import { requireUserConsent } from './consent-guard.js'
 import { bindGrants, boundByVariable, previewOf, type PackageOrigin } from './consent.js'
 import { isRequired, requiredReason } from './host.js'
-import { installedMod, storedGrants } from './installed.js'
+import { storedSignatureProblem, installedMod, storedGrants } from './installed.js'
 import { packageHash } from './package/hash.js'
 import { readFrom } from './package/read.js'
+import { SIGNATURE_FILE, releaseProblem } from './package/signed.js'
 import type { ValidPackage } from './package/validate.js'
 
 /** Where each previewed package came from, until the user installs it or it ages out. */
@@ -55,6 +56,10 @@ export async function requireDevMode(): Promise<void> {
 
 /** Keeps a checked package as a version of the mod, so install, update and rollback can use it. */
 export async function stageVersion(pkg: ValidPackage, origin: PackageOrigin): Promise<void> {
+  if (origin.kind === 'dev' && pkg.files.has(SIGNATURE_FILE)) {
+    throw new HttpError(409, 'Signed integrations cannot use live developer reload')
+  }
+  await checkRelease(pkg.manifest.id, pkg)
   await modVersions.stage({
     modId: pkg.manifest.id,
     hash: pkg.hash,
@@ -93,6 +98,10 @@ export async function checkedVersion(
   }
   if (packageHash(version.files) !== hash) {
     throw new HttpError(409, 'Its files changed since Seti checked them; check the package again')
+  }
+  const issue = await storedSignatureProblem(version)
+  if (issue !== null) {
+    throw new HttpError(409, issue)
   }
   const manifest = modManifest.parse(version.manifest)
   const problem = manifestProblem(manifest, 'third-party', modHost.bundledIds)
@@ -152,7 +161,8 @@ export async function installMod(input: ModInstallInput): Promise<void> {
   if ((await modInstalls.get(input.mod_id)) !== undefined && origin.kind !== 'dev') {
     throw new HttpError(409, 'It is installed already; update it from its page in Settings, Mods')
   }
-  const { manifest } = await checkedVersion(input.mod_id, input.hash)
+  const { manifest, version } = await checkedVersion(input.mod_id, input.hash)
+  await checkRelease(input.mod_id, { manifest, files: version.files, hash: input.hash })
   const grants = await bindGrants(manifest, input.connections ?? {})
   if (input.delete_earlier_data === true && (await modInstalls.get(manifest.id)) === undefined) {
     await removeInstall(manifest.id, true)
@@ -215,6 +225,7 @@ export async function rollbackMod(modId: string, hash: string): Promise<void> {
     throw new HttpError(409, 'That version waits for your consent; press Update to run it')
   }
   const { version, manifest } = await checkedVersion(modId, hash)
+  await preventSignatureRemoval(modId, install.current_hash, version.files)
   const { grants, widens } = await regrant(manifest)
   if (widens || version.ran_at === null) {
     await requireUserConsent({ stepUp: true })
@@ -255,4 +266,28 @@ export async function uninstallMod(modId: string, deleteData: boolean): Promise<
     summary: `Uninstalled the ${manifest?.name ?? modId} mod${deleteData ? ' and deleted its data' : ''}`,
     detail: { mod: modId, data_deleted: deleteData },
   })
+}
+
+async function preventSignatureRemoval(id: string, current: string, files: Map<string, Buffer>) {
+  if (!files.has(SIGNATURE_FILE) && (await modVersions.get(id, current))?.files.has(SIGNATURE_FILE) === true) {
+    throw new HttpError(409, 'A signed integration cannot be replaced with an unsigned package')
+  }
+}
+
+/** Check at staging and again at consent, since another release can arrive while a prompt waits. */
+export async function checkRelease(id: string, pkg: Pick<ValidPackage, 'manifest' | 'files' | 'hash'>) {
+  const row = await modInstalls.get(id)
+  if (row !== undefined) {
+    await preventSignatureRemoval(id, row.current_hash, pkg.files)
+  }
+  if (!pkg.files.has(SIGNATURE_FILE)) {
+    return
+  }
+  const history = (await modVersions.list(id)).filter(
+    (v) => v.ran_at !== null || v.hash === row?.pending_hash || v.hash === row?.current_hash,
+  )
+  const issue = releaseProblem({ version: pkg.manifest.version, hash: pkg.hash }, history)
+  if (issue !== null) {
+    throw new HttpError(409, issue)
+  }
 }

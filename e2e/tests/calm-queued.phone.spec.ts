@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { seedQueuedUpdates } from './support/calm-queued.js'
+import { seedQueuedAnswers, seedQueuedUpdates } from './support/calm-queued.js'
 import { edgesOf } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -25,4 +25,13 @@ test('the queued line fits the phone with its actions a finger tall', async ({ p
   const list = page.getByRole('dialog', { name: 'Queued updates' })
   await expect(list.getByTestId('queued-update')).toHaveCount(3)
   await expectFitsPhone(page, 'the queued list')
+})
+
+test('answers alone queue on the phone with Hand over a finger tall and no Dismiss', async ({ page }) => {
+  const id = await seedQueuedAnswers(unique('Phone queued answers'))
+  await page.goto(`/#agents/${id}`)
+  await expect(row(page)).toContainText('1 queued')
+  await expectTouchTarget(row(page).getByRole('button', { name: 'Hand over' }))
+  await expect(row(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+  await expectFitsPhone(page, 'the queued answers line')
 })

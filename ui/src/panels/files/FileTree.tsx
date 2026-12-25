@@ -6,6 +6,7 @@ import { PinToggle, RowMenu } from '@/panels/files/PinControls'
 import { TreeRow } from '@/panels/files/TreeRow'
 import { FILE_ICONS, fileLook } from '@/panels/files/file-icon'
 import { useTreeFolder, type TreeFolder, type TreeQuery } from '@/panels/files/useTreeFolder'
+import { ChangeMark } from './FileChanges'
 
 /** What every node of one tree shares: the agent, the panel's toggles and the file opener. */
 interface TreeContext extends Omit<TreeQuery, 'root' | 'path' | 'enabled'> {
@@ -85,7 +86,12 @@ function FileNode({ entry, root, level, ctx }: NodeProps) {
           mtime={entry.mtime}
           git={null}
           rebuildable={false}
-          actions={<PinToggle row {...target} />}
+          actions={
+            <>
+              <ChangeMark root={root} path={entry.path} />
+              <PinToggle row {...target} />
+            </>
+          }
           onClick={() => {
             ctx.onOpenFile({ ...entry, root, type: 'file', size: entry.size?.bytes ?? 0 })
           }}

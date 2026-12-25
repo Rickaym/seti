@@ -36,6 +36,7 @@ from seti_ea.toolkit import (
     ToolSpec,
     arg_bool,
     arg_str,
+    carries_answers,
     dicts,
     key_words,
     name_of,
@@ -975,10 +976,16 @@ class AgentActions:
     async def dismiss_updates(self, args: Mapping[str, Any]) -> ToolResult:
         task, title = await self._task_ref(args)
         page = await self._seti.get(f"/tasks/{task.get('id')}/messages", {"limit": 200})
-        rows = queued_update_rows(dicts(page.get("messages")) if isinstance(page, dict) else [])
+        waiting = queued_update_rows(dicts(page.get("messages")) if isinstance(page, dict) else [])
+        rows = [row for row in waiting if not carries_answers(row["payload"])]
         last = rows[-1] if rows else None
         if last is None:
-            raise ToolError(f"No updates are waiting for {title}.", f"Nothing waiting for {clip(title, 50)}")
+            nothing = (
+                f"Only answers to its questions wait for {title}, and those always reach its agent."
+                if waiting
+                else f"No updates are waiting for {title}."
+            )
+            raise ToolError(nothing, f"Nothing to dismiss for {clip(title, 50)}")
         tally: dict[str, int] = {}
         for row in rows:
             source = str(row["payload"].get("source", ""))

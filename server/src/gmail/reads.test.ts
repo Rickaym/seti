@@ -1,7 +1,14 @@
 import type { RuntimeEvent } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { TEXT_KEPT } from './excerpt.js'
-import { forgetGmailReads, newestInThread, noteGmailReads, seenMessage, TEXT_BUDGET } from './reads.js'
+import {
+  forgetGmailReads,
+  newestInThread,
+  noteGmailReads,
+  seenAttachmentMessage,
+  seenMessage,
+  TEXT_BUDGET,
+} from './reads.js'
 
 const started = (callId: string, tool: string, server = 'gmail'): RuntimeEvent =>
   ({
@@ -101,6 +108,38 @@ describe('noteGmailReads', () => {
     expect(newestInThread('t5', 'other', 'th1')).toBeNull()
     forgetGmailReads('t5')
     expect(newestInThread('t5', 'gmail', 'th1')).toBeNull()
+  })
+
+  it('keeps search previews for replies but requires opening a message to fetch attachments', () => {
+    const message = { id: 'm1', subject: 'Report' }
+    const search = JSON.stringify({ threads: [{ messages: [message] }] })
+    const task = 'attachment-search'
+    noteGmailReads(task, [started('a', 'search_threads'), ended('a', search)])
+    expect(seenMessage(task, 'gmail', 'm1')?.subject).toBe('Report')
+    expect(seenAttachmentMessage(task, 'gmail', 'm1')).toBe(false)
+    noteGmailReads(task, [
+      started('b', 'get_message'),
+      ended('b', JSON.stringify(message)),
+      started('c', 'search_threads'),
+      ended('c', search),
+    ])
+    expect(seenAttachmentMessage(task, 'gmail', 'm1')).toBe(true)
+    expect(seenAttachmentMessage(task, 'other', 'm1')).toBe(false)
+    expect(seenAttachmentMessage('other', 'gmail', 'm1')).toBe(false)
+    noteGmailReads(task, [{ type: 'turn.ended' } as RuntimeEvent])
+    expect(seenAttachmentMessage(task, 'gmail', 'm1')).toBe(false)
+  })
+
+  it('allows only messages returned in a successful thread read', () => {
+    const task = 'attachment-thread'
+    const result = JSON.stringify({ id: 'm1', subject: 'Report', messages: [{ id: 'm2', sender: 'bo@example.com' }] })
+    noteGmailReads(task, [started('a', 'get_thread'), { ...ended('a', result), status: 'error' } as RuntimeEvent])
+    expect(seenAttachmentMessage(task, 'gmail', 'm2')).toBe(false)
+    noteGmailReads(task, [started('b', 'get_thread'), ended('b', result)])
+    expect(seenAttachmentMessage(task, 'gmail', 'm1')).toBe(false)
+    expect(seenAttachmentMessage(task, 'gmail', 'm2')).toBe(true)
+    forgetGmailReads(task)
+    expect(seenAttachmentMessage(task, 'gmail', 'm2')).toBe(false)
   })
 
   it('ignores answers of calls that do not read mail', () => {

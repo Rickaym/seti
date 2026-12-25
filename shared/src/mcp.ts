@@ -278,3 +278,19 @@ export function localServerNote(localTo: readonly string[], defaultEnabled: bool
   const from = rest.length === 0 ? (first ?? '') : `${first ?? ''} and ${String(rest.length)} more`
   return `From ${from}; ${defaultEnabled ? 'on by default' : 'off unless turned on'}`
 }
+
+/** What is configured for a messaging integration, independent of any one agent's grants. */
+export interface IntegrationStatus {
+  provider: 'gmail' | 'slack' | 'whatsapp'
+  /** Configured server names, without asserting a working sign-in or a paired device. */
+  servers: string[]
+  /** Matching WhatsApp programs with no active host grant, including changed pins. */
+  host_required: string[]
+  /** Any reply switch for this provider is on. Switches are global, not per server. */
+  replies: boolean
+  /** Group replies for WhatsApp, channel threads for Slack. */
+  groups: boolean
+  dms: boolean
+  /** Last recorded message arrival, or last successful Gmail read, if any. */
+  last_event_at: string | null
+}

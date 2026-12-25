@@ -14,6 +14,7 @@ import {
   Headset,
   Info,
   KeyRound,
+  Cable,
   Layers,
   LockKeyhole,
   Network,
@@ -44,6 +45,7 @@ export type SettingsPageKey =
   | 'runtimes'
   | 'storage'
   | 'channels'
+  | 'integrations'
   | 'mcp'
   | 'plugins'
   | 'skills'
@@ -129,6 +131,12 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
   {
     group: 'Capabilities',
     pages: [
+      {
+        key: 'integrations',
+        label: 'Integrations',
+        icon: Cable,
+        keywords: 'gmail slack whatsapp attachments messaging replies',
+      },
       { key: 'mcp', label: 'MCP servers', icon: Blocks, keywords: 'tool servers connectors' },
       { key: 'skills', label: 'Skills', icon: SquareSlash, keywords: 'slash commands' },
       { key: 'tools', label: 'Shared tools', icon: Wrench, keywords: 'scripts proposed tools' },

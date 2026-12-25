@@ -74,6 +74,7 @@ export const ANALYTICS_SETTINGS_PAGES = [
   'storage',
   'channels',
   'mcp',
+  'integrations',
   'plugins',
   'skills',
   'tools',

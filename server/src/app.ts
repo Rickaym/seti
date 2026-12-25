@@ -137,6 +137,7 @@ import { terminalRoutes } from './routes/terminal.js'
 import { uploadRoutes } from './routes/uploads.js'
 import { usageRoutes } from './routes/usage.js'
 import { userRoutes } from './routes/user.js'
+import { whatsappRoutes } from './routes/whatsapp.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
 import { onTurnEnd, registerSessionMcpServers, registerTurnPreface } from './runner.js'
@@ -260,9 +261,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.use('/api/*', localOnly)
   app.use('/api/*', framedApiGuard)
   app.use('/api/*', apiBodyLimit)
-  app.use('/api/*', compressEventStreams)
-  app.use('/api/*', jsonEtag)
-  app.use('/api/*', analyticsSurface)
+  app.use('/api/*', compressEventStreams, jsonEtag, analyticsSurface)
   app.get('/api/ping', (c) => c.body(null, 204))
   app.route('/api/system/upgrade', setiUpgradeRoutes)
   app.route('/api/system', systemRoutes(shell))
@@ -279,6 +278,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/capabilities', capabilityRoutes)
   app.route('/api/channels', channelRoutes)
   app.route('/api/mcp', mcpRoutes)
+  app.route('/api/whatsapp', whatsappRoutes)
   app.route('/api/mod-admin', modAdminRoutes)
   app.route('/api/mods', modRoutes)
   app.route('/api/mod-asks', modAskRoutes)

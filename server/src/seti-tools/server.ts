@@ -6,6 +6,8 @@ import { STARTED_BY_AGENT, WORKERS_OFF } from '../crew/delegate-limits.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
+import { attachmentServers } from '../mods/gmail-attachments.js'
+import { canReadSlack } from '../mods/native-slack.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
 import { MutedRefusal } from '../team-mute.js'
@@ -85,11 +87,26 @@ export async function callSetiTool(
   }
 }
 
-/** The seti tools a session gets at the agent's Seti control level and Workers switch. */
-export const sessionTools = async (task: Task): Promise<readonly SetiTool[]> => [
-  ...toolsForAgent(task, await leadingOf(task)),
-  ...(await deskToolsOf(task.id)),
-]
+const isSlackTool = (entry: SetiTool) => entry.name.startsWith('mod_native-slack_')
+const isAttachmentTool = (entry: SetiTool) => entry.name.startsWith('mod_gmail-attachments_')
+
+/** Keep account tools out of the model's catalog unless an explicit grant backs them. */
+async function visibleTools(task: Task, tools: readonly SetiTool[]) {
+  const hideGmail = tools.some(isAttachmentTool) && (await attachmentServers(task.id)).length === 0
+  const hideSlack = tools.some(isSlackTool) && !(await canReadSlack(task.id))
+  const save = 'mod_native-slack_save'
+  const hideSave = !hideSlack && tools.some((entry) => entry.name === save) && !(await canReadSlack(task.id, true))
+  return tools.filter(
+    (entry) =>
+      !(hideGmail && isAttachmentTool(entry)) &&
+      !(hideSlack && isSlackTool(entry)) &&
+      !(hideSave && entry.name === save),
+  )
+}
+
+export async function sessionTools(task: Task): Promise<readonly SetiTool[]> {
+  return visibleTools(task, [...toolsForAgent(task, await leadingOf(task)), ...(await deskToolsOf(task.id))])
+}
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
 function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostTool[] {
@@ -117,7 +134,15 @@ export async function sessionSetiServers(task: Task): Promise<Record<string, rea
 export async function setiToolSets(task: Task) {
   const leading = await leadingOf(task)
   const desk = await deskToolsOf(task.id)
-  return { full: [...toolsForAgent(task, leading), ...desk], lean: [...leanToolsForAgent(task, leading), ...desk] }
+  const full = await visibleTools(task, [...toolsForAgent(task, leading), ...desk])
+  return {
+    full,
+    lean: [
+      ...leanToolsForAgent(task, leading),
+      ...desk,
+      ...full.filter((entry) => isAttachmentTool(entry) || isSlackTool(entry)),
+    ],
+  }
 }
 
 const ASK_AT_ONCE =

@@ -8,6 +8,20 @@ user granted. This guide covers third-party mods first, then bundled and theme m
 and may not do is in [section 17 of the protocol](protocol.md#17-mods); this guide is how to build
 one for Seti.
 
+## Integrations
+
+Open Settings, Integrations to connect services and manage optional tools. The bundled
+[Gmail attachment](../mods/gmail-attachments/README.md) and [Slack thread](../mods/native-slack/README.md)
+mods start disabled. Their host implementations ship with Seti.
+
+For WhatsApp, start a compatible bridge before adding the MCP server. In its trusted host stdio
+configuration, set `WHATSAPP_API_URL` to an explicit loopback endpoint such as
+`http://127.0.0.1:8080/api` and `WHATSAPP_BRIDGE_TOKEN` to the matching bearer token. Enable Host
+only for a command you trust. Check the connection in Integrations to see a fresh QR code when
+pairing is available. Closing the dialog stops polling. Reconnect affects the selected bridge.
+
+For separately distributed sandboxed integrations, see the [signing guide](../server/src/mods/package/SIGNING.md).
+
 ## Building a third-party mod
 
 A third-party mod is a package of plain files: a `seti-mod.json` manifest, an optional `logic.js`

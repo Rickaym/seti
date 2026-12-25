@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { CapabilitiesSnapshot, McpServer } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { messagingService, withRecognised } from './mcp-identity.js'
+import { enabledPluginServers, messagingService, withRecognised } from './mcp-identity.js'
 
 /** A Claude home with one installed plugin that declares `servers` in its .mcp.json. */
 function pluginHome(plugin: string, servers: Record<string, unknown>): string {
@@ -17,6 +17,17 @@ function pluginHome(plugin: string, servers: Record<string, unknown>): string {
 }
 
 describe('which messaging service a server is', () => {
+  it('lists only enabled user plugins at setup before there is a probe', () => {
+    const entry = { type: 'http', url: 'https://mcp.slack.com/mcp' }
+    const home = pluginHome('slack', { slack: entry })
+    const settings = path.join(home, 'settings.json')
+    expect(enabledPluginServers(home)).toEqual([])
+    fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { 'slack@market': true } }))
+    expect(enabledPluginServers(home)).toEqual([['plugin:slack:slack', entry]])
+    fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { 'slack@market': false } }))
+    expect(enabledPluginServers(home)).toEqual([])
+  })
+
   it('knows the Slack plugin by its URL on slack.com', async () => {
     const home = pluginHome('slack', { slack: { type: 'http', url: 'https://mcp.slack.com/mcp' } })
     expect(await messagingService('plugin_slack_slack', home)).toBe('slack')

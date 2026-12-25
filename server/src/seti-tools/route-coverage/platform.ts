@@ -146,6 +146,18 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/mcp/connectors': ea('list_mcp_servers'),
   'PUT /api/mcp/defaults/:name': ea('set_mcp_default'),
   'PUT /api/mcp/host/:name': user('security', 'Run an MCP server on the host. Security setting'),
+  'GET /api/mcp/integration-status': user(
+    'security',
+    'Read private server names, host grants and inbound messaging status',
+  ),
+  'POST /api/whatsapp/:name/connection': user(
+    'security',
+    'Inspect the bridge and its private linked-device pairing code',
+  ),
+  'POST /api/whatsapp/:name/reconnect': user(
+    'security',
+    'Request a linked-device session or a new WhatsApp pairing code',
+  ),
   'GET /api/mcp/selection': ea('set_mcp_default'),
   'POST /api/mcp/servers': ea('add_mcp_server'),
   'DELETE /api/mcp/servers/:name': ea('remove_mcp_server'),

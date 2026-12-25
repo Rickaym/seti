@@ -83,3 +83,22 @@ test('an agent without a repository says there is nothing to compare', async ({ 
     'The agent works in no repository yet, so there is nothing to compare.',
   )
 })
+
+test('Files and Diff follow the same change in a nested clone', async ({ page }) => {
+  const { id } = await seedDiffAgent()
+  await page.goto(`/#agents/${id}`)
+  await header(page).getByRole('button', { name: 'Files', exact: true }).click()
+  const panel = agentPanel(page)
+  await panel.getByRole('button', { name: /^Changed 4/u }).click()
+  await panel.getByRole('button', { name: 'View diff of src/routes/orders.ts' }).click()
+  const card = diffCard(page, 'src/routes/orders.ts')
+  await card.getByRole('button', { name: 'Open in Files' }).click()
+  await expectTab(page, 'Files')
+  await expect(panel.getByText('orders.ts', { exact: true }).first()).toBeVisible()
+  await panel.getByRole('button', { name: 'View diff', exact: true }).click()
+  await expect(card).toBeVisible()
+  await panel.getByRole('button', { name: 'Show more diffs' }).click()
+  await expect(diffCard(page, 'src/legacy.ts')).toContainText('Deleted file')
+  await changedFile(page, 'src/legacy.ts').click()
+  await expect(diffCard(page, 'src/legacy.ts').getByRole('button', { name: 'Open in Files' })).toHaveCount(0)
+})

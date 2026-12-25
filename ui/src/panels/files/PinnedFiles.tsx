@@ -72,7 +72,7 @@ function PinRow({ taskId, pin, onOpen }: { taskId: string; pin: FilePin; onOpen:
                 className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
               />
             )}
-            <span className="w-16 shrink-0 text-right text-meta text-muted-foreground tabular-nums">
+            <span className="sr-only shrink-0 text-right text-meta text-muted-foreground tabular-nums">
               {relativeTime(pin.mtime)}
             </span>
           </button>
@@ -104,7 +104,7 @@ export function PinnedFiles({ taskId, onOpen }: { taskId: string; onOpen: (entry
         <Pin className="size-3.5" />
         Pinned
       </h3>
-      <ul className="max-h-72 overflow-y-auto pb-1">
+      <ul className="flex gap-2 overflow-x-auto px-3 pb-2 [&>li]:w-60 [&>li]:shrink-0 [&>li]:rounded-lg [&>li]:border [&>li]:border-border">
         {pins.pins.map((pin) => (
           <PinRow key={pin.id} taskId={taskId} pin={pin} onOpen={onOpen} />
         ))}

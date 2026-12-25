@@ -19,7 +19,7 @@ test('lists the background shell an agent started, with its output, and stops it
   const panel = await openProcesses(page)
   const tab = panelTab(page, 'Processes')
   await expect(tab).toHaveAccessibleName('Processes, 1 running')
-  await expect(tab).toHaveText(/^Processes\s*1$/)
+  await expect(tab).toHaveText('1')
   const shells = panel.getByRole('region', { name: 'Background shells' })
   const row = shells.getByTestId('shell-row')
   await expect(row).toHaveCount(1)

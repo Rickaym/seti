@@ -1,5 +1,5 @@
 import type { ChangedFile, ChangeStatus, CloneChanges } from '@seti/shared'
-import { FolderGit2, MessageSquareText, RotateCw } from 'lucide-react'
+import { GitBranch, FolderGit2, MessageSquareText, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { OptionSelect } from '@/components/OptionSelect'
@@ -45,6 +45,12 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
   const clones = state.data?.clones ?? []
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-border px-3.5 py-2.5">
+      {changes.branch !== null && (
+        <span className="flex min-w-0 items-center gap-1.5 text-ui text-muted-foreground">
+          <GitBranch className="size-3.5 shrink-0" />
+          <span className="truncate">{changes.branch}</span>
+        </span>
+      )}
       {clones.length > 1 && (
         <OptionSelect
           size="sm"
@@ -146,13 +152,42 @@ interface ChangesProps {
   want: string | null
 }
 
+function Patch({ taskId, changes, root, file }: Omit<ChangesProps, 'want'> & { file: ChangedFile }) {
+  const diff = useFileChange(taskId, { clone: changes.clone, base: changes.base ?? undefined }, file)
+  return <DiffCard taskId={taskId} clone={{ id: changes.clone, root }} file={file} state={diff} />
+}
+
+/** Keep the requested file first. Bound concurrent patch reads even in a large checkout. */
+function PatchStack({ taskId, changes, root, file }: Omit<ChangesProps, 'want'> & { file: ChangedFile }) {
+  const [limit, setLimit] = useState(changes.files.length <= 3 ? 3 : 1)
+  const files = [file, ...changes.files.filter((each) => each.path !== file.path)]
+  return (
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      {files.slice(0, limit).map((each) => (
+        <Patch key={each.path} taskId={taskId} changes={changes} root={root} file={each} />
+      ))}
+      {files.length > limit && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full"
+          onClick={() => {
+            setLimit((n) => n + 3)
+          }}
+        >
+          Show more diffs
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** The changed files, then the picked file's diff; the wanted or first file until one is picked. */
 function Changes({ taskId, changes, root, want }: ChangesProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const notes = useNotesByPath(taskId, changes)
   const file =
     changes.files.find((each) => each.path === picked) ?? wantedFile(changes.files, want) ?? changes.files[0] ?? null
-  const diff = useFileChange(taskId, { clone: changes.clone, base: changes.base ?? undefined }, file)
   if (file === null) {
     const against = changes.base ?? 'the last commit'
     return <Note text={`No changes against ${against}.`} />
@@ -182,9 +217,7 @@ function Changes({ taskId, changes, root, want }: ChangesProps) {
           More files changed than the list holds; it shows the first {plural(changes.files.length, 'file')}.
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <DiffCard taskId={taskId} clone={{ id: changes.clone, root }} file={file} state={diff} />
-      </div>
+      <PatchStack key={file.path} taskId={taskId} changes={changes} root={root} file={file} />
     </>
   )
 }
