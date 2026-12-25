@@ -10,6 +10,8 @@ export const PRINCIPLES = {
   voice: "Only the user writes an agent's prompts; the EA and agents reach it through the group chat.",
   irreversible: 'Deletions that cannot be undone stay with the user.',
   review: 'What reaches every agent, or what an agent reads from outside, is reviewed by the user.',
+  outside:
+    "Agents reach only the hosts the user allowed, so an address an agent wrote is fetched only on the user's own click.",
 } as const
 
 export type Principle = keyof typeof PRINCIPLES

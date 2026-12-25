@@ -195,6 +195,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/questions': ea('answer_question'),
   'POST /api/questions/:id/secret': user('secrets', 'Answer a secret question. Secret value'),
   'POST /api/questions/answers': ea('answer_question'),
+  'POST /api/remote-images': user(
+    'outside',
+    'Load one image from outside that the user clicked in text Seti shows. Server refuses delegates',
+  ),
   'GET /api/requests': ea('search_seti'),
   'GET /api/requests/acks': ea('search_seti'),
   'POST /api/requests/acks/acknowledge': ea('answer_question'),

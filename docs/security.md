@@ -1700,6 +1700,16 @@ that minute and a clean stop loses nothing. Refused hosts stay transcript lines 
 and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
 reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
 
+## Images in agents' text
+
+An agent held to its allowlist could still reach any host through your browser by writing an image
+address into its reply, with data in the query. Seti does not fetch such an image by itself: text
+an agent, the EA, a mod or an outside service wrote shows an image from outside as a chip naming
+its host, and only your click loads it, fetched by Seti's server to public addresses with no
+cookie or referrer ([API-50](protocol.md#19-client-contract)). The page's content security policy
+allows images only from Seti, `data:` and `blob:`, so the browser refuses any other remote image
+too. A click still sends the address, and whatever it carries, to that host.
+
 ## Sockets of agents on Host network
 
 Seti samples the sockets of each agent on Host network every 30 seconds

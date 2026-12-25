@@ -60,12 +60,36 @@ export interface SinkUpstream {
   close: () => Promise<void>
 }
 
-/** Answers the kitchen-sink mod's summarize call, echoing the Authorization header back. */
-function answer(request: SinkRequest): { status: number; body: unknown } {
+/** The address of a picture the fake upstream serves, as text outside Seti would link it. */
+export const SINK_IMAGE = `https://${SINK_HOST}/chart.png`
+
+/** A one-pixel PNG, the picture at SINK_IMAGE. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+interface Answer {
+  status: number
+  type: string
+  body: string | Buffer
+}
+
+const json = (status: number, body: unknown): Answer => ({
+  status,
+  type: 'application/json',
+  body: JSON.stringify(body),
+})
+
+/** The sink's answers: the summarize call echoing its Authorization header, and the picture. */
+function answer(request: SinkRequest): Answer {
   if (request.method === 'POST' && request.path === '/v1/summarize') {
-    return { status: 200, body: { summary: 'All quiet', echo: request.headers.authorization ?? null } }
+    return json(200, { summary: 'All quiet', echo: request.headers.authorization ?? null })
   }
-  return { status: 404, body: { error: 'not found' } }
+  if (request.method === 'GET' && request.path.startsWith(new URL(SINK_IMAGE).pathname)) {
+    return { status: 200, type: 'image/png', body: PIXEL }
+  }
+  return json(404, { error: 'not found' })
 }
 
 /** A fake HTTPS upstream for the sink host, on a port of its own. */
@@ -84,8 +108,8 @@ async function startSinkUpstream(): Promise<SinkUpstream> {
       )
       const request = { method: req.method ?? '', path: req.url ?? '', headers, body: Buffer.concat(chunks).toString() }
       seen.push(request)
-      const { status, body } = answer(request)
-      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+      const { status, type, body } = answer(request)
+      res.writeHead(status, { 'content-type': type }).end(body)
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
