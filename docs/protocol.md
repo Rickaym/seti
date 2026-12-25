@@ -2174,11 +2174,22 @@ interrupted only for that.
   implementation's own reason line; the agent's reason line reads the description in place of
   the call when there is one. The reason line is the implementation's own words about why it
   asks: a call an `ask` rule holds names that rule ("Your Ask rule holds this: <rule>"); it never
-  repeats the agent's description, and with no known reason there is no reason line. Settings,
+  repeats the agent's description, and with no known reason there is no reason line. A routine
+  reason line, one that says only why Seti asks for that kind of call (a line `REQUEST_REASONS` in
+  `shared/` marks routine, a runtime that asks about every call, or the Ask rule that holds it),
+  shows in the card's info instead: one info icon named "About this request" in the card's title
+  row, which opens on a tap or a click, closes on Esc or a tap elsewhere, and carries the same
+  lines as its accessible description. Any other reason line, an egress write's included, and any
+  text Seti does not know stays on the card. The info also carries the rule Always adds, the rule
+  Just this adds (PERM-35), what Always does on a repeat, the line on an unrecognised server
+  (PERM-19) and the countdown of PERM-7 while it is far; the Always and Just this buttons still
+  name their rule in their tooltip. Settings,
   Permissions lists the requests that wait by agent with the call as Seti reads it (`summary`),
   and the agent's description, when there is one, as a muted line under it, never in its place.
 - PERM-7: Timeout is one install-wide setting: off, 3 min, 10 min, 15 min, 1 h (default), 4 h or
-  24 h from when the request was raised. A new value applies to waiting requests.
+  24 h from when the request was raised. A new value applies to waiting requests. A card shows
+  "denies in" and the time left once 10 minutes or less remain, in the warning tone for the last
+  5; before that, the time left and the deadline are in the card's info (PERM-6).
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again; for a call a
   review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
@@ -2357,7 +2368,7 @@ interrupted only for that.
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
   a file, a voice message, a WhatsApp send PERM-29 keeps Open-only or an unknown channel gets
   only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
-  never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
+  never offers Always for a send, only its card does, naming the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
   one tap away under Details, in the call block of API-30, and the card's Edit still changes the fields before the send.
@@ -2404,8 +2415,9 @@ interrupted only for that.
   description, content, text, message, comment) as its `message`. A call an entry knows but
   cannot account for shows as written instead. On a server Seti does not recognise as a messaging
   service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
-  says in one muted line that Seti does not recognise the server as a messaging service, so it
-  shows the call's own fields; a `reading` line of PERM-31 takes that line's place. The generic form is `accounted` false, so its
+  says in one line of the card's info (PERM-6) that Seti does not recognise the server as a
+  messaging service, so it shows the call's own fields; a `reading` line of PERM-31 takes that
+  line's place, on the card itself. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -2765,7 +2777,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   holds, a review, a repeat, an egress write, a Codex or Gemini agent's call, a command line that
   reads as a send (PERM-32), an MCP tool Seti knows sends or deletes (PERM-24), or a tool of Seti's
   own `seti` and `shared` servers, which reach security settings, credentials and connections.
-  The card offers it as Just this beside the rule's text; only the user's own answer adds it
+  The card offers it as Just this, naming the rule in its tooltip and its info (PERM-6); only the
+  user's own answer adds it
   (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
   as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
   Why: approving the same exact call again and again led to broad prefix rules or none.
@@ -2942,7 +2955,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   the setting. A host added or a server turned on is filed as `allow_host` or `mcp_server`. The
   request stores the canonical line and the control room's own description of it, which the card,
   the reason line, the update and the audit show beside the agent's reason; the card of an
-  `allow_host` or `mcp_server` request also shows its line. Allow reads the line again against the
+  `allow_host` or `mcp_server` request also carries its line, in the card's info (PERM-6) beside
+  the list the change joins. Allow reads the line again against the
   agent's state and runs it as the user would (409 when it no longer applies). Only the tool call
   files one: a line in a reason, a message, a tool result or a transcript never does.
 - CHG-18: The card of an `allow_host` request offers Edit host, by which the user changes the host

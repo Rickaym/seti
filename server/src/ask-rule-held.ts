@@ -1,5 +1,5 @@
 import os from 'node:os'
-import { claudeToolCall, clip, type Task } from '@seti/shared'
+import { askRuleReason, claudeToolCall, clip, type Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { decideWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
@@ -18,13 +18,12 @@ const RULE_CHARS = 80
 const shorten = (rule: string) => clip(rule, RULE_CHARS)
 
 /** Seti's reason line for a call an ask rule holds, naming the rule; Seti's own rules say so. */
-const askRuleReason = (rule: string, builtIn = false): string =>
-  `${builtIn ? "Seti's" : 'Your'} Ask rule holds this: ${shorten(rule)}`
+const ruleReason = (rule: string, builtIn = false): string => askRuleReason(shorten(rule), builtIn)
 
 /** The reason line for the rule a decision names by its ref, or null when it names none. */
 export function reasonForRef(rules: readonly SourcedRule[], ref: string | null): string | null {
   const rule = ref === null ? undefined : rules.find((one) => one.ref === ref)
-  return rule === undefined ? null : askRuleReason(rule.text, rule.ref.startsWith('builtin:'))
+  return rule === undefined ? null : ruleReason(rule.text, rule.ref.startsWith('builtin:'))
 }
 
 /** The rule the runtime says forced the ask, in rule syntax, or null when it says none. */
@@ -57,7 +56,7 @@ export async function askRuleOf(
 ): Promise<HeldBy | null> {
   const matched = matchedRule(asked.matchedAskRule)
   if (matched !== null) {
-    return { rule: matched, builtIn: false, reason: askRuleReason(matched) }
+    return { rule: matched, builtIn: false, reason: ruleReason(matched) }
   }
   const task = await tasks.get(taskId)
   if (task === undefined) {
@@ -69,7 +68,7 @@ export async function askRuleOf(
   }
   const found = rules.find((one) => one.ref === decision.rule)
   const builtIn = found?.ref.startsWith('builtin:') === true
-  return { rule: found?.text ?? tool, builtIn, reason: reasonForRef(rules, decision.rule) ?? askRuleReason(tool) }
+  return { rule: found?.text ?? tool, builtIn, reason: reasonForRef(rules, decision.rule) ?? ruleReason(tool) }
 }
 
 /**

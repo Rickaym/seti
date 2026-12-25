@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { AgentPermissions, Envelope, PermissionPolicy, Task } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { OUTSIDE_PUSH_PROMPT, PUSHED } from './support/fake-push.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -44,7 +45,8 @@ test('a push outside the user organisations asks first, and Always adds PushTo',
   await page.goto(`/#agents/${id}`)
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(`Push to ${owner}/tool, outside your organisations`)
-  await expect(card).toContainText(`Always adds PushTo(${owner})`)
+  await expect(await openCardInfo(card)).toContainText(`Always adds PushTo(${owner})`)
+  await closeCardInfo(card)
   await page.screenshot({ path: test.info().outputPath('push-request.png') })
   await card.getByRole('button', { name: 'Always', exact: true }).click()
   await expect(page.getByRole('main').getByText(PUSHED, { exact: true })).toBeVisible()

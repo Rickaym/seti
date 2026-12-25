@@ -1,4 +1,5 @@
 import type { AgentPermissions } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { PERMISSION_DONE } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -36,7 +37,8 @@ test('on a phone Just this fits the card and adds the narrow rule with a tap', a
   const id = await agentAllowedThrice(request, 'Phone narrow agent')
   await page.goto(`/#agents/${id}`)
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
-  await expect(card).toContainText(`Always allows only ${NARROW_RULE}`)
+  await expect(await openCardInfo(card)).toContainText(`Just this always allows only ${NARROW_RULE}`)
+  await closeCardInfo(card)
   const narrow = card.getByRole('button', { name: 'Just this' })
   await expectTouchTarget(narrow, 'Just this')
   await expectFitsPhone(page, 'request with a narrow rule')
