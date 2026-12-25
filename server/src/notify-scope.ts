@@ -31,7 +31,12 @@ export async function changeNotifyScope(deviceId: string, change: NotifyScopeInp
   }
   const before = await notifyScopes.get(deviceId)
   const next = await notifyScopes.set(deviceId, change)
-  if (next.workspace_only !== before.workspace_only) {
+  if (
+    next.workspace_only !== before.workspace_only ||
+    next.requests !== before.requests ||
+    next.all_requests !== before.all_requests ||
+    next.private_requests !== before.private_requests
+  ) {
     const pushLabel = (await pushDevices.list()).find((device) => device.device_id === deviceId)?.label
     const label = pushLabel ?? 'a device without push'
     await audit.record({
@@ -41,7 +46,7 @@ export async function changeNotifyScope(deviceId: string, change: NotifyScopeInp
       summary: next.workspace_only
         ? `Notifications of ${label} keep to its open workspace`
         : `Notifications of ${label} cover every workspace`,
-      detail: { device: label, workspace_only: next.workspace_only },
+      detail: { device: label, ...next },
     })
   }
   return next

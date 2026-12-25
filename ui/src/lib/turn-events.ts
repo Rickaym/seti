@@ -1,6 +1,6 @@
 import {
   listedStatus,
-  tierToasts,
+  failed,
   turnAttention,
   type AgentNotifyKind,
   type NotificationSettings,
@@ -72,7 +72,7 @@ export interface Wanted {
 /**
  * The events to raise on this page: not muted, not on screen, in a workspace this device hears
  * about, and not about an agent the EA reports on, whose inbox item is its one surface.
- * Needs-you always shows; a finished turn shows while the active tier toasts.
+ * Finished and failures have separate preferences. Pending decisions always get through.
  */
 export function wantedEvents(events: readonly TurnEvent[], { settings, shown, eaTasks, hears }: Wanted): TurnEvent[] {
   return events.filter(
@@ -81,6 +81,8 @@ export function wantedEvents(events: readonly TurnEvent[], { settings, shown, ea
       !shown.has(event.task.id) &&
       eaTasks?.has(event.task.id) !== true &&
       hears?.(event.task.workspace_id) !== false &&
-      (event.kind === 'needs_you' || tierToasts(settings, 'active')),
+      (event.kind === 'finished'
+        ? settings.finished === 'notify'
+        : settings.failures !== false || !failed(listedStatus(event.task))),
   )
 }

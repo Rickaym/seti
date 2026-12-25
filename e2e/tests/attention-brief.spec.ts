@@ -1,9 +1,17 @@
-import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief } from './support/attention.js'
+import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief, setFinished } from './support/attention.js'
 import { EA_HEADERS } from './support/env.js'
 import { briefOnlyForOwnTurn } from './support/finished-origin.js'
 import { expect, test, unique } from './support/fixtures.js'
 
 test.use({ serverEnv: BRIEF_ENV })
+
+test.beforeEach(async ({ request }) => {
+  await setFinished(request, 'brief')
+})
+
+test.afterEach(async ({ request }) => {
+  await setFinished(request, 'silent')
+})
 
 /** The brief reaches the page at its next poll of attention, at most ten seconds on. */
 const BRIEF_MS = 15_000

@@ -161,7 +161,7 @@ test('the switcher marks other workspaces that need you and the status bar count
   await expect(workspaceItem(page, quiet.name)).toHaveAccessibleName(quiet.name)
   await workspaceItem(page, failing.name).click()
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${failing.name}`)
-  await expect(item).toHaveText(/^\d+ need you$/)
+  await expect(item).toHaveText(/^Needs you \u00b7 \d+\s*Review$/)
   await expect(needsYouList(page).locator(`[data-task-id="${failed}"]`)).toBeVisible()
 })
 

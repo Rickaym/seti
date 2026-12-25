@@ -35,6 +35,7 @@ import {
   TASK_RETENTION_DAYS,
 } from './config.js'
 import { openDatabase, sql, tasks } from './db.js'
+import { startDecisionPush } from './decision-push.js'
 import { settleDefaultModels } from './default-models.js'
 import { startDiskFloorWatch } from './disk-floor-start.js'
 import { startDiskWatch } from './disk-watch.js'
@@ -290,6 +291,7 @@ startMemoryFloor(() => {
 startHeapWatch()
 startLoopWatch()
 shareFollower.start()
+startDecisionPush()
 startDreamTicker()
 startTrashSweep()
 startCodexKeeper()

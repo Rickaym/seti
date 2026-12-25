@@ -1,5 +1,6 @@
 import { pageBuild, workerScript } from '@/lib/app-build'
 import { adoptWorker } from '@/lib/app-update'
+import { mayLeave } from '@/lib/leave-guard'
 
 async function register(): Promise<void> {
   const script = workerScript(pageBuild(document))
@@ -14,7 +15,11 @@ function openFromNotification(event: MessageEvent): void {
   }
   const url = 'url' in data && typeof data.url === 'string' ? new URL(data.url, window.location.origin) : null
   if (url?.origin === window.location.origin && url.hash !== '') {
-    window.location.hash = url.hash
+    void mayLeave().then((allowed) => {
+      if (allowed) {
+        window.location.hash = url.hash
+      }
+    })
   }
 }
 

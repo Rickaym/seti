@@ -1192,7 +1192,7 @@ interrupted only for that.
 | Tier      | Events                                                                                    | Surfaces allowed                | Default |
 | --------- | ----------------------------------------------------------------------------------------- | ------------------------------- | ------- |
 | `urgent`  | needs-you, failed turn, failed CI, critical alert, mention of or direct message to the EA | `push`, `toast`                 | `push`  |
-| `active`  | finished turn (ATT-39) of an unwatched agent, reminder, follow-up, alert, model fallback  | `push`, `toast`, `brief`, `off` | `push`  |
+| `active`  | reminder, follow-up, alert, model fallback                                                | `push`, `toast`, `brief`, `off` | `push`  |
 | `digest`  | routine news of an agent the EA watches                                                   | same                            | `brief` |
 | `passive` | what only informs the EA                                                                  | same                            | `off`   |
 
@@ -1207,10 +1207,16 @@ interrupted only for that.
 - ATT-10: The push count restarts when the user returns. Needs-you is never capped: on surface
   `toast` with no focused page that hears it, it is pushed; only with no push device that hears it
   does it wait for the brief.
-- ATT-11: An agent the EA watches or waits for MUST get no push or toast of its own; the EA's
+- ATT-11: Except for formal requests (ATT-14), an agent the EA watches or waits for MUST get no push or toast of its own; the EA's
   inbox item, routed by this section, is its one surface. Its turn ended by a stop is routine news
   (`digest`); a turn a restart cut off is `urgent`, and startup reports each one it did not resume.
-- ATT-39: A turn that ends idle MUST be a finished-turn event (a push, a page notice, its chime, a
+- ATT-39: Finished and Failures are independent of Active. With Finished set to Silent (the
+  default), completed turns remain marked in the agent list and readable in history. Brief
+  adds a closing line to the return brief. Notify also enables individual notices, chimes
+  when sound is enabled and push while away. Digest set to Off keeps watched agents' routine
+  completions quiet. Turning Failures off silences failed and interrupted turns, which remain
+  available in Needs you. Requests stay urgent.
+  A turn that ends idle MUST be a finished-turn event (a push, a page notice, its chime, a
   line of the brief) only when the user started it or took part in it. When the turn ends, the
   agent records `turn_origin`: `user` when any prompt of the turn (written since its previous turn
   ended, less those taken back from the queue) is the user's own (a message, a retry of one, a
@@ -1234,33 +1240,36 @@ interrupted only for that.
 - ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
   status that needs the user, a new reason line, or agents left interrupted at startup, only to
   known push service hosts over HTTPS. It MUST be skipped when the agent's notifications are muted or it is archived, the state was already
-  notified, the EA carries the agent, or the router did not return `push`. A reason line from open
-  questions pushes once per question group, when the agent first enters Needs you for it: a
-  refresh, a restart, or leaving and entering Needs you again sends no second push for that group,
-  and a group behind the reason line a restart left counts as told. A group an agent asked while it
-  worked on was never pushed, so it pushes once that agent's turn ends idle on it, before or after
-  a restart. At a turn's end the reason line is worked out before the push is chosen, so the agent
-  gets one push, as needing the user or as finished, never both. A stop the user makes in Seti
-  counts the agent's open groups as told, since the user is at the screen. A failed turn pushes as
-  its own news.
+  notified, the EA carries the agent, or the router did not return `push`. Formal decisions have
+  their own delivery rule. One permission, change request, question group or held share revision
+  has one opaque tag across devices. The EA watch MUST NOT duplicate its request push.
+  Nonblocking questions wait while the agent works. An active page allows 20 seconds to see
+  the decision before push. A visible decision card in a focused page or opening the decision
+  suppresses outstanding sends. A manual stop acknowledges open question groups.
+  The server records provider acceptance, opens and resolution separately. Delivery attempts
+  stop after three tries, after 12 hours or when the request goes away. On retry the server
+  rechecks the subscription, pending request, mute and workspace. A tap opens the authenticated
+  decision for review. A stale link MUST NOT select another decision.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
-  workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its
+  workspace it has open. Devices can disable request pushes or include requests from every
+  workspace independently. For routine notifications a device MUST be skipped while its
   page shows the agent or has focus (report at most `focus_ttl` old). The app icon's count covers
   every workspace; a page's own surfaces about agents follow ATT-35. A page reports
   its open workspace once when it loads, and after that only when it differs from the one its
   browser last reported: on a switch, or on showing again after another of the browser's pages
   reported a different one.
 - ATT-18: Payload: `title`, `body`, `tag` (the agent id; a newer push replaces an older), `url`,
-  `kind`, `badge` (Needs you count across workspaces). Body: finished -> `closing_line` or
+  `kind`, optional `badge` (Needs you count across workspaces). Finished tags have a separate
+  `finished-` prefix. A formal request uses a `decision-` tag and a generic message, hiding
+  agent names by default and always withholding request text. Other bodies: finished -> `closing_line` or
   `Ended its turn without a reply`; blocked -> reason line; asking -> `Asks: <question>`; error ->
   the failure's cause as SBX-24 reads it, the line the agent's row shows; interrupted ->
   `Cut off by a restart`. Every push's title and body, and a widget's reason lines, are plain
   text: their Markdown is stripped as ATT-41 reads it, a link showing its text.
-- ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
-  unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
-  timeout, no later than 5 min before its end and never before half of it (reason line gains
-  `, times out soon`).
+- ATT-21: Re-notify once at `ask_remind` after a turn ended on a prose question still
+  unanswered (`Still waits: <question>`). A permission timeout warning updates the reason line
+  on screen without generating a second decision push.
 - ATT-38: Every push MUST keep its push service's answer on the device: a 2xx sets `delivered_at`
   and ends the device's failure streak; any other status, or no answer, sets `failed_at` and
   `last_error` (the status code in plain words, never the endpoint) and starts `failing_since`. A
@@ -1287,9 +1296,9 @@ interrupted only for that.
 
 ### 6.5 Notifications
 
-- ATT-29: A page MUST show a notification for each request that holds an agent or that an agent
-  asked with `ask_question` (ENT-20, one per tool call, plan, change request or question call)
-  that arrived after the browser first watched,
+- ATT-29: An asynchronous `ask_question` stays in Requests quietly while the agent runs
+  (ATT-42). A page MUST show a notification for each blocking request, held share or remaining
+  question group (ENT-20) that arrived after the browser first watched,
   unless its agent is on screen, a card of the request was in view, the notification was
   dismissed, the agent's notifications are muted, or the device does not hear about the agent (ATT-16). It names the
   agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
@@ -1316,7 +1325,10 @@ interrupted only for that.
   the answer is audited the same. It leaves as soon as the request is settled anywhere. After an
   answer from it, it shows the outcome briefly; a failed answer stays, with the reason, until
   dismissed. Dismissing it does not answer the request, which stays in Needs you.
-- ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you
+- ATT-32: Needs you keeps a persistent count of waiting agents and a Review action. Up to
+  three cards show by default. Pending decisions take precedence over persistent notices,
+  which take precedence over transients. Within each group, newer items take precedence and
+  sit below older items. A "+N more" opens Needs you
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
   mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
   that gap above a composer or live call controls their column would touch, and above dialogs;
@@ -1393,20 +1405,20 @@ interrupted only for that.
   content, and nothing of them moves the reply box or scrolls the transcript. What waits on the
   user (requests, failures, EA messages, the new build and every other notice that stays) is one
   bar of one line, 44 px high, overlaid on the bottom of the content a card gap above the reply
-  box, live call controls, a sheet rising from the bottom, or the status bar: the newest item's
-  icon and one line ("Atlas: Send to #deploys", "Orion asks: Ship now?"), a "+N" for the
+  box, live call controls, a sheet rising from the bottom, or the status bar. It shows the
+  highest-priority item's icon and one line ("Atlas: Send to #deploys", "Orion asks: Ship now?"), a "+N" for the
   rest, and at most one button: the answer of a light call in plain words (PERM-19) with no
   message to read and a word of six letters or fewer (Yes or Send), armed as ATT-33 says, or Dismiss on a
   failure. Tapping the bar opens a sheet from the bottom with every waiting item as its full
-  card (ATT-30, ATT-34), newest first, where messages are read, options picked and free text
+  card (ATT-30, ATT-34), decisions first and newest first within each group, where messages are read, options picked and free text
   typed; answering one keeps the sheet open on the rest, it closes when empty, when the page changes, by Esc or by a
   swipe down on its handle. While the keyboard is up for a field on the page the bar steps aside
   and a count at the top right stands in for it, opening the same sheet; the bar returns when the
   keyboard closes. A notice that leaves by itself is one line under the header, over the content
   and letting taps through but for its one button: a newer one replaces it with a "+N", and it
   leaves after 2.5 seconds, or 5 with a button such as Undo. A notice whose result the screen
-  already shows (a switch that moved, a copy button's check, a renamed title) and a finished
-  turn, which the agent list marks, raise nothing on a phone. The lines clear the safe areas and
+  already shows (a switch that moved, a copy button's check, a renamed title) raises nothing on
+  a phone. A completed turn raises a line only with Notify (ATT-39). The lines clear the safe areas and
   hold still under reduced motion. No setting changes this.
 
 ### 6.6 Away

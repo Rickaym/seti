@@ -79,6 +79,11 @@ export function reportWorkspace(workspaceId: string): void {
     })
 }
 
+/** Patch only the chosen request setting, preserving workspace and other preferences. */
+export const setRequestPreference = async (
+  input: Pick<NotifyScopeInput, 'requests' | 'all_requests' | 'private_requests'>,
+): Promise<void> => change(input)
+
 /** Turns "Active workspace only" on or off for this device; throws when Seti refuses. */
 export const setWorkspaceOnly = async (on: boolean): Promise<void> => change({ workspace_only: on })
 

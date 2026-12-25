@@ -38,7 +38,7 @@ export function createPolledResource<T>(
   path: string,
   intervalMs: number,
   { schema }: { schema?: ResponseSchema<T> } = {},
-): PolledResource<T> {
+): PolledResource<T> & { refreshAndWait: () => Promise<boolean> } {
   let state: PolledState<T> = { data: undefined, error: null, lastOk: null }
   let issued = 0
   let applied = 0
@@ -70,20 +70,21 @@ export function createPolledResource<T>(
     })
   }
 
-  const refresh = () => {
+  const refreshAndWait = async () => {
     issued += 1
     const id = issued
     const sentAt = Date.now()
-    getIfChanged(path, etag, AbortSignal.timeout(pollTimeoutMs(intervalMs)))
+    return getIfChanged(path, etag, AbortSignal.timeout(pollTimeoutMs(intervalMs)))
       .then((answer) => {
         appReach.answered()
         if (answer === null || id < applied) {
           answered(id, undefined)
-          return
+          return true
         }
         const data = schema === undefined ? (answer.data as T) : readResponse(path, schema, answer.data)
         etag = answer.etag
         answered(id, data)
+        return true
       })
       .catch((e: unknown) => {
         const error = failure(e)
@@ -96,7 +97,12 @@ export function createPolledResource<T>(
         apply(id, (prev) =>
           prev.error === error || (lost && prev.data !== undefined) ? prev : { ...prev, error, lastOk: latestOk },
         )
+        return false
       })
+  }
+
+  const refresh = () => {
+    void refreshAndWait()
   }
 
   const subscribe = (listener: () => void) => {
@@ -115,7 +121,7 @@ export function createPolledResource<T>(
     }
   }
 
-  return { subscribe, getSnapshot: () => state, refresh }
+  return { subscribe, getSnapshot: () => state, refresh, refreshAndWait }
 }
 
 /** A number a section's row shows, as a store `useSyncExternalStore` reads. */

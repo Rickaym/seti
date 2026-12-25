@@ -19,6 +19,7 @@ import { openGuide } from '@/components/shortcuts/guide-store'
 import { armLanding, useFocusLanding } from '@/components/shortcuts/landing'
 import { useThemeSync } from '@/components/theme/theme-choice'
 import { useAppHeight } from '@/hooks/useAppHeight'
+import { useDecisionNotifications } from '@/hooks/useDecisionNotifications'
 import { useNarrow } from '@/hooks/useMedia'
 import { useRuntimeNotices } from '@/hooks/useRuntimeNotices'
 import { useSignInNotices } from '@/hooks/useSignInNotices'
@@ -26,6 +27,7 @@ import { useSignInReturn } from '@/hooks/useSignInReturn'
 import { useTypingMode } from '@/hooks/useTypingMode'
 import { useWindowControlsOverlay } from '@/hooks/useWindowControlsOverlay'
 import { watchServerBuild } from '@/lib/app-update'
+import { isDecisionTag } from '@/lib/decision-link'
 import { useInputHookKeys } from '@/lib/input-hooks'
 import { openNeedsYouShortcut } from '@/lib/needs-you'
 import { refreshAllPolled } from '@/lib/polled'
@@ -51,6 +53,9 @@ import { toggleCalmSidebar } from '@/shell/calm/sidebar-state'
 const HomePanel = lazy(async () => import('@/panels/HomePanel').then((m) => ({ default: m.HomePanel })))
 const EaPanel = lazy(async () => import('@/panels/EaPanel').then((m) => ({ default: m.EaPanel })))
 const TasksPanel = lazy(async () => import('@/panels/TasksPanel').then((m) => ({ default: m.TasksPanel })))
+const LinkedRequest = lazy(async () =>
+  import('@/panels/requests/LinkedRequest').then((m) => ({ default: m.LinkedRequest })),
+)
 const RequestsPage = lazy(async () =>
   import('@/panels/requests/CalmRequestsPage').then((m) => ({ default: m.CalmRequestsPage })),
 )
@@ -68,7 +73,8 @@ function panelFor(route: Route): ReactNode {
     ea: () => <EaPanel />,
     home: () => <HomePanel />,
     agents: () => <TasksPanel selectedId={route.id} subId={route.sub} />,
-    requests: () => <RequestsPage />,
+    requests: () =>
+      route.id !== null && isDecisionTag(route.id) ? <LinkedRequest tag={route.id} key={route.id} /> : <RequestsPage />,
     desks: () => <DesksPanel selectedId={route.id} />,
     context: () => <ContextPanel selectedId={route.id} />,
     settings: () => <SettingsPanel page={route.id} detail={route.detail} />,
@@ -227,6 +233,7 @@ export function App() {
   useInputHookKeys()
   useThemeSync()
   useSignInNotices()
+  useDecisionNotifications(route)
   useRuntimeNotices()
   useSignInReturn()
   useUsageEvents(route)

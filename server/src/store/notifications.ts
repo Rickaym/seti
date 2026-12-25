@@ -1,5 +1,5 @@
 import {
-  attentionTiersInput,
+  notificationSettingsInput,
   DEFAULT_NOTIFY_SCOPE,
   DEFAULT_TIERS,
   type NotifyScope,
@@ -61,7 +61,7 @@ async function putIn(tx: Db, device: PushRecipient, sessionId: string | null, ow
 export const pushDevices = {
   list: async (): Promise<PushDevice[]> =>
     sql<PushDevice[]>`SELECT device_id, label, created_at, delivered_at, failed_at, failing_since, last_error,
-        seen_at
+        seen_at, encode(sha256(convert_to(endpoint, 'UTF8')), 'hex') AS endpoint_hash
       FROM push_device ORDER BY created_at, device_id`,
   targets: async (): Promise<PushRecipient[]> =>
     (
@@ -120,10 +120,13 @@ export const pushDevices = {
   },
 }
 
-type ScopeRow = NotifyScope & { device_id: string }
+type StoredScope = NotifyScope & { preferences: Pick<NotifyScope, 'requests' | 'private_requests' | 'all_requests'> }
+type ScopeRow = StoredScope & { device_id: string }
 
-const scopeOf = (row: NotifyScope | undefined): NotifyScope =>
-  row === undefined ? DEFAULT_NOTIFY_SCOPE : { workspace_id: row.workspace_id, workspace_only: row.workspace_only }
+const scopeOf = (row: StoredScope | undefined): NotifyScope =>
+  row === undefined
+    ? DEFAULT_NOTIFY_SCOPE
+    : { ...row.preferences, workspace_id: row.workspace_id, workspace_only: row.workspace_only }
 
 /** The ids of the agents whose turn ended after `since`, whatever changed on them later. */
 export async function turnEndedSince(since: string): Promise<Set<string>> {
@@ -135,35 +138,44 @@ export const notifyScopes = {
   get: async (deviceId: string): Promise<NotifyScope> =>
     scopeOf(
       (
-        await sql<NotifyScope[]>`SELECT workspace_id, workspace_only FROM notify_scope WHERE device_id = ${deviceId}`
+        await sql<
+          StoredScope[]
+        >`SELECT workspace_id, workspace_only, preferences FROM notify_scope WHERE device_id = ${deviceId}`
       ).at(0),
     ),
   /** Every device's scope by its id; a device with no entry has the default. */
   all: async (): Promise<Map<string, NotifyScope>> => {
-    const rows = await sql<ScopeRow[]>`SELECT device_id, workspace_id, workspace_only FROM notify_scope`
+    const rows = await sql<ScopeRow[]>`SELECT device_id, workspace_id, workspace_only, preferences FROM notify_scope`
     return new Map(rows.map((row) => [row.device_id, scopeOf(row)]))
   },
   /** Saves what the change names and keeps the rest; returns the device's scope after it. */
   set: async (deviceId: string, change: NotifyScopeInput): Promise<NotifyScope> => {
     const workspace = change.workspace_id ?? null
     const only = change.workspace_only ?? null
-    const rows = await sql<NotifyScope[]>`
-      INSERT INTO notify_scope (device_id, workspace_id, workspace_only, updated_at)
-      VALUES (${deviceId}, ${workspace}, COALESCE(${only}::boolean, true), ${now()})
+    const { requests, all_requests, private_requests } = change
+    const prefs = Object.fromEntries(
+      Object.entries({ requests, all_requests, private_requests }).filter(([, v]) => v !== undefined),
+    ) as Record<string, boolean>
+    const rows = await sql<StoredScope[]>`
+      INSERT INTO notify_scope (device_id, workspace_id, workspace_only, preferences, updated_at)
+      VALUES (${deviceId}, ${workspace}, COALESCE(${only}::boolean, true), ${sql.json(prefs)}, ${now()})
       ON CONFLICT (device_id) DO UPDATE SET
+        preferences = notify_scope.preferences || excluded.preferences,
         workspace_id = COALESCE(${workspace}::text, notify_scope.workspace_id),
         workspace_only = COALESCE(${only}::boolean, notify_scope.workspace_only),
         updated_at = excluded.updated_at
-      RETURNING workspace_id, workspace_only`
+      RETURNING workspace_id, workspace_only, preferences`
     return scopeOf(rows.at(0))
   },
 }
 
 /** Stored tiers over the defaults; a value this release does not know falls back to its default. */
 function tiersOf(stored: unknown): NotificationSettings {
-  const parsed = attentionTiersInput.safeParse(stored)
+  const parsed = notificationSettingsInput.safeParse(stored)
   const known = parsed.success ? parsed.data : {}
   return {
+    ...(known.finished === undefined ? {} : { finished: known.finished }),
+    ...(known.failures === undefined ? {} : { failures: known.failures }),
     urgent: known.urgent ?? DEFAULT_TIERS.urgent,
     active: known.active ?? DEFAULT_TIERS.active,
     digest: known.digest ?? DEFAULT_TIERS.digest,

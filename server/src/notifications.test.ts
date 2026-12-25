@@ -16,6 +16,7 @@ import { browser, decrypt, subscription, type Browser } from './fake-push.js'
 import { needsYouCount } from './needs-you-count.js'
 import { notifyAgent, pushEaItem } from './notifications.js'
 import { FOCUS_TTL_MS, recordFocus, resetPresence } from './presence.js'
+import { topicOf } from './push-send.js'
 import { secret } from './secrets.js'
 import { auditEvents } from './store/audit.js'
 import { eaInbox, eaWatches } from './store/inbox.js'
@@ -220,7 +221,20 @@ describe('push devices', () => {
   })
 })
 
+it('leaves completions silent by default and lets failures be silenced independently', async () => {
+  await subscribe(browser())
+  const task = await newTask()
+  expect(await notifyAgent(task, 'finished')).toBe(0)
+  await send('PUT', '/notifications/settings', { failures: false })
+  expect(await notifyAgent({ ...task, status: 'error' }, 'needs_you')).toBe(0)
+  await send('PUT', '/notifications/settings', { failures: true })
+  expect(pushes).toHaveLength(0)
+})
+
 describe('turn notifications', () => {
+  beforeEach(async () => {
+    await send('PUT', '/notifications/settings', { finished: 'notify' })
+  })
   it('push a finished turn to every device with the first line of the reply, credentials redacted', async () => {
     const [desk, phone] = [browser(), browser('web.push.apple.com')]
     await subscribe(desk)
@@ -238,12 +252,12 @@ describe('turn notifications', () => {
     expect(payload).toEqual({
       title: task.title,
       body: 'Shipped the fix',
-      tag: task.id,
+      tag: `finished-${task.id}`,
       url: `/#agents/${task.id}`,
       kind: 'finished',
       badge: await needsYouCount(),
     })
-    expect(push.headers.Topic).toBe(task.id.replaceAll('-', ''))
+    expect(push.headers.Topic).toBe(topicOf(payload.tag))
     expect(push.headers.Urgency).toBe('normal')
     expect((await send<Task>('GET', `/tasks/${task.id}`)).data.closing_line).toBe('Shipped the fix')
     expect(firstLine(`Token ${TOKEN} here`)).not.toContain(TOKEN)
@@ -304,7 +318,7 @@ describe('turn notifications', () => {
     })
     expect((await auditEvents.latest('task.notifications_changed'))?.summary).toContain('Muted')
     await turn(muted)
-    await send('PUT', '/notifications/settings', { active: 'off' })
+    await send('PUT', '/notifications/settings', { finished: 'silent' })
     const quiet = await newTask()
     await turn(quiet)
     await new Promise((resolve) => setTimeout(resolve, 200))

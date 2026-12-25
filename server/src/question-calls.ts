@@ -1,8 +1,7 @@
-import type { Question } from '@seti/shared'
+import { isAsyncAsk, type Question } from '@seti/shared'
 import { NODE_SPLIT } from './config.js'
 
-/** What Seti puts before the runtime's call id on the questions of an ask_question call. */
-export const ASK_ID_PREFIX = 'ask_question:'
+export { ASK_ID_PREFIX, isAsyncAsk } from '@seti/shared'
 
 /** Question groups whose answers a call in this process waits on now. */
 const waited = new Set<string>()
@@ -24,13 +23,6 @@ export const questionCalls = {
 }
 
 type CallKeys = Pick<Question, 'group_id' | 'kind' | 'server' | 'tool_use_id'>
-
-/**
- * Whether the question is an agent's ask_question: its call returned at once, no call ever
- * waits on it, and its answers reach the agent as Seti's update. Its group id is not marked.
- */
-export const isAsyncAsk = (question: Pick<Question, 'kind' | 'server' | 'tool_use_id'>): boolean =>
-  question.kind !== 'secret' && question.server === null && question.tool_use_id.startsWith(ASK_ID_PREFIX)
 
 /**
  * Whether a call waits on the question's answer. A secret's and an MCP server's question never

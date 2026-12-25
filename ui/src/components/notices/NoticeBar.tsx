@@ -202,6 +202,9 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       >
         <BarIcon entry={newest} />
         <span className="min-w-0 flex-1 truncate">{newest !== undefined && <BarText entry={newest} />}</span>
+        {newest?.type === 'request' && answer === null && (
+          <span className="shrink-0 text-xs font-medium text-primary">Review</span>
+        )}
         {more > 0 && (
           <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums rounded-md">
             +{more}

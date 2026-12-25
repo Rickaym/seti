@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { refreshNotifications } from '@/hooks/useNotifications'
 import { toast } from '@/lib/toast'
@@ -34,12 +35,12 @@ interface TierRow {
 }
 
 const TIERS: readonly TierRow[] = [
-  { tier: 'urgent', label: 'Urgent', icon: Siren, holds: 'Needs you, failed turns and CI', surfaces: URGENT_SURFACES },
+  { tier: 'urgent', label: 'Urgent', icon: Siren, holds: 'Requests and urgent CI events', surfaces: URGENT_SURFACES },
   {
     tier: 'active',
     label: 'Active',
     icon: CircleAlert,
-    holds: 'Your finished turns, reminders, alerts',
+    holds: 'Reminders and alerts',
     surfaces: TIER_SURFACES,
   },
   {
@@ -56,31 +57,32 @@ const SURFACES: Record<TierSurface, { label: string; icon: LucideIcon; hint: str
   push: {
     label: 'Push',
     icon: BellRing,
-    hint: 'A phone push while you are away, a toast while Seti has focus',
+    hint: 'Push while you are away, a toast while Seti has focus',
   },
   toast: {
     label: 'Toast',
     icon: MessageSquare,
-    hint: 'A toast while Seti has focus; otherwise the brief, or a push when urgent',
+    hint: 'A toast while Seti has focus. Otherwise, a brief or an urgent push.',
   },
   brief: { label: 'Brief', icon: Newspaper, hint: 'Only the brief when you come back' },
-  off: { label: 'Off', icon: BellOff, hint: 'The EA knows; nothing shows' },
+  off: { label: 'Off', icon: BellOff, hint: 'Keep this in the EA inbox.' },
 }
 
 const AWAY_MINUTES = AWAY_MS / 60_000
 
-function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
-  const change = async (surface: string) => {
-    try {
-      await apiPut<NotificationStatus>('/notifications/settings', { [row.tier]: surface })
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      refreshNotifications()
-    }
+async function save(change: Partial<NotificationSettings>) {
+  try {
+    await apiPut<NotificationStatus>('/notifications/settings', change)
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    refreshNotifications()
   }
+}
+
+function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
   return (
-    <Select value={value} onValueChange={(surface) => void change(surface)}>
+    <Select value={value} onValueChange={(surface) => void save({ [row.tier]: surface })}>
       <SelectTrigger aria-label={`${row.label} tier`} size="sm" className="w-28">
         <SelectValue />
       </SelectTrigger>
@@ -99,10 +101,55 @@ function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
   )
 }
 
+const FINISHED = {
+  silent: 'Keep closing lines in agent history without banners or sounds.',
+  brief: 'Include completed turns in the brief when you return.',
+  notify: 'Notify for each completed turn you started, including push when away.',
+}
+
 /** Where each attention tier reaches the user; one select per tier. */
 export function TiersCard({ settings }: { settings: NotificationSettings }) {
   return (
     <SettingsCard title="Tiers">
+      <SettingRow label="Finished" description={FINISHED[settings.finished ?? 'silent']}>
+        <Select
+          value={settings.finished ?? 'silent'}
+          onValueChange={(finished) => {
+            if (finished === 'silent' || finished === 'brief' || finished === 'notify') {
+              void save({ finished })
+            }
+          }}
+        >
+          <SelectTrigger aria-label="Finished" size="sm" className="w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="silent">
+              <BellOff />
+              Silent
+            </SelectItem>
+            <SelectItem value="brief">
+              <Newspaper />
+              Brief
+            </SelectItem>
+            <SelectItem value="notify">
+              <BellRing />
+              Notify
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingRow>
+      <SettingRow
+        label="Failures"
+        description="Get notified when a turn fails or is interrupted. You can always review these in Needs you."
+      >
+        <SettingSwitch
+          label="Failures"
+          checked={settings.failures !== false}
+          hint="Notify on failures"
+          onCheckedChange={(failures) => void save({ failures })}
+        />
+      </SettingRow>
       {TIERS.map((row) => (
         <SettingRow
           key={row.tier}
@@ -121,7 +168,7 @@ export function TiersCard({ settings }: { settings: NotificationSettings }) {
         </SettingRow>
       ))}
       <CardNote>
-        {`For every device; needs-you is always urgent. After ${String(AWAY_MINUTES)} minutes with no Seti page in focus and no call, a brief waits for your return. Mute one agent in its settings, under General.`}
+        {`These settings apply to every device. Requests stay urgent. After ${String(AWAY_MINUTES)} minutes with no Seti page in focus and no call, a brief waits for your return. Mute one agent in its settings, under General.`}
       </CardNote>
     </SettingsCard>
   )

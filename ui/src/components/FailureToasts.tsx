@@ -2,6 +2,7 @@ import { classifyFailure, failed, INTERRUPTED, listedStatus, type TaskListEntry 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { errorText } from '@/api'
 import { useAttention } from '@/hooks/useAttention'
+import { useNotifications } from '@/hooks/useNotifications'
 import { refreshTasks, useTasks } from '@/hooks/useTasks'
 import {
   dismissedFailures,
@@ -45,18 +46,19 @@ const actionsFor = (task: TaskListEntry) =>
 
 /**
  * A failure notice that stays until dismissed for each agent that failed off screen, with Retry
- * where the turn can be sent again. Needs-you always reaches the user, so no setting turns them
- * off; an agent the EA reports on gets the EA's notice instead. The stack shows each only in its
- * agent's workspace, so switching there shows it.
+ * where the turn can be sent again. An agent the EA reports on gets the EA's notice instead.
+ * The stack shows each only in its agent's workspace.
  */
 export function FailureToasts({ openId }: { openId: string | null }) {
   const { tasks } = useTasks()
+  const { status } = useNotifications()
+  const enabled = status !== undefined && status.settings.failures !== false
   const { eaTasks } = useAttention()
   const [since] = useState(() => failuresSince())
   const dismissed = useSyncExternalStore(subscribeDismissed, dismissedFailures)
   const pending = useMemo(
-    () => pendingFailures(tasks, { since, dismissed, openId }).filter((task) => !eaTasks.has(task.id)),
-    [tasks, since, dismissed, openId, eaTasks],
+    () => (enabled ? pendingFailures(tasks, { since, dismissed, openId }).filter((task) => !eaTasks.has(task.id)) : []),
+    [enabled, tasks, since, dismissed, openId, eaTasks],
   )
   const shown = useRef(new Set<string>())
   const closing = useRef(new Set<string>())

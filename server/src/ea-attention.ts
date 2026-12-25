@@ -23,8 +23,26 @@ export interface AttentionEvent {
   tier: AttentionTier
   /** An agent waits on the user; such an event is urgent whatever its tier. */
   needsYou?: boolean
+  turn?: 'finished' | 'failure'
   /** The workspace of the agent it is about, so only devices that hear about it carry it. */
   workspaceId?: string
+}
+
+async function surfaceOf(event: AttentionEvent, tier: AttentionTier) {
+  const settings = await notificationSettings.get()
+  if (event.turn === 'failure' && settings.failures === false) {
+    return 'off'
+  }
+  if (event.turn !== 'finished') {
+    return settings[tier]
+  }
+  if (tier === 'digest' && settings.digest === 'off') {
+    return 'off'
+  }
+  if (settings.finished === 'notify') {
+    return 'push'
+  }
+  return settings.finished === 'brief' ? 'brief' : 'off'
 }
 
 const anyPushDevice = async (hears: Audience) => (await pushDevices.list()).some((device) => hears(device.device_id))
@@ -40,7 +58,7 @@ const anyPushDevice = async (hears: Audience) => (await pushDevices.list()).some
  */
 export async function routeAttention(event: AttentionEvent, at = Date.now()): Promise<AttentionRoute> {
   const tier: AttentionTier = event.needsYou === true ? 'urgent' : event.tier
-  const surface = (await notificationSettings.get())[tier]
+  const surface = await surfaceOf(event, tier)
   if (surface === 'off') {
     return 'passive'
   }

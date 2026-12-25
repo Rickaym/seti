@@ -66,7 +66,8 @@ export function useRequestNotices(route: Route) {
       const task = byId.get(taskId)
       return task !== undefined && !task.notifications_muted && scope.hearsTask(taskId)
     }
-    return wantedNotices(noticeItems(requests), { since, dismissed, shown, hears: heard })
+    const working = (taskId: string) => byId.get(taskId)?.status === 'running'
+    return wantedNotices(noticeItems(requests), { since, dismissed, shown, hears: heard, working })
   }, [requests, tasks, scope, shown, dismissed, since])
   return { wanted, shown, scope }
 }

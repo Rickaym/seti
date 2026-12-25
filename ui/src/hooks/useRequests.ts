@@ -2,7 +2,9 @@ import { NO_REQUESTS, requestCount, type PendingRequests } from '@seti/shared'
 import { useMemo } from 'react'
 import { usePolled } from '@/hooks/usePolled'
 import { agentRequests } from '@/lib/agent-requests'
+import { decisionTag } from '@/lib/decision-link'
 import { createPolledResource } from '@/lib/polled'
+import { noticeItems } from '@/lib/request-notices'
 
 const pending = createPolledResource<PendingRequests>('/requests', 5_000)
 
@@ -32,4 +34,19 @@ export function useAgentQuestionCount(taskId: string): number {
 /** Reads the pending requests again now, as after the user answered some. */
 export function refreshRequests(): void {
   pending.refresh()
+}
+
+/** A tap can arrive before the next poll. Wait for a current answer before declaring it stale. */
+export const syncRequests = pending.refreshAndWait
+
+/** Check the whole account, including requests outside the workspace currently on screen. */
+export async function currentRequestTags(): Promise<ReadonlySet<string> | null> {
+  if (!(await syncRequests())) {
+    return null
+  }
+  const { data } = pending.getSnapshot()
+  if (data === undefined) {
+    return null
+  }
+  return new Set(await Promise.all(noticeItems(data).map(async (item) => decisionTag(item.key))))
 }
