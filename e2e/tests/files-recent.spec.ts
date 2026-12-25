@@ -15,6 +15,7 @@ test('recent files hide what Seti writes until asked, remember it, and show each
     await expect(list.getByRole('button', { name: fileRow(name) })).toHaveCount(0)
   }
 
+  await panel.getByRole('button', { name: 'File options' }).click()
   const toggle = panel.getByRole('button', { name: 'Seti files' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await toggle.click()
@@ -26,6 +27,7 @@ test('recent files hide what Seti writes until asked, remember it, and show each
 
   await page.reload()
   await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await panel.getByRole('button', { name: 'File options' }).click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(list.getByRole('button', { name: fileRow('members.md') })).toHaveCount(1)
 

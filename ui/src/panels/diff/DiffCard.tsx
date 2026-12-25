@@ -1,5 +1,8 @@
 import { CHANGE_DIFF_LINES_MAX, type ChangedFile } from '@seti/shared'
-import { FileCode } from 'lucide-react'
+import { FolderOpen, FileCode } from 'lucide-react'
+import { useContext } from 'react'
+import { Button } from '@/components/ui/button'
+import { PanelChanges, changeTarget } from '../files/panel-changes'
 import { ChangeCounts } from './ChangeCounts'
 import { DiffLines } from './DiffLines'
 import type { FileChangeState } from './useFileChange'
@@ -35,6 +38,7 @@ export function DiffCard({
   file: ChangedFile
   state: FileChangeState
 }) {
+  const panel = useContext(PanelChanges)
   const note = noLines(state, file)
   return (
     <section
@@ -46,6 +50,19 @@ export function DiffCard({
         <FileCode aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate font-mono text-ui text-foreground">{file.path}</span>
         <ChangeCounts added={file.added} removed={file.removed} />
+        {panel !== null && file.status !== 'deleted' && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Open in Files"
+            title="Open in Files"
+            onClick={() => {
+              panel.openFile(changeTarget(clone.id, file.path))
+            }}
+          >
+            <FolderOpen />
+          </Button>
+        )}
       </div>
       {note === null && state.change !== null ? (
         <DiffLines

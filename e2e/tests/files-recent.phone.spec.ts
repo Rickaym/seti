@@ -13,6 +13,7 @@ test('the files sheet hides what Seti writes behind a touch-size toggle', async 
   await expect(list.getByRole('button', { name: fileRow('ops.log') })).toHaveCount(1)
   await expect(list.getByRole('button', { name: fileRow('members.md') })).toHaveCount(0)
 
+  await panel.getByRole('button', { name: 'File options' }).tap()
   const toggle = panel.getByRole('button', { name: 'Seti files' })
   await expectTouchTarget(toggle)
   await expectFitsPhone(page, 'the files sheet toolbar')

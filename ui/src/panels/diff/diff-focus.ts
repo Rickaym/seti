@@ -13,7 +13,9 @@ function placeOf(data: AgentChanges, path: string): { clone: string; file: strin
 
 /** The changed file a path names, relative to its repository or as the agent named it. */
 export const wantedFile = (files: readonly ChangedFile[], want: string | null): ChangedFile | undefined =>
-  want === null ? undefined : files.find((file) => file.path === want || want.endsWith(`/${file.path}`))
+  want === null
+    ? undefined
+    : (files.find((file) => file.path === want) ?? files.find((file) => want.endsWith(`/${file.path}`)))
 
 /** Switches once per opening to the repository holding the focused file; says which file to pick. */
 export function useDiffFocus(state: AgentChangesState, focus: DiffFocus | null): string | null {

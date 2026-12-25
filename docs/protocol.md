@@ -6053,7 +6053,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sidebar's section rows, the workspace switcher and the settings pages' rows, which share one
   height, icon size, gap and padding. A small control inside a toolbar, such as an icon button
   or a chip, is 28 px, and a tiny one inside a line of text 24 px. The page bar, the agent's
-  header and the side panel's tab bar are 48 px and level with each other. Icons are 16 px, and
+  header and the side panel's header are 48 px and level with each other. Icons are 16 px, and
   14 px only inside a 24 px or meta-size control. On a touch screen every control still takes
   44 px and a phone page keeps its 56 px header. A menu's items read at the UI size, the size of
   the row or button that opens it, and at the meta size under the compact density. A chat's
@@ -6135,7 +6135,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   screen; More, which
   holds every other action of the agent and its mods; and the settings cog. While the right panel
   is open beside the chat, the header spans the chat alone and ends at the panel's edge, and the
-  panel runs the agent view's whole height with its tabs level with the header. The header never
+  panel runs the agent view's whole height with its own header level with the agent's. The
+  panel's header is one row that never wraps or grows: on the right, Files, Diff, Terminal and
+  Processes as icons with tooltips, the shown one marked, arrow keys, Home and End moving between
+  them, then Close; Diff's icon carries its changed files and the review notes still to send as
+  small counts, and Processes its running processes, which its tooltip and name also say. On the
+  left sits the shown view's own controls: the Terminal tab's terminals and actions (API-34), and
+  for the other tabs the tab's name. On a phone the icons sit in the panel's page bar beside Back
+  and the agent's name, and the Terminal tab's terminals take one row under it. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
   the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
@@ -6182,13 +6189,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
   tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
-  or its tools. The bar stays one row and ends with the shown terminal's actions, each acting on
+  or its tools. In an agent's panel the bar is the left of the panel's one header (API-26), its
+  sub-tabs scrolling sideways when they outgrow it; on a phone, and in Doctor's dialog, it is a
+  row of its own. The bar stays one row and ends with the shown terminal's actions, each acting on
   that terminal, an agent's or a home one: the icons mods put there (MOD-29), such as the
   runbook; Find in its output (also Ctrl+Shift+F, Cmd+F on Apple) and Restart with a new shell as
   icons with tooltips; then one menu with Rename, Font, Setup (SBX-28) and, where a layout takes
   terminals, Open in that layout, which moves the shell there still running. On a phone Find and Restart fold into that
-  menu. While a phone's keyboard is up the sheet's bar, tabs and terminal bar step aside for the
-  shell's rows. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
+  menu. While a phone's keyboard is up the sheet's bar and terminal bar step aside for the
+  shell's rows, the terminal bar staying while its rename field has the keyboard. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell. A browser forgets its terminals of agents archived or deleted, whose
   shells ended with them. With no agent open, Doctor's Terminal opens the home folder's
   terminals in a dialog with the same bar, starting a home shell. On a phone More's Terminal tile
