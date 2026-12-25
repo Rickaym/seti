@@ -16,6 +16,7 @@ import { tasks } from './db.js'
 import { refuseAgent, refuseDelegates } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
+import { assertManualConnection, forgetManualConnection } from './integration-registry.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
 import { serverDir } from './mcp-borrowed.js'
@@ -24,6 +25,7 @@ import { DirectUnavailable } from './mcp-direct-oauth.js'
 import { browserOwner, directSignIn } from './mcp-direct.js'
 import { forgetRemovedMcpServer } from './mcp-presence.js'
 import { configEntry, withSignIn } from './mcp-sign-in.js'
+import { withConfigWrite } from './mcp-write.js'
 
 /** The directory the user's MCP config is probed and changed in: the home directory. */
 export const scopeCwd = (): string => os.homedir()
@@ -95,10 +97,18 @@ export async function addMcpServer(input: McpServerRequest): Promise<McpServerCh
 }
 
 export async function removeMcpServer(name: string, scope: McpConfigScope): Promise<McpServerChange> {
-  const change = await mcpConfig.remove(name, scope, scopeCwd())
-  await auditMcp('mcp.server_removed', name, `Removed MCP server ${name} (${scope} scope)`, { scope })
-  await forgetRemovedMcpServer(name)
-  return change
+  return withConfigWrite(async () => {
+    if (scope === 'user') {
+      await assertManualConnection((d) => d.name === name && d.source === 'user')
+    }
+    const change = await mcpConfig.remove(name, scope, scopeCwd())
+    if (scope === 'user') {
+      await forgetManualConnection(name)
+    }
+    await auditMcp('mcp.server_removed', name, `Removed MCP server ${name} (${scope} scope)`, { scope })
+    await forgetRemovedMcpServer(name)
+    return change
+  })
 }
 
 /** A sign-in from the user's own page: where to come back to, or the paste box asked for. */
@@ -188,7 +198,9 @@ export async function setMcpClientSecret(name: string, secret: string) {
   if (!isRemovableScope(scope) || entry === null) {
     throw new HttpError(409, `${server.name} is not in a Claude Code config file Seti can change`)
   }
-  const change = await mcpConfig.setSecret({ name: server.name, scope, entry }, secret, cwd)
+  const change = await withConfigWrite(async () =>
+    mcpConfig.setSecret({ name: server.name, scope, entry }, secret, cwd),
+  )
   await auditMcp('mcp.client_secret_set', server.name, `Set the OAuth client secret of MCP server ${server.name}`, {
     scope,
   })

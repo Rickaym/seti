@@ -14,6 +14,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import type { HttpError } from './http.js'
+import * as identity from './mcp-identity.js'
 import type { PluginCli } from './plugin-cli.js'
 import { createPluginMarket, pluginMarket } from './plugin-market.js'
 import { auditEvents } from './store/audit.js'
@@ -209,6 +210,21 @@ describe('changes', () => {
       summary: 'Installed Claude Code plugin greeter@team',
       detail: { id: 'greeter@team', scope: 'user', result: 'Done' },
     })
+  })
+
+  it('protects a managed Slack workspace from both disable and uninstall', async () => {
+    write('installed.json', [{ id: 'slack@claude-plugins-official', version: '1.0.0', scope: 'user', enabled: true }])
+    const configured = vi
+      .spyOn(identity, 'enabledPluginServers')
+      .mockReturnValue([['plugin:slack:slack', { type: 'http', url: 'https://mcp.slack.com/mcp' }]])
+    try {
+      const url = '/plugins/installed/slack%40claude-plugins-official'
+      expect((await sendRaw('PATCH', url, { enabled: false }, USER_AUTH)).status).toBe(409)
+      expect((await sendRaw('DELETE', url, undefined, USER_AUTH)).status).toBe(409)
+      expect(changeCalls()).toEqual([])
+    } finally {
+      configured.mockRestore()
+    }
   })
 
   it('enables, disables, updates and uninstalls in the scope the plugin is installed in, and audits each', async () => {

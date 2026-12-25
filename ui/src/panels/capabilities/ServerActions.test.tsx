@@ -5,11 +5,11 @@ import { ConfirmContext } from '@/components/ui/confirm-context'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ServerActions } from './ServerActions'
 import { ServerList } from './ServerList'
-import { filterServers } from './filter'
+import { filterServers, manualServers } from './filter'
 
 vi.mock('@/lib/route', () => ({ navigate: vi.fn() }))
 
-function row(overrides: Partial<McpServer>) {
+function row(overrides: Partial<McpServer>, managed = false) {
   const server: McpServer = {
     name: 'personal',
     source: 'user',
@@ -29,7 +29,19 @@ function row(overrides: Partial<McpServer>) {
     <ConfirmContext.Provider value={vi.fn()}>
       <TooltipProvider>
         <ServerList
-          views={filterServers([server], '')}
+          views={manualServers(filterServers([server], ''), [
+            {
+              provider: 'slack',
+              servers: ['personal'],
+              drivers: [{ name: 'personal', managed, source: 'user', revision: 'test' }],
+              host_required: [],
+              replies: true,
+              following: 1,
+              dms: false,
+              groups: false,
+              last_event_at: null,
+            },
+          ])}
           expanded={new Set([server.name])}
           onToggle={vi.fn()}
           onAuthenticate={vi.fn()}
@@ -43,19 +55,12 @@ function row(overrides: Partial<McpServer>) {
   )
 }
 
-it.each(['whatsapp', 'slack-client'] as const)(
-  'directs a recognised personal %s bridge to Integrations and keeps tool details',
-  (recognised_as) => {
-    const html = row({ recognised_as })
-    expect(html).toContain('Compatibility bridge')
-    expect(html).toContain('href="#settings/integrations"')
-    expect(html).toContain('Manage in Integrations')
-    expect(html).not.toContain('Remove personal')
-    expect(html).toContain('Reconnect personal')
-    expect(html).toContain('read_chat')
-    expect(html).toContain('Read messages')
-  },
-)
+it('moves a managed server out of custom settings while leaving manual management reversible', () => {
+  expect(row({ recognised_as: 'slack-client' }, true)).not.toContain('read_chat')
+  expect(row({ recognised_as: 'slack-client' })).toContain('Remove personal')
+  expect(row({ scope: 'project' }, true)).toContain('Remove personal')
+  expect(row({ source: 'plugin' }, true)).toContain('Cannot remove personal')
+})
 
 it.each<Partial<McpServer>>([
   { recognised_as: 'whatsapp', scope: 'project' },

@@ -3,7 +3,6 @@ import { KeyRound, Loader2, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { DeleteIconButton } from '@/components/ui/table-action-buttons'
@@ -71,16 +70,6 @@ function RemoveButton({ server, onRemoved }: { server: McpServer; onRemoved: () 
   )
 }
 
-// The server proves a hosted WhatsApp bridge or a current personal Slack client mark.
-function managedTransport(server: McpServer) {
-  return (
-    server.scope === 'user' &&
-    server.source !== 'plugin' &&
-    server.transport?.type === 'stdio' &&
-    (server.recognised_as === 'whatsapp' || server.recognised_as === 'slack-client')
-  )
-}
-
 export function ServerActions({
   server,
   onAuthenticate,
@@ -137,18 +126,7 @@ export function ServerActions({
           {reconnecting ? <Loader2 className="animate-spin" /> : <RotateCw />}
         </Button>
       </Hint>
-      {managedTransport(server) ? (
-        <span className="ml-1 flex flex-col items-end text-meta leading-5 text-muted-foreground">
-          <Hint text="Keeps existing agent tools available while you review access and followed conversations.">
-            <span>Compatibility bridge</span>
-          </Hint>
-          <SettingsLink page="integrations" label={`Manage in Integrations for ${server.name}`}>
-            Manage in Integrations
-          </SettingsLink>
-        </span>
-      ) : (
-        <RemoveButton server={server} onRemoved={onRemoved} />
-      )}
+      <RemoveButton server={server} onRemoved={onRemoved} />
     </span>
   )
 }

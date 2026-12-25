@@ -14,10 +14,20 @@ Open Settings, Integrations to connect services and manage optional tools. The b
 [Gmail attachment](../mods/gmail-attachments/README.md) and [Slack thread](../mods/native-slack/README.md)
 mods start disabled. Their host implementations ship with Seti.
 
-Existing accounts appear automatically. Keep their configuration in place. Connecting a
-second account or deleting the old server can change which mailbox or workspace agents reach.
-Agent access, replies and connection details are available on each service card. Disabling
-replies leaves follows intact. The personal Slack and WhatsApp clients still provide agent tools.
+Seti automatically manages verified Gmail and Slack endpoints, marked personal Slack clients
+and host-approved WhatsApp bridges. Each moves out of the custom MCP server list. Local and
+project servers stay separate, even when they share an account name.
+
+Use **Connection details** for tools, default access and host approval. Use **Agent access**
+to check or change an individual agent. The existing runtime definitions, credentials, tool
+names and webhooks stay in place. There is no second sign-in or copy of the credentials.
+Disabling replies leaves follows intact.
+
+To reverse the move, choose **Connection details** and **Switch to manual**. This returns the
+server to MCP servers and permits removal of its backing configuration or plugin. Choose
+**Manage in Integrations** to undo the switch. Switching management preserves access and
+history. Deleting the underlying configuration can interrupt agent tools and delivery.
+A changed command or endpoint requires a new management decision.
 
 For WhatsApp, start the bridge and choose Check phone link. Seti recognizes the standard
 local installation and verifies the running bridge before using its private token. For a

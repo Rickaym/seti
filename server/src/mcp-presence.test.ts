@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import type { CapabilitiesSnapshot, McpServer } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tasks } from './db.js'
@@ -11,6 +12,7 @@ import {
   readMcpConfigs,
   type McpConfigRead,
 } from './mcp-presence.js'
+import { withConfigWrite } from './mcp-write.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
 import { auditEvents } from './store/audit.js'
 import { mcpDefaults, storedMcpNames, taskMcpChoices } from './store/mcp.js'
@@ -158,6 +160,18 @@ describe('forgetting stored choices', () => {
     await mcpDefaults.set('deleted', false)
     await mcpDefaults.set('clickup', false)
     await taskMcpChoices.set(task, { deleted: false, clickup: true, 'plugin:slack:slack': false })
+  })
+
+  it('waits for the client secret replacement before pruning agent permissions', async () => {
+    const changing = withConfigWrite(async () => {
+      fs.writeFileSync(hostClaudeJson(), servers())
+      await setImmediate()
+      fs.writeFileSync(hostClaudeJson(), HOST)
+    })
+    const pruning = forgetGoneMcpServers()
+    await changing
+    expect(await pruning).toEqual(['deleted'])
+    expect((await taskMcpChoices.get(task)).clickup).toBe(true)
   })
 
   it('forgets servers gone from every config file and audits their names only', async () => {

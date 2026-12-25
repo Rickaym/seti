@@ -281,6 +281,7 @@ export function localServerNote(localTo: readonly string[], defaultEnabled: bool
 
 /** What is configured for a messaging integration, independent of any one agent's grants. */
 export interface IntegrationStatus {
+  drivers?: IntegrationDriver[]
   provider: 'gmail' | 'slack' | 'whatsapp'
   /** Configured server names, without asserting a working sign-in or a paired device. */
   servers: string[]
@@ -296,3 +297,15 @@ export interface IntegrationStatus {
   /** Last recorded message arrival, or last successful Gmail read, if any. */
   last_event_at: string | null
 }
+
+export interface IntegrationDriver {
+  name: string
+  source: 'plugin' | 'user'
+  managed: boolean
+  revision: string
+}
+export const integrationOwnerInput = z.object({
+  provider: z.enum(['gmail', 'slack', 'whatsapp']),
+  managed: z.boolean(),
+  revision: z.string().regex(/^[a-f0-9]{64}$/u),
+})

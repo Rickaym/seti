@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
-import { createPolledResource } from '@/lib/polled'
 import { relativeTime } from '@/lib/time'
 import { HostSwitch } from '@/panels/capabilities/HostSwitch'
 import { useConnectors } from '@/panels/capabilities/useConnectors'
@@ -20,11 +19,10 @@ import { IntegrationInventory } from './IntegrationInventory'
 import { IntegrationReplies } from './IntegrationReplies'
 import { SlackEditor } from './SlackEditor'
 import { WhatsAppBridge, WhatsAppSetup } from './WhatsAppBridge'
-import { refreshAccounts } from './integration-accounts'
+import { statuses, refreshAccounts } from './integration-accounts'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 import { useModChange } from './mods/use-mod-change'
 
-const statuses = createPolledResource<IntegrationStatus[]>('/mcp/integration-status', 60_000)
 const services = {
   gmail: {
     title: 'Gmail',
@@ -203,7 +201,7 @@ function Service({ status, connector }: { status: IntegrationStatus; connector: 
               servers.map((name) => (
                 <IntegrationAccount key={name} name={name} provider={provider} location="details" />
               ))}
-            <IntegrationInventory provider={provider} />
+            <IntegrationInventory key={JSON.stringify([servers, hosts])} provider={provider} onChange={refresh} />
             {provider === 'whatsapp' && <WhatsAppSetup />}
           </More>
         )}

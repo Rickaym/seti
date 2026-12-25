@@ -1,4 +1,4 @@
-import type { CommandGroup, CommandInfo, McpServer, McpTool } from '@seti/shared'
+import type { IntegrationStatus, CommandGroup, CommandInfo, McpServer, McpTool } from '@seti/shared'
 
 export const normalize = (query: string) => query.trim().toLowerCase()
 
@@ -29,3 +29,21 @@ export const filterGroups = (groups: CommandGroup[], query: string): CommandGrou
   groups
     .map((group) => ({ prefix: group.prefix, commands: filterCommands(group.commands, query) }))
     .filter((group) => group.commands.length > 0)
+
+/** Only move the exact user or plugin entry. A project with the same name stays editable. */
+export function manualServers(views: ServerView[], status: IntegrationStatus[]) {
+  const drivers = status.flatMap((row) => row.drivers ?? []).filter((driver) => driver.managed)
+  return views.filter(({ server }) => {
+    if (server.scope === 'local' || server.scope === 'project') {
+      return true
+    }
+    return !drivers.some(
+      (driver) =>
+        driver.name === server.name &&
+        (driver.source === 'plugin'
+          ? server.source === 'plugin' ||
+            (server.scope === 'dynamic' && server.name.startsWith('plugin:') && server.source === null)
+          : server.scope === 'user' && server.source !== 'plugin'),
+    )
+  })
+}

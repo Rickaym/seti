@@ -64,11 +64,7 @@ export function SlackInstall({ plugin, onChange }: { plugin: string; onChange: (
 
 function AccountDetails({ server }: { server: McpServer }) {
   if (server.transport?.type === 'stdio') {
-    return (
-      <p className="text-muted-foreground">
-        Legacy bridge for existing Slack tools. Keep it connected for agents that use it.
-      </p>
-    )
+    return <p className="text-muted-foreground">This connection lets agents use your personal Slack tools.</p>
   }
   return (
     <>
@@ -189,7 +185,7 @@ function accountName(server: McpServer) {
     return 'Slack workspace'
   }
   if (server.recognised_as === 'slack-client') {
-    return `${server.name} (legacy)`
+    return `Personal Slack (${server.name})`
   }
   return server.name === 'gmail' ? 'Google account' : server.name
 }

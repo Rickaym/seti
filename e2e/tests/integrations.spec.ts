@@ -190,7 +190,7 @@ test('existing accounts keep their follows and management stays in Integrations'
     await expect(main.getByText(`${String(row.following)} active follows`)).toBeVisible()
   }
   await main.getByRole('button', { name: 'Slack connection details' }).click()
-  await expect(main.getByText('slack-user (legacy)')).toBeVisible()
+  await expect(main.getByText('Personal Slack (slack-user)')).toBeVisible()
   await expect(main.getByRole('button', { name: 'Connect Gmail' })).toHaveCount(0)
   await expect(main.getByRole('button', { name: 'Manage Slack workspace' })).toBeVisible()
   await main.getByRole('button', { name: 'Manage Google account' }).click()
@@ -242,4 +242,88 @@ test('adding Gmail keeps sign-in open across account refresh', async ({ page }) 
   await page.getByRole('button', { name: 'Continue to sign-in' }).click()
   await expect(page.getByText('0 active follows')).toBeAttached()
   await expect(page.getByRole('dialog', { name: 'Sign in to gmail' })).toBeVisible()
+})
+
+test('managed drivers leave the custom server list without losing tools or follows', async ({ page }) => {
+  const gmail = { name: 'gmail', managed: true, source: 'user', revision: 'a'.repeat(64) }
+  const rows = [
+    { provider: 'gmail', drivers: [gmail] },
+    {
+      provider: 'slack',
+      drivers: [
+        { ...gmail, name: 'plugin:slack:slack', source: 'plugin' },
+        { ...gmail, name: 'slack-user' },
+      ],
+    },
+    { provider: 'whatsapp', drivers: [{ ...gmail, name: 'whatsapp' }] },
+  ]
+  await page.route('**/api/mcp/integration-status', async (route) =>
+    route.fulfill({
+      json: {
+        data: rows.map((row) => ({
+          ...row,
+          servers: row.drivers.map((d) => d.name),
+          following: 7,
+          replies: true,
+          host_required: [],
+          last_event_at: null,
+        })),
+      },
+    }),
+  )
+  const servers = [...rows.flatMap((row) => row.drivers), { ...gmail, name: 'unrelated' }].map(({ name, source }) => ({
+    name,
+    source,
+    scope: source === 'plugin' ? 'dynamic' : 'user',
+    status: 'connected',
+    transport: { type: 'http', target: 'https://example.com' },
+    tools: [{ name: 'read_mail', description: 'Read messages' }],
+    sign_in: 'none',
+    recognised_as: name === 'gmail' ? 'gmail' : null,
+    server_version: null,
+    error: null,
+  }))
+  await page.route('**/api/capabilities', async (route) =>
+    route.fulfill({
+      json: { data: { servers, skill_groups: [], builtin_commands: [], probed_at: new Date().toISOString() } },
+    }),
+  )
+  await page.route('**/api/capabilities/refresh', async (route) => route.fulfill({ json: { data: {} } }))
+  await page.route('**/api/mcp/integration-dependencies', async (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            provider: 'gmail',
+            active_follows: 7,
+            archived_follows: 2,
+            blockers: [],
+            servers: [{ name: 'gmail', agents: 1, permissions: 0, credentials: 0, pending: 0 }],
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/mcp/integration-owner/gmail', async (route) => {
+    expect(route.request().method()).toBe('PUT')
+    gmail.managed = (route.request().postDataJSON() as { managed: boolean }).managed
+    await route.fulfill({ json: { data: gmail } })
+  })
+  await page.goto('/#settings/mcp')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('button', { name: 'Remove unrelated' })).toBeVisible()
+  for (const server of servers.slice(0, -1)) {
+    await expect(main.getByText(server.name, { exact: true })).toHaveCount(0)
+  }
+  await page.goto('/#settings/integrations')
+  const card = page.getByRole('region', { name: 'Gmail', exact: true })
+  await card.getByRole('button', { name: 'Gmail connection details' }).click()
+  await card.getByText('1 tool', { exact: true }).click()
+  await expect(card.getByText('read_mail')).toBeVisible()
+  await card.getByRole('button', { name: 'Switch to manual' }).click()
+  await page.getByRole('button', { name: 'Switch to manual', exact: true }).last().click()
+  await expect(card.getByText('Manual management', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Manage in Integrations' }).click()
+  await expect(card.getByText('Managed by Integrations')).toBeVisible()
+  await expect(card.getByText('7 active follows')).toBeVisible()
 })
