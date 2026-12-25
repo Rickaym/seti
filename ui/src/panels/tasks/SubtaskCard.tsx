@@ -7,9 +7,11 @@ import { Markdown } from '@/components/Markdown'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { plainLine } from '@/components/markdown-text/parsed'
+import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useNow } from '@/hooks/useNow'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { prShortLabel } from '@/lib/pr-number'
 import { navigate } from '@/lib/route'
 import { SUBTASK_LABEL, subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
@@ -199,7 +201,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
               setOpen((was) => !was)
             }}
           >
-            <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
+            <ChevronRight className={cn(CHEVRON_TURN, open && 'rotate-90')} />
           </Button>
           <SubtaskMark status={brief.status} />
           <MarkdownLine text={brief.description} className="min-w-0 flex-1 truncate font-medium" />
@@ -228,19 +230,17 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
           <MarkdownLine text={summary} />
         </div>
       )}
-      {open && (
-        <div id={detailsId} className="space-y-2 border-t border-border px-2 py-2">
-          <TrimmedText
-            text={inputString(block.input, 'prompt') ?? JSON.stringify(block.input, null, 2)}
-            source={promptSource}
-            label="Full prompt"
-            className="max-h-64"
-          />
-          <div className="space-y-2 border-t border-border pt-2">
-            <CardReport taskId={taskId} brief={brief} result={result} />
-          </div>
+      <Reveal open={open} id={detailsId} className="space-y-2 border-t border-border px-2 py-2">
+        <TrimmedText
+          text={inputString(block.input, 'prompt') ?? JSON.stringify(block.input, null, 2)}
+          source={promptSource}
+          label="Full prompt"
+          className="max-h-64"
+        />
+        <div className="space-y-2 border-t border-border pt-2">
+          <CardReport taskId={taskId} brief={brief} result={result} />
         </div>
-      )}
+      </Reveal>
     </div>
   )
 }

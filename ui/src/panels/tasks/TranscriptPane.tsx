@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { FindFocusContext, useFindMarks, type FindMarks } from '@/hooks/useFindMarks'
 import { useLoadingPlaceholder } from '@/hooks/useLoadingPlaceholder'
+import { UNFOLD_MS } from '@/lib/motion'
 import type { OwnDirection } from '@/lib/own-messages'
 import { usePanelScroll } from '@/lib/panels'
 import { countNewer } from '@/lib/transcript'
@@ -132,6 +133,9 @@ export interface TranscriptLoad {
 }
 
 const LOAD_OLDER_PX = 400
+
+/** A frame past a fold's glide, when the chat has its new height and may stick again. */
+const FRAME_MS = 16
 
 /** What stands in for the rows until the first page arrives, or null once they show. */
 function usePlaceholder(load: TranscriptLoad | undefined): Placeholder | null {
@@ -324,9 +328,9 @@ export function TranscriptPane({
   }, [])
   const keepView = useCallback(() => {
     stick.current = false
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       stick.current = scroller.current !== null && isNearBottom(scroller.current)
-    })
+    }, UNFOLD_MS + FRAME_MS)
   }, [])
   useFindMarks(content, find, messages, unstick)
 

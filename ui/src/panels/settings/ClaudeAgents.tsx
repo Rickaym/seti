@@ -1,6 +1,9 @@
-import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
+import { ChevronRight, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { Reveal } from '@/components/motion/Reveal'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { movedCard } from '@/lib/route'
+import { cn } from '@/lib/utils'
 import { ModelList, SubagentList } from '@/panels/capabilities/CommandSections'
 import { useCapabilities } from '@/panels/capabilities/useCapabilities'
 import { useMovedCard } from './use-moved-card'
@@ -40,7 +43,6 @@ function ProbedLists() {
 /** Claude Code's own subagents and the models it offers, collapsed until asked for. */
 export function ClaudeAgents() {
   const [open, setOpen] = useState(() => movedCard() === ID)
-  const Chevron = open ? ChevronDown : ChevronRight
   return (
     <section id={ID} aria-label="Subagents and models" className="scroll-mt-4 border-b border-border last:border-b-0">
       <button
@@ -51,10 +53,12 @@ export function ClaudeAgents() {
           setOpen(!open)
         }}
       >
-        <Chevron className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground', CHEVRON_TURN, open && 'rotate-90')} />
         Subagents and models
       </button>
-      {open && <ProbedLists />}
+      <Reveal open={open}>
+        <ProbedLists />
+      </Reveal>
     </section>
   )
 }

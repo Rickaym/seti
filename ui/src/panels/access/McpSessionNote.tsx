@@ -1,6 +1,7 @@
 import type { AccessItem, McpSessionState } from '@seti/shared'
 import { KeyRound, Puzzle } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { mcpFailureHint } from '@/lib/failure'
@@ -34,10 +35,10 @@ function Reason({ state, broken }: { state: McpSessionState; broken: boolean }) 
     return <span className="min-w-0 break-words text-destructive">{hint}</span>
   }
   return (
-    <details className="min-w-0">
+    <Details className="min-w-0">
       <summary className="cursor-pointer break-words text-destructive">{hint}</summary>
       <span className="mt-0.5 block font-mono break-all text-muted-foreground">{raw}</span>
-    </details>
+    </Details>
   )
 }
 

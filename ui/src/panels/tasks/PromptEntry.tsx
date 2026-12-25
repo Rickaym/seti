@@ -1,6 +1,7 @@
 import { splitHandover, type HandoverParts } from '@seti/shared'
 import { Bot, CircleStop, Inbox, RotateCcw, ScrollText } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Details } from '@/components/motion/Details'
 import { cn } from '@/lib/utils'
 import { PromptText } from '@/panels/tasks/AttachmentChips'
 import { FoldedBody } from '@/panels/tasks/FoldedBody'
@@ -14,13 +15,13 @@ const updates = (count: number) => `${String(count)} ${count === 1 ? 'update' : 
 /** The brief Seti added after a first message, closed to one line until opened. */
 function BriefFold({ parts }: { parts: HandoverParts }) {
   return (
-    <details data-testid="handover-brief" className="group text-xs">
+    <Details data-testid="handover-brief" className="group text-xs">
       <summary className="flex min-h-6 w-fit cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
         <ScrollText className="size-3.5 shrink-0" aria-hidden />
         Brief of {parts.from}
       </summary>
       <div className="mt-1 border-l-2 border-border pl-3 whitespace-pre-wrap text-muted-foreground">{parts.brief}</div>
-    </details>
+    </Details>
   )
 }
 

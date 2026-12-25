@@ -11,6 +11,7 @@ import { FoldVertical, Play, Terminal } from 'lucide-react'
 import { useContext, type ComponentType, type ReactNode } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { compactFailure } from '@/lib/compacting'
 import type { RefusalChange } from '@/lib/model-fallback'
 import { DOT, lastSegment, permissionLabel, plural } from '@/lib/session-labels'
@@ -121,7 +122,7 @@ function InitLine({ start, rowId }: { start: EventOf<'session.started'>; rowId: 
     .filter((fact) => fact !== '')
     .join(DOT)
   return (
-    <details className="text-xs">
+    <Details className="text-xs">
       <summary className="flex min-h-6 max-w-full cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
         <Terminal className="size-3.5 shrink-0" aria-hidden />
         <span className="shrink-0">Session started</span>
@@ -131,7 +132,7 @@ function InitLine({ start, rowId }: { start: EventOf<'session.started'>; rowId: 
         </Hint>
       </summary>
       <SessionFacts start={start} servers={servers} />
-    </details>
+    </Details>
   )
 }
 

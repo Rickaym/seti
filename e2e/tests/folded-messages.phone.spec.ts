@@ -1,5 +1,5 @@
 import { expect, test, unique } from './support/fixtures.js'
-import { entryWith, expectFolded, seedFoldedChat, shownLines, TAILS } from './support/folded-messages.js'
+import { entryWith, expectFolded, expectOpened, seedFoldedChat, TAILS } from './support/folded-messages.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('a phone folds a long group chat message to two lines and a tap opens it in place', async ({ page }) => {
@@ -17,7 +17,7 @@ test('a phone folds a long group chat message to two lines and a tap opens it in
   await more.tap()
   await expect(team.getByRole('button', { name: 'Show less' })).toBeVisible()
   expect((await team.boundingBox())?.y, 'opening keeps the top in place').toBe(top)
-  expect((await shownLines(team)).cut).toBe(false)
+  await expectOpened(team)
   await expect(team.getByText(TAILS.team)).toBeVisible()
   await team.getByRole('button', { name: 'Show less' }).tap()
   await expectFolded(team)

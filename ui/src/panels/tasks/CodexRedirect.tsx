@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { sendAsUser } from '@/hooks/usePendingSends'
 import { toast } from '@/lib/toast'
@@ -28,7 +29,7 @@ export function CodexRedirect({ runtime, editable, taskId, busy, deny }: Props) 
     }
   }
   return (
-    <details className="text-meta text-muted-foreground">
+    <Details className="text-meta text-muted-foreground">
       <summary className="cursor-pointer hover:text-foreground">Change instructions</summary>
       <p className="my-1">
         Codex cannot edit this call in place. Deny it and send new instructions to the parent agent as a chat message.
@@ -54,6 +55,6 @@ export function CodexRedirect({ runtime, editable, taskId, busy, deny }: Props) 
       >
         Deny and redirect
       </Button>
-    </details>
+    </Details>
   )
 }

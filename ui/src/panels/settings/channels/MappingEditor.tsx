@@ -6,6 +6,7 @@ import {
 } from '@seti/shared'
 import { Save } from 'lucide-react'
 import { useState } from 'react'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -34,7 +35,7 @@ export function MappingEditor({
     onSave(Object.fromEntries(entries.filter(([, pointer]) => pointer !== '')))
   }
   return (
-    <details className="border-t border-border px-3 py-2">
+    <Details className="border-t border-border px-3 py-2">
       <summary className="cursor-pointer font-medium">Field mapping</summary>
       <p className="mt-1 text-muted-foreground">
         JSON pointers into the payload. Empty fields use common names such as title, message, severity and url.
@@ -61,6 +62,6 @@ export function MappingEditor({
           Save
         </Button>
       </div>
-    </details>
+    </Details>
   )
 }

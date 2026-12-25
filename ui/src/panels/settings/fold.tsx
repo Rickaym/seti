@@ -10,8 +10,10 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { useFoldGlide } from '@/components/motion/use-fold-glide'
 import { Button } from '@/components/ui/button'
 import { readStored, writeStored } from '@/lib/dismissals'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { REVEAL_EVENT } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { CARD_FRAME, CARD_HEAD } from './card-style'
@@ -72,10 +74,6 @@ export function FoldedCard({
   const bodyId = useId()
   const card = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  const reveal = useCallback(() => {
-    setOpen(true)
-  }, [setOpen])
-  useReveal(card, body, reveal)
   useLayoutEffect(() => {
     if (open) {
       body.current?.removeAttribute('hidden')
@@ -83,24 +81,24 @@ export function FoldedCard({
       body.current?.setAttribute('hidden', 'until-found')
     }
   }, [open])
+  const fold = useFoldGlide(body, open, setOpen, { foldsAway: true })
+  useReveal(card, body, fold.show)
   return (
     <section ref={card} id={id} aria-label={title} data-folded={open ? undefined : ''} className={CARD_FRAME}>
       <div className={cn(CARD_HEAD, !open && 'pb-3.5')}>
         <CardTitle title={title} icon={icon} />
         <div className="flex items-center gap-3 max-[48rem]:ml-auto">
-          {open && actions}
+          {fold.expanded && actions}
           <Button
             variant="ghost"
             size="sm"
-            aria-expanded={open}
+            aria-expanded={fold.expanded}
             aria-controls={bodyId}
-            aria-label={`${open ? 'Hide' : 'Show'} ${title}`}
-            onClick={() => {
-              setOpen(!open)
-            }}
+            aria-label={`${fold.expanded ? 'Hide' : 'Show'} ${title}`}
+            onClick={fold.toggle}
           >
-            <ChevronDown className={open ? 'rotate-180' : undefined} />
-            {open ? 'Hide' : 'Show'}
+            <ChevronDown className={cn(CHEVRON_TURN, fold.expanded && 'rotate-180')} />
+            {fold.expanded ? 'Hide' : 'Show'}
           </Button>
         </div>
       </div>

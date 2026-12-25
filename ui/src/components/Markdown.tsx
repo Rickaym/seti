@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { LinkPill } from '@/components/links/LinkPill'
 import { MarkdownImagesContext } from '@/components/markdown-images'
+import { Details } from '@/components/motion/Details'
 import { InlineReference, ReferenceQuote, ReferenceSup, SourcesSlot } from '@/components/references/markdown-references'
 import { INLINE_LINK, ReferencesContext, useReferenceOf } from '@/components/references/reference-context'
 import { useFenceRenderer } from '@/lib/fence-renderers'
@@ -192,7 +193,7 @@ const components: Components = {
   th: ({ node: _node, ...props }) => <th {...props} className={`${CELL} bg-muted font-semibold`} />,
   td: ({ node: _node, ...props }) => <td {...props} className={CELL} />,
   details: ({ node: _node, ...props }) => (
-    <details {...props} className="space-y-2 rounded-lg border border-border px-2 py-1 [&[open]>summary]:mb-1" />
+    <Details {...props} className="space-y-2 rounded-lg border border-border px-2 py-1 [&[open]>summary]:mb-1" />
   ),
   summary: ({ node: _node, ...props }) => (
     <summary {...props} className="cursor-pointer text-muted-foreground select-none hover:text-foreground" />

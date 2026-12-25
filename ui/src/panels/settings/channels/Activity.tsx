@@ -12,7 +12,9 @@ import { ChevronDown, ExternalLink, History } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { plural } from '@/lib/session-labels'
 import { relativeTime } from '@/lib/time'
@@ -37,12 +39,12 @@ function Row({ summary, detail }: { summary: ReactNode; detail: string }) {
       {detail === '' ? (
         <div className="flex">{summary}</div>
       ) : (
-        <details>
+        <Details>
           <summary className="flex cursor-pointer list-none">{summary}</summary>
           <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-muted p-2 font-mono text-meta break-all whitespace-pre-wrap">
             {detail}
           </pre>
-        </details>
+        </Details>
       )}
     </li>
   )
@@ -241,7 +243,12 @@ export function Activity({ info }: { info: ChannelInfo }) {
         <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">
           {last === null ? 'Nothing yet' : `Last ${relativeTime(last)}`}
         </span>
-        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/activity:rotate-180" />
+        <ChevronDown
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground group-data-[state=open]/activity:rotate-180',
+            CHEVRON_TURN,
+          )}
+        />
       </CollapsibleTrigger>
       <CollapsibleContent>
         {info.source === 'poller' && (

@@ -3,6 +3,8 @@ import { Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 
 export interface OAuthForm {
   clientId: string
@@ -24,7 +26,7 @@ export function OAuthFields({
     <Collapsible defaultOpen={open} className="col-span-full grid gap-2">
       <CollapsibleTrigger asChild>
         <Button type="button" variant="ghost" size="xs" className="group justify-self-start px-0">
-          <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
+          <ChevronRight className={cn('group-data-[state=open]:rotate-90', CHEVRON_TURN)} />
           OAuth app
         </Button>
       </CollapsibleTrigger>

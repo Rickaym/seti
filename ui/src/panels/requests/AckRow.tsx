@@ -14,6 +14,7 @@ import { useState, type ComponentType, type ReactNode } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
+import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { acknowledge, retry } from '@/hooks/useRequestAcks'
 import { navigate } from '@/lib/route'
@@ -139,7 +140,9 @@ export function AckRow({ ack }: { ack: RequestAck }) {
           </Button>
         </Hint>
       </div>
-      {open && <Detail ack={ack} />}
+      <Reveal open={open}>
+        <Detail ack={ack} />
+      </Reveal>
     </li>
   )
 }

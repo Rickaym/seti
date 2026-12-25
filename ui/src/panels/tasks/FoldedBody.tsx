@@ -1,8 +1,10 @@
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useFoldGlide } from '@/components/motion/use-fold-glide'
 import { Button } from '@/components/ui/button'
 import { FindFocusContext } from '@/hooks/useFindMarks'
 import { keepCardEndInReach } from '@/lib/in-reach'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 
@@ -19,6 +21,13 @@ function useInReach(root: RefObject<HTMLDivElement | null>, opened: boolean) {
   }, [root, opened])
 }
 
+/** The message row holding `el`, and whether its top sits above the chat's view. */
+function rowAbove(el: HTMLElement): { box: HTMLElement; above: boolean } {
+  const box = el.closest<HTMLElement>('[data-message-id]') ?? el
+  const view = el.closest<HTMLElement>('[data-room]')?.getBoundingClientRect().top ?? 0
+  return { box, above: box.getBoundingClientRect().top < view }
+}
+
 interface Props {
   children: ReactNode
   className?: string
@@ -29,7 +38,7 @@ interface Props {
 /**
  * A message another party put in the chat, cut to two lines with Show more until opened; a code
  * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
- * find, selection and copy see all of it.
+ * find, selection and copy see all of it. Show more and Show less glide between the two heights.
  */
 export function FoldedBody({ children, className, bounded }: Props) {
   const [open, setOpen] = useState(false)
@@ -66,31 +75,37 @@ export function FoldedBody({ children, className, bounded }: Props) {
       return
     }
     closing.current = false
-    const box = el.closest<HTMLElement>('[data-message-id]') ?? el
-    const view = el.closest<HTMLElement>('[data-room]')?.getBoundingClientRect().top ?? 0
-    if (box.getBoundingClientRect().top < view) {
+    const { box, above } = rowAbove(el)
+    if (above) {
       box.scrollIntoView({ block: 'start' })
     }
   }, [open])
 
+  const scrolls = open && bounded !== undefined
+  useInReach(root, scrolls)
+  const {
+    toggle: glide,
+    show,
+    expanded,
+  } = useFoldGlide(body, open, setOpen, {
+    instantClose: () => body.current !== null && rowAbove(body.current).above,
+  })
+
   useEffect(() => {
     const row = body.current?.closest<HTMLElement>('[data-message-id]')
     if (focusId !== null && row?.dataset.messageId === String(focusId)) {
-      setOpen(true)
+      show()
     }
-  }, [focusId])
-
+  }, [focusId, show])
   const toggle = () => {
-    if (open) {
+    if (expanded) {
       closing.current = true
     } else {
       keepView?.()
     }
-    setOpen(!open)
+    glide()
   }
 
-  const scrolls = open && bounded !== undefined
-  useInReach(root, scrolls)
   return (
     <div ref={root} className={className}>
       <div
@@ -112,13 +127,13 @@ export function FoldedBody({ children, className, bounded }: Props) {
         <Button
           size="xs"
           variant="ghost"
-          aria-expanded={open}
+          aria-expanded={expanded}
           aria-controls={id}
           className="-ml-2 mt-1 text-muted-foreground pointer-coarse:h-11"
           onClick={toggle}
         >
-          {open ? <ChevronUp /> : <ChevronDown />}
-          {open ? 'Show less' : 'Show more'}
+          <ChevronDown className={cn(CHEVRON_TURN, expanded && 'rotate-180')} />
+          {expanded ? 'Show less' : 'Show more'}
         </Button>
       )}
     </div>

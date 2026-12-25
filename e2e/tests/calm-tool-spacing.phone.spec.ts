@@ -10,6 +10,7 @@ import {
   toolLine,
 } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { foldsSettled } from './support/fold-motion.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('tool lines on a phone touch each other yet stay a finger tall', async ({ page }) => {
@@ -22,6 +23,7 @@ test('tool lines on a phone touch each other yet stay a finger tall', async ({ p
 
   const group = transcript(page).getByTestId('tool-group').first()
   await group.locator(':scope > button').tap()
+  await foldsSettled(page)
   const lines = await group.locator('summary').all()
   expect(lines).toHaveLength(6)
   for (const room of await gapsAlong([group.locator(':scope > button'), ...lines])) {
@@ -34,6 +36,7 @@ test('tool lines on a phone touch each other yet stay a finger tall', async ({ p
   await toolLine(page, 'Read src/routes/orders.ts').tap()
   const card = toolCard(page, 'Read src/routes/orders.ts')
   await expect(card).toBeVisible()
+  await foldsSettled(page)
   const inner = await edgesOf(card.locator(':scope > *').first())
   const column = await edgesOf(prose(page, CALM_SPACING.second))
   expect(Math.abs(inner.left - column.left)).toBeLessThanOrEqual(1)

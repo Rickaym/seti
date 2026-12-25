@@ -4,6 +4,7 @@ import { Hint } from '@/components/Hint'
 import { clockTime } from '@/components/account/format'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 /** A quiet action beside the line, a finger tall on touch screens. */
@@ -67,7 +68,7 @@ export function CalmQueued({
               <span data-testid="queued-newest" className="min-w-0 flex-1 truncate text-foreground">
                 {newest?.title}
               </span>
-              <ChevronUp aria-hidden className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
+              <ChevronUp aria-hidden className={cn('size-3.5 shrink-0', CHEVRON_TURN, open && 'rotate-180')} />
             </button>
           </PopoverTrigger>
           <PopoverContent

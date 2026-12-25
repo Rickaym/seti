@@ -1,0 +1,34 @@
+/* The one fold motion: the calm ease of lib/motion.ts, over its UNFOLD_MS of 200ms. */
+@theme {
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fold-open: fold-open 200ms var(--ease-calm);
+  --animate-fold-close: fold-close 200ms var(--ease-calm) forwards;
+
+  @keyframes fold-open {
+    from {
+      height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      overflow: clip;
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+      overflow: clip;
+    }
+  }
+
+  @keyframes fold-close {
+    from {
+      height: var(--radix-collapsible-content-height);
+      overflow: clip;
+    }
+    to {
+      height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      overflow: clip;
+    }
+  }
+}

@@ -1,5 +1,7 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Reveal } from '@/components/motion/Reveal'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { CALM_FRAME } from '@/panels/settings/card-style'
 
@@ -22,7 +24,6 @@ export function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const shown = open || forceOpen
-  const Chevron = shown ? ChevronDown : ChevronRight
   return (
     <section className={cn('border border-border', CALM_FRAME, className)}>
       <div className={cn('flex items-center gap-3 px-3 py-2.5', shown && 'border-border border-b-0')}>
@@ -34,13 +35,13 @@ export function Section({
             setOpen(!shown)
           }}
         >
-          <Chevron className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground', CHEVRON_TURN, shown && 'rotate-90')} />
           {title}
           <span className="text-xs font-normal text-muted-foreground">{count}</span>
         </button>
         {actions}
       </div>
-      {shown && children}
+      <Reveal open={shown}>{children}</Reveal>
     </section>
   )
 }

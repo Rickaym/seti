@@ -2,6 +2,7 @@ import type { WireRow } from '@seti/shared'
 import { ShieldAlert, X } from 'lucide-react'
 import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { FindFocusContext } from '@/hooks/useFindMarks'
 import { liveSentence, shellPurpose } from '@/lib/tool-sentence'
 import { durationOf, groupLabel, kindTallies, refusals, tallyTitle, toolKind, toolSummary } from '@/lib/tool-summary'
@@ -204,11 +205,9 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
           <LiveLine call={live} />
         )}
       </button>
-      {open && (
-        <div className="border-border calm-turns space-y-0 border-t-0 bg-transparent py-0 pl-6">
-          {rows.map(renderRow)}
-        </div>
-      )}
+      <Reveal open={open} className="border-border calm-turns space-y-0 border-t-0 bg-transparent py-0 pl-6">
+        {rows.map(renderRow)}
+      </Reveal>
     </div>
   )
 }

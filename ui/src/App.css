@@ -16,6 +16,7 @@
 @import './components/theme/themes/elevation.css';
 @import './components/theme/themes/classic.css';
 @import './styles/hype.css';
+@import './styles/motion.css';
 
 @source '../../mods';
 

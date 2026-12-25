@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { apiPost, errorText } from '@/api'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useNow } from '@/hooks/useNow'
@@ -173,7 +174,7 @@ export function WhatsAppBridge({ name }: { name: string }) {
 
 export function WhatsAppSetup() {
   return (
-    <details className="mt-1 wrap-anywhere">
+    <Details className="mt-1 wrap-anywhere">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Bridge setup</summary>
       <ol className="list-decimal space-y-3 pl-5 text-muted-foreground">
         <li>
@@ -218,6 +219,6 @@ export function WhatsAppSetup() {
           connection. Once connected, grant access only to the agents you choose.
         </li>
       </ol>
-    </details>
+    </Details>
   )
 }

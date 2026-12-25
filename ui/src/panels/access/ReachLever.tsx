@@ -3,6 +3,7 @@ import { ChevronRight, FolderPlus, LogIn, Power, Settings, type LucideIcon } fro
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { AllowHost } from '@/panels/tasks/AllowHost'
@@ -176,7 +177,7 @@ export function Group({ label, icon: Icon, counts, list, children }: GroupProps)
           aria-label={`${label}, ${counts}`}
           className="focus-ring-inset flex w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 text-left pointer-coarse:min-h-11"
         >
-          <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+          <ChevronRight className={cn('size-3.5 shrink-0', CHEVRON_TURN, open && 'rotate-90')} aria-hidden />
           <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="font-medium">{label}</span>
           <span className="min-w-0 truncate text-meta text-muted-foreground">{counts}</span>

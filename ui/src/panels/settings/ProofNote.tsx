@@ -2,6 +2,8 @@ import { noOfferReason, PROOF_FEATURE_NAMES, type ModelStanding, type StoredRunt
 import { ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useModelProof } from '@/hooks/useModelProof'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { SettingRow } from './layout'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -17,7 +19,7 @@ function Details({ failed }: { failed: readonly ModelStanding[] }) {
   return (
     <Collapsible className="group/proof">
       <CollapsibleTrigger className="focus-ring mt-1 inline-flex min-h-7 items-center gap-1 text-meta text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        <ChevronRight className="size-3.5 transition-transform group-data-[state=open]/proof:rotate-90" aria-hidden />
+        <ChevronRight className={cn('size-3.5 group-data-[state=open]/proof:rotate-90', CHEVRON_TURN)} aria-hidden />
         Details
       </CollapsibleTrigger>
       <CollapsibleContent>

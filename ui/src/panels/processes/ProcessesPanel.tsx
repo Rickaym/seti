@@ -12,12 +12,14 @@ import { useRef, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
 import { usePaneResize } from '@/components/resize/usePaneResize'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useNow } from '@/hooks/useNow'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { PANES } from '@/lib/pane-size'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
@@ -133,7 +135,7 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
             setOpen(!open)
           }}
         >
-          <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
+          <ChevronRight className={cn(CHEVRON_TURN, open && 'rotate-90')} />
         </Button>
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center gap-2">
@@ -159,8 +161,13 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
           />
         )}
       </div>
-      {open && shell.has_output && <ShellOutputView taskId={taskId} shell={shell} live={shell.status === 'running'} />}
-      {open && !shell.has_output && <p className="px-2 pb-2 text-meta text-muted-foreground">No output file.</p>}
+      <Reveal open={open}>
+        {shell.has_output ? (
+          <ShellOutputView taskId={taskId} shell={shell} live={shell.status === 'running'} />
+        ) : (
+          <p className="px-2 pb-2 text-meta text-muted-foreground">No output file.</p>
+        )}
+      </Reveal>
     </li>
   )
 }

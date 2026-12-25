@@ -89,7 +89,7 @@ export const entryWith = (page: Page, text: string): Locator =>
   transcriptOf(page).locator('[data-kind="input"]').filter({ hasText: text })
 
 /** How many lines of the message show, and whether text runs past them. */
-export async function shownLines(entry: Locator): Promise<{ lines: number; cut: boolean }> {
+async function shownLines(entry: Locator): Promise<{ lines: number; cut: boolean }> {
   return entry.locator('[aria-controls]').evaluate((button) => {
     const body = document.getElementById(button.getAttribute('aria-controls') ?? '')
     if (body === null) {
@@ -100,10 +100,17 @@ export async function shownLines(entry: Locator): Promise<{ lines: number; cut: 
   })
 }
 
-/** The message is cut to two lines of text, with Show more under it. */
+/** The message is cut to two lines of text, with Show more under it, once any fold glide ends. */
 export async function expectFolded(entry: Locator): Promise<void> {
   await expect(entry.getByRole('button', { name: 'Show more' })).toHaveAttribute('aria-expanded', 'false')
-  const shown = await shownLines(entry)
-  expect(shown.cut, 'text runs past the fold').toBe(true)
-  expect(shown.lines, 'two lines show, with room for paragraph spacing').toBeLessThanOrEqual(4)
+  const folded = async () => {
+    const shown = await shownLines(entry)
+    return shown.cut && shown.lines <= 4
+  }
+  await expect.poll(folded, { message: 'two lines show, with room for spacing, and text runs past' }).toBe(true)
+}
+
+/** The whole message shows, once the glide that opens it ends. */
+export async function expectOpened(entry: Locator): Promise<void> {
+  await expect.poll(async () => (await shownLines(entry)).cut, { message: 'the whole text shows' }).toBe(false)
 }

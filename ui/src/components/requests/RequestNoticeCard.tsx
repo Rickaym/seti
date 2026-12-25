@@ -9,7 +9,6 @@ import {
 } from '@seti/shared'
 import {
   ChevronDown,
-  ChevronUp,
   CircleCheck,
   FilePen,
   Hand,
@@ -25,12 +24,15 @@ import { useId, useRef, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { plainLine } from '@/components/markdown-text/parsed'
+import { Reveal } from '@/components/motion/Reveal'
+import { useFoldGlide } from '@/components/motion/use-fold-glide'
 import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { markedHidden } from '@/lib/hidden-marks'
 import { keptPlain } from '@/lib/message-edit'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { messageClamps, saysUnrecognised } from '@/lib/plain-message'
 import { headlineOf } from '@/lib/replying'
 import { callJson } from '@/lib/request-call'
@@ -98,12 +100,15 @@ function Written({ full, line, prose, expanded }: { full: string; line: string; 
 /** The request as written, cut to two lines with More to show all of it. */
 function WrittenText({ id, agent, full, prose, onOpen }: TextProps) {
   const [expanded, setExpanded] = useState(false)
+  const text = useRef<HTMLButtonElement>(null)
+  const fold = useFoldGlide(text, expanded, setExpanded)
   const line = middleTruncate(full)
   const words = prose ? plainLine(full) : full
   return (
     <>
       <Hint text={<span className="break-all">{words}</span>}>
         <button
+          ref={text}
           id={id}
           type="button"
           aria-label={`Open ${agent}: ${words}`}
@@ -121,13 +126,11 @@ function WrittenText({ id, agent, full, prose, onOpen }: TextProps) {
           size="xs"
           variant="ghost"
           className="-ml-2 w-fit text-muted-foreground"
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded((was) => !was)
-          }}
+          aria-expanded={fold.expanded}
+          onClick={fold.toggle}
         >
-          {expanded ? <ChevronUp /> : <ChevronDown />}
-          {expanded ? 'Less' : 'More'}
+          <ChevronDown className={cn(CHEVRON_TURN, fold.expanded && 'rotate-180')} />
+          {fold.expanded ? 'Less' : 'More'}
         </Button>
       )}
     </>
@@ -178,20 +181,20 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
               setShown((was) => !was)
             }}
           >
-            {shown ? <ChevronUp /> : <ChevronDown />}
+            <ChevronDown className={cn(CHEVRON_TURN, shown && 'rotate-180')} />
             {raw.label}
           </Button>
         </Hint>
         <CardInfo lines={saysUnrecognised(plain) ? [{ key: 'unrecognised', text: UNRECOGNISED_NOTE }] : []} />
       </div>
-      {shown && (
+      <Reveal open={shown}>
         <CallBlock
           readable={raw.text === null ? null : <code>{markedHidden(raw.text).text}</code>}
           noun={raw.noun}
           json={raw.json}
           className="max-h-48 rounded-md bg-muted px-1.5 py-1 text-meta"
         />
-      )}
+      </Reveal>
     </>
   )
 }

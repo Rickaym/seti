@@ -5,6 +5,7 @@ import { errorText } from '@/api'
 import { Fold } from '@/components/Fold'
 import { resetClock } from '@/components/account/format'
 import { FOLD_TEXT } from '@/components/fold-text'
+import { Details } from '@/components/motion/Details'
 import { useCommands } from '@/components/palette/useCommands'
 import { Button } from '@/components/ui/button'
 import { useAccount } from '@/hooks/useAccount'
@@ -34,7 +35,7 @@ export function FailureLine({ taskId, raw }: { taskId: string; raw: string }) {
   const sandboxed = useSandboxed({ sandbox: listed?.sandbox ?? false })
   const failure = classifyFailure(raw, { sandboxed, runtime: listed?.runtime })
   return (
-    <details className="text-xs" data-failure={failure.kind}>
+    <Details className="text-xs" data-failure={failure.kind}>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center gap-2 text-destructive pointer-coarse:min-h-11">
         <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
         <span>{failure.title}</span>
@@ -43,7 +44,7 @@ export function FailureLine({ taskId, raw }: { taskId: string; raw: string }) {
       <pre className="mt-1 ml-5.5 max-h-40 overflow-auto rounded-lg bg-muted p-2 font-mono text-meta break-all whitespace-pre-wrap text-muted-foreground">
         {raw}
       </pre>
-    </details>
+    </Details>
   )
 }
 

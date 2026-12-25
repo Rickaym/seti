@@ -17,6 +17,7 @@ import { Hint } from '@/components/Hint'
 import { OptionSelect } from '@/components/OptionSelect'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
+import { Details } from '@/components/motion/Details'
 import { CronFields } from '@/components/schedule/CronFields'
 import { browserTimezone, DEFAULT_CRON } from '@/components/schedule/cron'
 import { Button } from '@/components/ui/button'
@@ -226,12 +227,12 @@ export function ReminderEditor({
           }}
         />
       </Field>
-      <details className="col-span-full rounded-lg border border-border p-2">
+      <Details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {REMINDER_API_DOC}
         </pre>
-      </details>
+      </Details>
       <div className="col-span-full flex items-center gap-2">
         <Hint text="Run the script once as edited; nothing is delivered or stored">
           <Button type="button" size="sm" variant="outline" disabled={testing} onClick={() => void test()}>

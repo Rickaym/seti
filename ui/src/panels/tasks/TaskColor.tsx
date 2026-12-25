@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Planet } from '@/components/Planet'
+import { Reveal } from '@/components/motion/Reveal'
 import { Input } from '@/components/ui/input'
 import { refreshTaskLists } from '@/hooks/useTasks'
 import { agentColorLabel, PRESET_SWATCHES } from '@/lib/agent-color'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -127,7 +129,7 @@ function ColorChip({
         <span className="min-w-0 truncate">{name}</span>
         <ChevronDown
           aria-hidden
-          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')}
+          className={cn('size-4 shrink-0 text-muted-foreground', CHEVRON_TURN, expanded && 'rotate-180')}
         />
       </button>
     </Hint>
@@ -176,7 +178,7 @@ export function TaskColor({ task, onChanged }: { task: Task; onChanged: () => vo
           setExpanded(!expanded)
         }}
       />
-      <div id={pickerId} hidden={!expanded} className="space-y-1.5">
+      <Reveal open={expanded} id={pickerId} className="space-y-1.5">
         <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-0.5">
           <Choice label="None" pressed={shown === null} onPick={() => void pick(null)}>
             <NoneMark className={SWATCH} />
@@ -225,7 +227,7 @@ export function TaskColor({ task, onChanged }: { task: Task; onChanged: () => vo
             Use a hex such as #3b82f6 or #38f.
           </p>
         )}
-      </div>
+      </Reveal>
     </div>
   )
 }

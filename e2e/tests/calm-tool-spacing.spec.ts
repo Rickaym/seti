@@ -12,6 +12,7 @@ import {
   toolLine,
 } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { foldsSettled } from './support/fold-motion.js'
 
 const group = (page: Page, n: number) => transcript(page).getByTestId('tool-group').nth(n)
 
@@ -40,6 +41,7 @@ test('tool lines sit close to the prose and touch each other, while turns keep t
   expect(turn).toBeGreaterThanOrEqual(Math.max(...near) + 6)
 
   await group(page, 0).locator(':scope > button').click()
+  await foldsSettled(page)
   const lines = await group(page, 0).locator('summary').all()
   expect(lines).toHaveLength(6)
   const rows = [group(page, 0).locator(':scope > button'), ...lines]
@@ -57,6 +59,7 @@ test('an opened tool line shows its card right under the row, inset like the moc
   await toolLine(page, 'Read src/routes/orders.ts').click()
   const card = toolCard(page, 'Read src/routes/orders.ts')
   await expect(card).toBeVisible()
+  await foldsSettled(page)
   expect(await gapBetween(toolLine(page, 'Read src/routes/orders.ts'), card)).toBeLessThanOrEqual(1)
   const box = await edgesOf(card)
   const inner = await edgesOf(card.locator(':scope > *').first())
@@ -70,6 +73,7 @@ test('an opened tool line shows its card right under the row, inset like the moc
   await group(page, 1).locator(':scope > button').click()
   await toolLine(page, 'Edited src/db/orders.ts').click()
   await expect(toolCard(page, 'Edited src/db/orders.ts').getByTestId('edit-diff')).toBeVisible()
+  await foldsSettled(page)
   const edited = toolCard(page, 'Edited src/db/orders.ts')
   expect(await gapBetween(toolLine(page, 'Edited src/db/orders.ts'), edited)).toBeLessThanOrEqual(1)
   expect(await gapBetween(edited, toolLine(page, `Ran ${CALM_SPACING.failedCommand}`))).toBeLessThanOrEqual(10)

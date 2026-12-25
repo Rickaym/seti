@@ -13,6 +13,7 @@ import { Hint } from '@/components/Hint'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
@@ -31,7 +32,7 @@ function SampleFields({
   onBody: (value: string) => void
 }) {
   return (
-    <details className="col-span-full rounded-lg border border-border p-2">
+    <Details className="col-span-full rounded-lg border border-border p-2">
       <summary className="cursor-pointer font-medium">Sample</summary>
       <p className="mt-1 text-muted-foreground">
         Paste a request the app sent to try it too. Seti reads it as this webhook&apos;s sender would, without checking
@@ -59,7 +60,7 @@ function SampleFields({
           }}
         />
       </div>
-    </details>
+    </Details>
   )
 }
 
@@ -122,12 +123,12 @@ export function FilterEditor({
       <Field label="Code" full>
         <CodeEditor label="Filter code" className="min-h-56" value={script} onChange={setScript} />
       </Field>
-      <details className="col-span-full rounded-lg border border-border p-2">
+      <Details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Filter API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {WEBHOOK_FILTER_API_DOC}
         </pre>
-      </details>
+      </Details>
       <SampleFields headers={headers} body={body} onHeaders={setHeaders} onBody={setBody} />
       <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
         <Hint text="Run the code as edited on recent deliveries and the sample; nothing is stored or sent">

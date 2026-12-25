@@ -1,8 +1,10 @@
 import type { WireRow, TaskRewind } from '@seti/shared'
-import { ChevronDown, ChevronRight, History } from 'lucide-react'
+import { ChevronRight, History } from 'lucide-react'
 import { useContext, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { FindFocusContext } from '@/hooks/useFindMarks'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const preview = (text: string) => {
@@ -35,7 +37,6 @@ export function RewoundGroup({
   const [expanded, setExpanded] = useState(false)
   const focusId = useContext(FindFocusContext)
   const open = expanded || rows.some((row) => row.id === focusId)
-  const Chevron = open ? ChevronDown : ChevronRight
   return (
     <div className="border rounded-panel border-solid border-border" data-rewound={rewind.id}>
       <button
@@ -46,7 +47,7 @@ export function RewoundGroup({
           setExpanded((value) => !value)
         }}
       >
-        <Chevron className="size-3.5 shrink-0" />
+        <ChevronRight className={cn('size-3.5 shrink-0', CHEVRON_TURN, open && 'rotate-90')} />
         <History className="size-3.5 shrink-0 text-muted-foreground/70" />
         <span className="min-w-0 truncate">
           <span className="font-medium">
@@ -58,7 +59,9 @@ export function RewoundGroup({
           </span>
         </span>
       </button>
-      {open && <div className="space-y-3 px-3 py-3 opacity-60">{children}</div>}
+      <Reveal open={open} className="space-y-3 px-3 py-3 opacity-60">
+        {children}
+      </Reveal>
     </div>
   )
 }

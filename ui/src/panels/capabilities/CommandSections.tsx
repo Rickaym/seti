@@ -1,8 +1,10 @@
 import type { CommandGroup, CommandInfo, ModelEntry, SubagentInfo } from '@seti/shared'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { PluginTag } from './RuntimeTag'
 
@@ -63,7 +65,6 @@ export function CommandList({ commands }: { commands: CommandInfo[] }) {
 function Group({ group, forceOpen }: { group: CommandGroup; forceOpen: boolean }) {
   const [open, setOpen] = useState(group.commands.length <= GROUP_OPEN_LIMIT)
   const shown = open || forceOpen
-  const Chevron = shown ? ChevronDown : ChevronRight
   return (
     <div className="border-b border-border last:border-b-0">
       <button
@@ -74,12 +75,14 @@ function Group({ group, forceOpen }: { group: CommandGroup; forceOpen: boolean }
           setOpen(!shown)
         }}
       >
-        <Chevron className="size-3.5 text-muted-foreground" />
+        <ChevronRight className={cn('size-3.5 text-muted-foreground', CHEVRON_TURN, shown && 'rotate-90')} />
         {group.prefix ?? 'Standalone skills'}
         <span className="font-normal text-muted-foreground">{group.commands.length}</span>
         {group.prefix !== null && <PluginTag />}
       </button>
-      {shown && <CommandList commands={group.commands} />}
+      <Reveal open={shown}>
+        <CommandList commands={group.commands} />
+      </Reveal>
     </div>
   )
 }
