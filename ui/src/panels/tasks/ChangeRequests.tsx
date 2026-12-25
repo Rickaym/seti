@@ -181,7 +181,7 @@ const REPLACE_HINT = 'Replaces the stored value for every agent that uses it; em
 
 interface CardProps {
   request: ChangeRequest
-  onAnswered: () => void
+  onAnswered: (decision: AnswerChangeInput['decision']) => void
   className?: string
 }
 
@@ -204,7 +204,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
     await flight(async () => {
       try {
         await apiPost(`/tasks/${request.task_id}/change-requests/${request.id}`, parsed.data)
-        onAnswered()
+        onAnswered(parsed.data.decision)
         refreshTasks()
         refreshRequests()
         return true
