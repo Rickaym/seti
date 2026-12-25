@@ -6389,6 +6389,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   words, names and prompts, commands, code, paths and branch names, what a permission or tool
   proposal card shows for approval, an MCP server's question, credential prompts, webhook and
   inbox bodies, and the audit log stay as written.
+- API-51: A table in rendered Markdown (API-47) scrolls sideways in its own box and carries Copy
+  table in a gutter at its top right, shown on hover or focus on desktop and always on a touch
+  screen. One press puts the table on the clipboard twice over: as a plain HTML table with its
+  header row, which documents, sheets and mail paste as a table, and as tab-separated cells with
+  one line per row. Each cell is its rendered text: a link as its text, code without its marks, and
+  tabs and line breaks as spaces. A browser that takes only text gets the tab-separated form. The
+  button shows a check for a moment, and a failed copy raises a failure notice. Selecting cells
+  with the pointer and copying gives the same tab-separated rows.
 - API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
   note: on desktop from an add control that shows on hover or focus of the line, on a phone from
   a tap on the line, with the field under the line so it never covers it. A note covers one line

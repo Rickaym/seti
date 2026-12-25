@@ -7,6 +7,7 @@ import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
 import { CODE_COPY, CODE_COPY_ROOM, CopyButton } from '@/components/CopyButton'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { MarkdownTable } from '@/components/MarkdownTable'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { LinkPill } from '@/components/links/LinkPill'
 import { MarkdownImagesContext } from '@/components/markdown-images'
@@ -185,11 +186,7 @@ const components: Components = {
     />
   ),
   pre: Pre,
-  table: ({ node: _node, ...props }) => (
-    <div className="overflow-x-auto">
-      <table {...props} className="border-collapse text-xs" />
-    </div>
-  ),
+  table: MarkdownTable,
   th: ({ node: _node, ...props }) => <th {...props} className={`${CELL} bg-muted font-semibold`} />,
   td: ({ node: _node, ...props }) => <td {...props} className={CELL} />,
   details: ({ node: _node, ...props }) => (
