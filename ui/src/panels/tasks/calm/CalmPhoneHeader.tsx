@@ -152,7 +152,12 @@ export function CalmPhoneHeader({
         line={<SecondLine task={task} {...line} />}
         tools={
           <>
-            <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
+            <HeaderRequests
+              taskId={task.id}
+              status={line.status}
+              pressed={panel.shown === 'requests'}
+              onToggle={on.requests}
+            />
             {settings}
             <PhoneActions task={task} subtasks={subtasks} running={running} on={on} lead={[terminal]} extra={[prs]} />
           </>

@@ -3,6 +3,8 @@ import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { useAgentRequestCount } from '@/hooks/useRequests'
+import { QuestionsGlyph, WorkingQuestionsMark } from '@/panels/questions/WorkingQuestions'
+import { useWorkingQuestions, workingQuestionsText } from '@/panels/questions/working-questions'
 import { requestsText } from '@/panels/requests/label'
 import { StatusPill } from '@/panels/tasks/StatusPill'
 import { reasonLine, WAIT_LABELS, waitKind } from '@/panels/tasks/status-label'
@@ -69,13 +71,35 @@ function RequestsWord({ count, requests }: { count: number; requests: RequestsTo
   )
 }
 
+/** A working agent's open questions after its state, quiet as it does not wait, opening them. */
+function QuestionsWord({ count, requests }: { count: number; requests: RequestsToggle }) {
+  const text = workingQuestionsText(count)
+  return (
+    <Hint text={text}>
+      <button
+        type="button"
+        data-working-questions={count}
+        aria-label={text}
+        aria-pressed={requests.pressed}
+        className="focus-ring -mx-1 inline-flex shrink-0 items-center rounded-md px-1 py-1 text-meta text-muted-foreground hover:text-foreground aria-pressed:text-foreground"
+        onClick={requests.toggle}
+      >
+        <QuestionsGlyph count={count} />
+      </button>
+    </Hint>
+  )
+}
+
 /**
  * The agent header's one quiet phrase after the name: the state, or the requests waiting on you,
- * then the plan's progress and why the agent stands where it does, unless it asks the user.
+ * with a working agent's open questions after its state, then the plan's progress and why the
+ * agent stands where it does, unless it asks the user.
  */
 export function HeaderState({ task, status, subagents, todos, tile, requests }: HeaderStateProps) {
   const count = useAgentRequestCount(task.id)
-  const asks = count > 0 ? requests : null
+  const questions = useWorkingQuestions(task.id, status)
+  const quiet = questions > 0 && questions === count
+  const asks = count > 0 && !quiet ? requests : null
   const reason = tile || ASKS.has(status) ? null : reasonAfter(markWord(task, status), reasonLine(task, status))
   return (
     <>
@@ -84,6 +108,12 @@ export function HeaderState({ task, status, subagents, todos, tile, requests }: 
       ) : (
         <StatusPill status={status} subagents={subagents} wait={waitKind(task)} />
       )}
+      {quiet &&
+        (requests === null ? (
+          <WorkingQuestionsMark count={questions} />
+        ) : (
+          <QuestionsWord count={questions} requests={requests} />
+        ))}
       <HeaderPlan todos={todos} agent={status} />
       <ChangingText
         text={reason}

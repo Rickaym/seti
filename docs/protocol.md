@@ -1374,7 +1374,20 @@ interrupted only for that.
   field holds it until the field is left, Hold stops it, and a secret is never sent this way. The
   question call in the transcript shows each question and, once settled, its answer: a call's
   questions are those recorded with the runtime's id of that call, which `ask_question` takes from
-  the call's MCP `_meta` when the runtime sends it.
+  the call's MCP `_meta` when the runtime sends it. While the agent has not read the answers
+  (`unread_by_agent`, ATT-4) the call shows "Not read yet", whose tooltip says the agent reads
+  them at its next step, and the mark goes once the agent has read them.
+
+- ATT-42: A running agent with open questions is not held by them (ATT-4), so its questions show
+  quietly instead of as needing the user: its row in the agent list, a grid tile and its header
+  carry a question icon in the muted text colour, with the count beside it when there are two or
+  more, and the tooltip "N open questions; still working"; the row's own tooltip carries the same
+  line. In the header the icon follows the state and opens the agent's requests in the right
+  panel, and on a phone the header's requests button shows the icon alone in place of the diamond,
+  so Back keeps the row's one count. The Requests group of such an agent reads "Still working"
+  beside its count, whose tooltip says the answers reach it at its next step. None of these marks
+  takes the attention or failure colour or adds the agent to Needs you or its counts; once the
+  agent's turn ends with a question open it is blocked and shows as Needs you does.
 
 - ATT-37: On a phone (the one-pane layout) notifications are never a stack over or between the
   content, and nothing of them moves the reply box or scrolls the transcript. What waits on the
@@ -6121,7 +6134,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   to the screen (its repo, or its workspace while another one is open); its planet at 20 px,
   whose orbit turns there too; its name; and one quiet
   phrase: the state in a word, or its pending requests in words ("1
-  request"), which open in the right panel; then the plan's progress (API-27); then, unless the
+  request"), which open in the right panel, or the state and the quiet question icon of a running
+  agent whose only requests are its open questions (ATT-42); then the plan's progress (API-27); then, unless the
   agent asks the user, why it stands where it does, such as its status line or when a usage limit
   lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
   pressing linked PR as a small mark, its state by shape (open, merged, closed) and its number,
@@ -6146,7 +6160,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
   the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
-  open from the diamond alone. A subagent's view uses the same row:
+  open from the diamond alone, or from the question icon alone for a running agent's open
+  questions (ATT-42). A subagent's view uses the same row:
   the agent with its planet and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.

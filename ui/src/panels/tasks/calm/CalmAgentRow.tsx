@@ -10,6 +10,8 @@ import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { quietText } from '@/lib/quiet-pr'
 import { ageLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { WorkingQuestionsMark } from '@/panels/questions/WorkingQuestions'
+import { useWorkingQuestions, workingQuestionsText } from '@/panels/questions/working-questions'
 import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
 import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { QuietPrMark } from '@/panels/tasks/QuietPrMark'
@@ -72,24 +74,31 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 const quietHint = ({ task }: AgentRow, place: CalmAgentRowProps['place']) =>
   place === 'list' && task.quiet_pr !== null ? quietText(task.quiet_pr) : null
 
+/** The row's tooltip: its facts, then the marks its end carries, then what it says beneath. */
+function rowTooltip(row: AgentRow, place: CalmAgentRowProps['place'], questions: number, said: string | null) {
+  const { task, status, running } = row
+  return [
+    rowHint(task, task.updated_at),
+    statusLightTitle(status, running),
+    questions === 0 ? null : workingQuestionsText(questions),
+    task.unseen ? UNSEEN_HINT : null,
+    quietHint(row, place),
+    said === null ? null : plainLine(said),
+  ]
+    .filter((line) => line !== null)
+    .join('\n')
+}
+
 function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }: CalmAgentRowProps) {
   const { task, running, status } = row
   const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
-  const unseen = task.unseen ? UNSEEN_HINT : null
-  const light = statusLightTitle(status, running)
-  const said = reason ?? live
-  const hint = [
-    rowHint(task, task.updated_at),
-    light,
-    unseen,
-    quietHint(row, place),
-    said === null ? null : plainLine(said),
-  ]
+  const questions = useWorkingQuestions(task.id, status)
+  const hint = rowTooltip(row, place, questions, reason ?? live)
   const arrival = useRowArrival(task.id)
   return (
     <div ref={arrival} className="group/row relative" data-task-id={task.id} data-pinned={task.pinned || undefined}>
-      <Hint slow text={hint.filter((line) => line !== null).join('\n')}>
+      <Hint slow text={hint}>
         <button
           type="button"
           data-row-nav=""
@@ -130,6 +139,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               <span className={cn('flex shrink-0 items-center gap-1.5', !archiving && FADES_FOR_ARCHIVE)}>
                 <UnsandboxedBadge task={task} />
                 {task.runtime !== 'codex' && <RuntimeBadge task={task} />}
+                <WorkingQuestionsMark count={questions} />
                 {task.unseen && <UnseenDot />}
                 {place === 'list' && <QuietPrMark quiet={task.quiet_pr} />}
                 <RowFact row={row} place={place} />
