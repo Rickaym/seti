@@ -211,6 +211,18 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
   })
 }
 
+/** A new turn may reuse the process to preserve its background jobs. Only move
+ * host-backed inference at that boundary. Keep profile grants and live rules intact. */
+export function refreshClaudeLogin(taskId: string, login: string | null): void {
+  const grant = grants.get(taskId)
+  const session = access.get(taskId)
+  if (grant?.anthropic !== true || !session || grant.login === login || grant.login?.startsWith('profile:') === true) {
+    return
+  }
+  grants.set(taskId, { ...grant, login })
+  access.set(taskId, { ...session, login })
+}
+
 const newToken = () => randomBytes(16).toString('hex')
 
 /**
@@ -280,7 +292,12 @@ export async function regrantConnections(taskId: string, live: LiveGrant): Promi
   const { connections } = live
   const caHosts = [...new Set([...current.caHosts, ...ruleCaHosts(connections)])]
   await (await sandboxCa()).cover(caHosts)
-  applyGrant(taskId, withEndpointHost({ ...current, connections: [...connections], caHosts }, live.endpointHost))
+  // The next turn can change the login while the CA covers new hosts.
+  const latest = grants.get(taskId)
+  if (latest === undefined || !proxies.has(taskId)) {
+    return false
+  }
+  applyGrant(taskId, withEndpointHost({ ...latest, connections: [...connections], caHosts }, live.endpointHost))
   return writeSandboxEnv(agentPathsOnDisk(taskId).run, connectionEnv(connections))
 }
 

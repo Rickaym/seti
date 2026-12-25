@@ -16,6 +16,7 @@ import { startedReports } from './session-gone.js'
 import { openRealised, realise, type Realised } from './session-realise.js'
 import type { SessionSpec } from './session-spec.js'
 import { inLane, outsideLane } from './task-lane.js'
+import { refreshClaudeLogin } from './task-proxy.js'
 import { keepUnstarted, sessionError, takeUnstarted } from './unstarted.js'
 import { userContent } from './user-content.js'
 import { restoreMissingWorktrees } from './worktree-restore.js'
@@ -148,11 +149,16 @@ async function openTurn(
   next: NextMessage,
   queued: boolean,
 ): Promise<{ content: InputContent; promptId: number }> {
-  const { promptId, text, packStamp } = await nodeLink.ask(taskId, 'prompt.open', {
+  const refreshClaude = !queued && session.runtimeId === 'claude'
+  const { promptId, text, packStamp, claudeLogin } = await nodeLink.ask(taskId, 'prompt.open', {
     next,
     queued,
     packStamp: packStamps.get(session),
+    ...(refreshClaude ? { refreshClaude: true } : {}),
   })
+  if (refreshClaude && claudeLogin !== undefined) {
+    refreshClaudeLogin(taskId, claudeLogin)
+  }
   if (packStamp !== undefined) {
     packStamps.set(session, packStamp)
   }
