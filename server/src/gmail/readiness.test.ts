@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpLogin, McpTokens } from '../mcp-oauth.js'
 import { auditEvents } from '../store/audit.js'
-import { checkMailThreading, mailThreading } from './readiness.js'
+import { checkMailThreading, ensureMailThreading, mailThreading } from './readiness.js'
 
 const TOKEN = ['ya29', 'fake-access-for-readiness-tests-only'].join('.')
 const ADDRESS = 'owner@example.com'
@@ -81,6 +81,20 @@ afterAll(() => {
 describe('checkMailThreading', () => {
   it('reads as not checked until the user asks', () => {
     expect(mailThreading()).toEqual({ state: 'not_checked', detail: null })
+  })
+
+  it('checks once on its own for an allowed reply when nothing was checked since the start', async () => {
+    const fake = google(FULL, PROFILE_OK)
+    const [first, second] = await Promise.all([
+      ensureMailThreading(tokens([LOGIN]), fake.fetcher),
+      ensureMailThreading(tokens([LOGIN]), fake.fetcher),
+    ])
+    expect(first.state).toBe('ready')
+    expect(second).toEqual(first)
+    later()
+    expect((await ensureMailThreading(tokens([LOGIN]), fake.fetcher)).state).toBe('ready')
+    expect(fake.seen.map((one) => one.url)).toEqual([TOKENINFO, PROFILE])
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toMatchObject({ actor: 'system' })
   })
 
   it('is ready with full mail access and a working profile, keeping only scope names', async () => {
@@ -234,5 +248,21 @@ describe('checkMailThreading', () => {
     const failed = checkMailThreading(tokens([LOGIN]), broken)
     await expect(failed).rejects.toThrow('The Gmail check failed in Seti (TypeError)')
     await expect(failed).rejects.not.toThrow(TOKEN)
+  })
+})
+
+describe('ensureMailThreading after a check', () => {
+  it('checks again on its own after Google was unreachable, at most every 10 minutes', async () => {
+    const offline = google('offline', 'offline')
+    expect((await checkMailThreading(tokens([LOGIN]), offline.fetcher)).detail?.reason).toBe('network')
+    expect((await ensureMailThreading(tokens([LOGIN]), offline.fetcher)).detail?.reason).toBe('network')
+    expect(offline.seen).toHaveLength(1)
+    vi.setSystemTime(Date.now() + 10 * 60_000)
+    const narrow = google(scopes('openid'), PROFILE_OK)
+    expect((await ensureMailThreading(tokens([LOGIN]), narrow.fetcher)).detail?.reason).toBe('scope_missing')
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toMatchObject({ actor: 'system' })
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await ensureMailThreading(tokens([LOGIN]), narrow.fetcher)
+    expect(narrow.seen).toHaveLength(2)
   })
 })

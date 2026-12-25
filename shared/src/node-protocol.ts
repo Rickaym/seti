@@ -288,6 +288,17 @@ const askSchemas = {
    * refused at once while the user is asked. The proxy sends nothing upstream before the answer.
    */
   'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
+  /**
+   * Delivers an allowed Gmail reply the proxy holds, named by its tool and the hash of its exact
+   * arguments: `pass` sends the call to Google as it is, `answer` is the MCP result for the agent.
+   */
+  'mail.deliver': {
+    ask: z.object({ tool: z.enum(['reply', 'send_message']), hash: z.string().regex(/^[0-9a-f]{64}$/) }),
+    answer: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('pass') }),
+      z.object({ kind: z.literal('answer'), result: z.record(z.string(), z.unknown()) }),
+    ]),
+  },
   /** The private keys of the agent's usable ssh hosts, for its ssh agent. */
   'ssh.keys': { ask: z.object({}), answer: z.object({ keys: z.array(z.string()) }) },
   /**

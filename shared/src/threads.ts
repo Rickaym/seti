@@ -161,6 +161,7 @@ export type MailSendReason =
   | 'bad_recipient'
   | 'bcc_unconfirmed'
   | 'rate_limited'
+  | 'hourly_limit'
   | 'rejected'
   | 'timeout'
   | 'server_error'
@@ -176,6 +177,7 @@ export const MAIL_SEND_REASONS: Record<MailSendReason, string> = {
   bad_recipient: 'a recipient is not a plain email address',
   bcc_unconfirmed: 'Seti does not send Bcc on threaded replies yet',
   rate_limited: 'Gmail asked Seti to slow down',
+  hourly_limit: 'Seti sends at most 60 threaded replies an hour',
   rejected: 'Gmail refused the message',
   timeout: 'Gmail did not answer in time',
   server_error: 'Gmail answered with a server error',

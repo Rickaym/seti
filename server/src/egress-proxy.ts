@@ -30,6 +30,7 @@ import {
   withoutHopByHop,
 } from './egress-hosts.js'
 import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
+import type { MailDeliver } from './egress-mail.js'
 import { outgoingRequest, type Outgoing } from './egress-outgoing.js'
 import { keyRequest, type EgressPlaceholder, type Keyed, type Refusal } from './egress-placeholders.js'
 import { relayUpgrade, terminateTls, tunnel } from './egress-relay.js'
@@ -78,6 +79,8 @@ export interface EgressOptions {
   onSignInExpired?: (server: string) => void
   /** Decides each credentialed GitHub write before it leaves; every write passes when left out. */
   writeCheck?: WriteCheck
+  /** Delivers a Gmail reply the user allowed instead of Google's server; all pass when left out. */
+  mailDeliver?: MailDeliver
   upstream?: Upstream
 }
 
@@ -238,7 +241,7 @@ class Egress {
       req.resume()
       return
     }
-    const plan = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options.onBlocked)
+    const plan = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options)
     const address = plan === null ? null : await this.reach(target)
     if (address instanceof Error) {
       answer(res, 502, address.message)
@@ -331,7 +334,7 @@ class Egress {
       req.resume()
       return
     }
-    const planned = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options.onBlocked)
+    const planned = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options)
     if (planned === null) {
       return
     }

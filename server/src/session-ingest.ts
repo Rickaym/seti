@@ -21,6 +21,7 @@ import { linkCreatedPrs } from './created-prs.js'
 import { messages, tasks } from './db.js'
 import { followCallGrants, forgetCallGrants } from './egress-grants.js'
 import { withGeminiCost } from './gemini-spend.js'
+import { answerMailDeliver } from './gmail/delivery.js'
 import { forgetGmailReads, noteGmailReads } from './gmail/reads.js'
 import { forgetLimitSignals, noteLimitSignals } from './limit-signals.js'
 import { settleLimitEnd, turnStarted } from './limit-wait.js'
@@ -251,6 +252,7 @@ serveNode({
     'prompt.open': async (taskId, ask) => openPrompt(taskId, ask, appendMessage),
     'session.lost': async (taskId, ask) => sessionLost(taskId, ask, appendMessage),
     'output.scrub': answerOutputScrub,
+    'mail.deliver': answerMailDeliver,
     ...setupAnswers,
     ...turnAnswers,
     ...secretAnswers,

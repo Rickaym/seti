@@ -198,6 +198,18 @@ export const seenMessage = (taskId: string, server: string, messageId: string): 
 export const seenAttachmentMessage = (taskId: string, server: string, messageId: string): boolean =>
   seen.get(taskId)?.get(keyOf(server, messageId))?.opened === true
 
+/** The ids of the thread's messages that a `get_message` or `get_thread` of this turn returned. */
+export function openedInThread(taskId: string, server: string, threadId: string): ReadonlySet<string> {
+  const prefix = keyOf(server, '')
+  const ids = new Set<string>()
+  for (const [key, { facts, opened }] of seen.get(taskId) ?? []) {
+    if (opened && key.startsWith(prefix) && facts.thread === threadId) {
+      ids.add(key.slice(prefix.length))
+    }
+  }
+  return ids
+}
+
 /** The subject a read of this turn gave a message of the thread; null when no read named one. */
 export function seenThreadSubject(taskId: string, thread: string): string | null {
   const id = thread.toLowerCase()

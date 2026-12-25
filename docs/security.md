@@ -1125,8 +1125,10 @@ and a question that asks for a secret is declined (PERM-27).
 
 The Check button on the Gmail row of the Mail replies card, on the Channels page, finds out
 whether the host's sign-in to Google's Gmail MCP server also works on the Gmail REST API
-([THR-18](protocol.md#10-inbound-events)). Seti runs it only when you press Check. Its server, never an
-agent, a sandbox or another node, sends the sign-in's access token to two Google addresses: in the
+([THR-18](protocol.md#10-inbound-events)). Seti runs it when you press Check, and once on its
+own for the first reply allowed after a restart or 10 minutes after a check that could not reach
+Google. Its server, never an agent, a sandbox or another
+node, sends the sign-in's access token to two Google addresses: in the
 body of a request to `oauth2.googleapis.com/tokeninfo`, which answers with the scopes the token
 carries, and in the `Authorization` header of a read of your Gmail profile at
 `gmail.googleapis.com`. Redirects are refused, each request stops after 15 seconds, Seti reads at
@@ -1143,8 +1145,8 @@ The EA, agents and mods cannot run the check and see only whether the result was
 Seti's server can also plan and send a Gmail reply itself with the same sign-in, so that the
 reply carries `In-Reply-To`, `References`, the thread's subject and the quoted original, which
 Google's Gmail MCP server leaves out ([THR-20](protocol.md#10-inbound-events) to THR-24). No
-route, Seti tool, EA tool, mod or node ask reaches it, so nothing can make Seti send mail this way
-yet. The token stays in the server: it goes only in the `Authorization` header of requests to
+route, Seti tool, EA tool or mod reaches it; only a reply Seti itself allowed does (THR-25). The
+token stays in the server: it goes only in the `Authorization` header of requests to
 `gmail.googleapis.com`, never in a URL, and never to an agent, a sandbox or another node. Each
 request refuses redirects and stops at a time limit, and Seti reads a bounded amount of each
 answer.
@@ -1166,6 +1168,32 @@ such as after a timeout, it reports the outcome as unknown and only searches the
 reply's `Message-ID`; it never sends again, and an empty search is no proof that nothing went
 out. Seti stores and logs nothing it plans or reads. Your addresses, display name and signature
 stay in its memory for 10 minutes.
+
+### Delivering an allowed reply
+
+Once the check reads ready, a Gmail reply you allow (or that Seti allows on its own decision)
+goes out through this path instead of Google's MCP server ([THR-25](protocol.md#10-inbound-events)).
+After a restart, the first such reply runs the same read-only check on Seti's own, audited as
+Seti's, and so does a reply 10 minutes or more after a check that could not reach Google. The allow notes a ticket for those exact arguments, and Seti plans the reply straight
+away, only to a message the agent opened in full in the same turn. Until the request card shows
+the quote, Seti delivers only replies that go to people already on the answered message or to
+your own addresses, whoever chose them: a reply that reaches anyone else goes through Google's
+server, unthreaded, as before. The agent's
+egress proxy reads the agent's JSON request to `gmailmcp.googleapis.com`, finds the reply in it,
+and asks Seti's server to deliver it instead of sending it on; the server checks that the same
+Gmail sign-in is still in use and sends exactly the planned message. The proxy and nodes never get
+the token for this. The proxy reads one such request per agent at a time and at most 64 MiB in
+all, parses only small bodies, refuses a body that takes over 30 seconds to arrive, streams
+anything else on unread, and answers a request it fails on with an error rather than stopping.
+
+A request with no matching ticket goes to Google as it does without this feature, and is audited
+as unthreaded, once per agent and reason every 10 minutes: a process in the sandbox that makes up
+a reply call gets no ticket, so it gains nothing it did not have before. After Seti has tried to
+send, it never hands the call to Google, and the same reply allowed again within 10 minutes gets
+the first outcome, so a reply cannot go out twice: a refusal comes back to the agent as an error,
+and an unclear outcome is looked up once and reported as possibly sent. Seti sends at most 60 such
+replies an hour per agent. Each delivery, failure and unthreaded reply is audited with counts and
+ids only, never an address, a subject or any text.
 
 ## Treating an MCP server as Slack, mail or WhatsApp
 

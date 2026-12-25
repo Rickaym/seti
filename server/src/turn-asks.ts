@@ -9,6 +9,7 @@ import { tasks } from './db.js'
 import { grantCall, type Ruled } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
 import { elicitVerdict } from './elicitation.js'
+import { noteMailTicket } from './gmail/tickets.js'
 import { namedWrites } from './outward-push.js'
 import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
@@ -102,6 +103,7 @@ async function reviewAsk(taskId: string, call: NodeAsk<'review.ask'>, signal: Ab
   if (allowed !== null) {
     noteSessionApproval(taskId, call.tool, allowed)
     noteAllowedCall(taskId, call.id, allowed)
+    noteMailTicket(taskId, call.tool, allowed)
   }
   return { output }
 }
@@ -121,6 +123,7 @@ export const turnAnswers = {
     const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
+      noteMailTicket(taskId, tool, result.updatedInput ?? input)
       const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
       await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, 'answer')
     }
@@ -150,6 +153,7 @@ export const turnAnswers = {
     const { verdict, ruled } = await decideRuledCall(taskId, asked, signal)
     if (verdict.allow && asked.kind === 'mcp') {
       noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)
+      noteMailTicket(taskId, asked.name, verdict.input ?? asked.input)
     }
     if (verdict.allow) {
       const command = asked.shell?.action === 'run' ? asked.shell.command : undefined

@@ -43,6 +43,9 @@ async function sandboxCa(): Promise<SandboxCa> {
 /** The CA files a sandbox mounts; only the process that runs proxies loads and writes them. */
 export const sandboxCaPublic = async () => proxyCa(sandboxCa, () => sandboxCaFiles(CA_DIR))
 
+/** How long a held Gmail reply waits for the control plane to plan, send and check it. */
+const MAIL_WAIT_MS = 5 * 60_000
+
 const proxies = new Map<string, Promise<EgressProxy>>()
 
 /** Where proxies started from now on send their traffic, which only tests set; see below. */
@@ -181,6 +184,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
     onAllowed: reachedOf(taskId).count,
     onSignInExpired: reportExpired,
     writeCheck: async (write) => askInTime(taskId, 'egress.write', write, (EGRESS_HOLD_MINUTES + 1) * 60_000),
+    mailDeliver: async (call) => askInTime(taskId, 'mail.deliver', call, MAIL_WAIT_MS),
   })
   proxies.set(taskId, started)
   started.catch(() => proxies.delete(taskId))
