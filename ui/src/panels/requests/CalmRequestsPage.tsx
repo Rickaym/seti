@@ -1,4 +1,4 @@
-import type { RequestKind } from '@seti/shared'
+import { listedStatus, type RequestKind, type TaskListEntry } from '@seti/shared'
 import { ChevronRight } from 'lucide-react'
 import { CalmPageBar } from '@/components/CalmPageBar'
 import { RelativeTime } from '@/components/RelativeTime'
@@ -8,10 +8,12 @@ import { outcomeOf } from '@/components/motion/presence'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useScopedRequests } from '@/hooks/useScope'
+import { useTasks } from '@/hooks/useTasks'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
 import { SubmitBar } from '@/panels/questions/QuestionsForm'
+import { StillWorking } from '@/panels/questions/WorkingQuestions'
 import type { Answers } from '@/panels/questions/useAnswers'
 import { AckSection } from '@/panels/requests/AckSection'
 import { KindFilterBar } from '@/panels/requests/KindFilter'
@@ -33,14 +35,23 @@ const sizeOf = (group: RequestGroup, kind: RequestKind) => group[kind].length
 
 const idOf = ({ id }: { id: string }) => id
 
-/** Who asked and when, and Open, which jumps to the agent; notes from the EA or you have no Open. */
-function AskedBy({ group }: { group: RequestGroup }) {
+/**
+ * Who asked and when, whether it works on meanwhile, and Open, which jumps to the agent; notes
+ * from the EA or you have no Open.
+ */
+function AskedBy({ group, working }: { group: RequestGroup; working: boolean }) {
   const { taskId } = group
   return (
     <div className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-muted-foreground">
       <span className="min-w-0 truncate">{group.title}</span>
       <span aria-hidden>&middot;</span>
       <RelativeTime iso={group.since} className="shrink-0 tabular-nums" />
+      {working && (
+        <>
+          <span aria-hidden>&middot;</span>
+          <StillWorking />
+        </>
+      )}
       {taskId !== null && (
         <Button
           variant="ghost"
@@ -123,8 +134,15 @@ interface SectionProps {
   onAnswered: (id: string) => void
 }
 
+/** Whether the agent behind a group of questions works on while they wait. */
+const worksOn = (kind: RequestKind, group: RequestGroup, tasks: readonly TaskListEntry[]) => {
+  const task = kind === 'questions' ? tasks.find((each) => each.id === group.taskId) : undefined
+  return task !== undefined && listedStatus(task) === 'running'
+}
+
 /** Every pending request of one kind across agents, under its name and count. */
 function KindSection({ kind, groups: asking, answers, onAnswered }: SectionProps) {
+  const { tasks } = useTasks()
   const count = asking.reduce((sum, group) => sum + sizeOf(group, kind), 0)
   const label = KIND_LABEL[kind]
   return (
@@ -141,7 +159,7 @@ function KindSection({ kind, groups: asking, answers, onAnswered }: SectionProps
             data-task-id={group.taskId ?? undefined}
             className="flex flex-col gap-1.5"
           >
-            <AskedBy group={group} />
+            <AskedBy group={group} working={worksOn(kind, group, tasks)} />
             <KindCards kind={kind} group={group} answers={answers} onAnswered={onAnswered} />
           </section>
         )}

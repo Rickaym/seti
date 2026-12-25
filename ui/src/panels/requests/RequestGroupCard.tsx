@@ -6,6 +6,7 @@ import { outcomeOf } from '@/components/motion/presence'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
+import { StillWorking } from '@/panels/questions/WorkingQuestions'
 import type { Answers } from '@/panels/questions/useAnswers'
 import { QuestionsCard } from '@/panels/requests/QuestionsCard'
 import { groupSize, type RequestGroup } from '@/panels/requests/groups'
@@ -30,6 +31,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
         <span className="truncate text-sm font-semibold">{group.title}</span>
         <ChangingText text={reason} track={`requests:${taskId ?? ''}`} className="text-xs text-muted-foreground" />
       </span>
+      {status === 'running' && group.questions.length > 0 && <StillWorking />}
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{groupSize(group)}</span>
     </>
   )
