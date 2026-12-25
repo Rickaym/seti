@@ -1,6 +1,12 @@
 /** The calm ease every move of the start transition takes: quick to leave, slow to settle. */
 export const CALM_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
+/** How long a part takes to unfold, fold away or cross-fade to other content. */
+export const UNFOLD_MS = 200
+
+/** The calm transition of a part that unfolds or folds, for inline `style`. */
+export const UNFOLD_STYLE = { transitionDuration: `${String(UNFOLD_MS)}ms`, transitionTimingFunction: CALM_EASE }
+
 /** How long the message box takes to settle into its place under the chat. */
 export const DOCK_MS = 400
 

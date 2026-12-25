@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { AgentDesk } from '@seti/shared'
 import { openAgentSettings } from './agent-settings.js'
+import { tokenColour } from './calm-layout.js'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { apiData, expect } from './fixtures.js'
@@ -98,3 +99,26 @@ export async function seedLookAlikeCard(id: string): Promise<void> {
 /** Seti's request frames on the open desk, and the one of a kind. */
 export const setiAsks = (page: Page, kind?: string): Locator =>
   kind === undefined ? page.locator('[data-seti-request]') : page.getByRole('region', { name: `Seti asks: ${kind}` })
+
+/** Gives the desk's agent a colour, so its room differs from the page background. */
+export async function paintDesk(page: Page, id: string): Promise<void> {
+  expect((await page.request.patch(`/api/tasks/${id}`, { data: { color: '#3baca6' } })).ok()).toBe(true)
+}
+
+/**
+ * The open desk form sits on its page's own room, with no slab of the page background behind it,
+ * and its fields sit on the form's surface.
+ */
+export async function expectDeskFormOnItsRoom(page: Page): Promise<void> {
+  const room = page.locator('[data-transcript-pane]').locator('..')
+  const composer = page.locator('[data-composer]')
+  const roomFill = await room.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(roomFill).not.toBe(await tokenColour(page, '--background'))
+  expect(await composer.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe(roomFill)
+  const form = page.getByRole('form', { name: 'Desk form' })
+  await expect(form).toHaveCSS('background-color', await tokenColour(page, '--surface-raised'))
+  await expect(form.locator('[data-desk-fields]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  for (const field of await form.locator('[data-desk-fields] :is(input, textarea)').all()) {
+    await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+}

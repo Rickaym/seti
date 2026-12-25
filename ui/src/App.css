@@ -963,10 +963,11 @@ html[data-resizing] iframe {
   pointer-events: auto;
 }
 
+/* The floor under the box is the page's own, so a page on another surface sets --composer-floor. */
 [data-transcript-pane] + [data-composer]::before {
   content: '';
   position: absolute;
   inset: 1.375rem 0 0;
   z-index: -1;
-  background: var(--background);
+  background: var(--composer-floor, var(--background));
 }

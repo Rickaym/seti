@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { PAGE_DESK, seedDeskAgent } from './support/desks.js'
+import { expectDeskFormOnItsRoom, paintDesk, PAGE_DESK, seedDeskAgent } from './support/desks.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -8,6 +8,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 test('a person uses a desk: the cards from the agent, the form, and an answer to a card', async ({ page }) => {
   const title = `Onboarding helper ${randomUUID().slice(0, 6)}`
   const id = await seedDeskAgent(page, title)
+  await paintDesk(page, id)
   await page.goto('/#desks')
   await page
     .getByRole('main')
@@ -28,10 +29,18 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
   const question = form.getByRole('textbox', { name: 'Your question' })
   await expect(question).toHaveCount(0)
   await expect(form.getByRole('button', { name: 'Send' })).toHaveCount(0)
+  const fold = form.locator('[data-unfold]')
+  const fieldsArea = form.locator('[data-desk-fields]')
   await ask.click()
+  await expect(fold).toHaveAttribute('data-unfold', 'open')
+  await expect(form.locator('[data-send-reveal]')).toHaveAttribute('data-send-reveal', 'open')
+  await expectDeskFormOnItsRoom(page)
   await question.fill('Draft')
   await ask.click()
   await expect(question).toHaveCount(0)
+  await expect(fold).toHaveAttribute('data-unfold', 'closed')
+  await expect(form.locator('[data-send-reveal]')).toHaveAttribute('data-send-reveal', 'closed')
+  await expect(fieldsArea).toHaveCount(0)
   await ask.click()
   await expect(question).toHaveValue('Draft')
   await form.getByRole('textbox', { name: 'Your question' }).fill('Where do I park on my first day?')
@@ -47,7 +56,11 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
   await expect(monitors.getByText('Answered')).toBeVisible()
   await expect(monitors.getByRole('button', { name: 'No' })).toBeDisabled()
 
+  await ask.click()
+  await expect(question).toBeVisible()
   await form.getByRole('button', { name: 'Start onboarding' }).click()
+  await expect(question).toHaveCount(0)
+  await expect(fieldsArea).toHaveCount(1)
   await expect(form.getByRole('button', { name: 'Send' })).toBeDisabled()
   await form.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Platform' }).click()
   await expect(form.getByRole('button', { name: 'Send' })).toBeEnabled()
