@@ -3,6 +3,7 @@ import type {
   PermissionRequest,
   PermissionRequestKind,
   Question,
+  QuestionKind,
   RequestClass,
   RequestOutcome,
 } from '@seti/shared'
@@ -47,9 +48,20 @@ export function trackQuestionsAsked(questions: readonly Question[]): void {
   }
 }
 
-export function trackQuestionSettled(question: Question, outcome: RequestOutcome): void {
+/** An ask_question that repeated questions the agent already had open, so Seti recorded nothing. */
+export function trackQuestionRepeated(kind: QuestionKind): void {
+  track('request_asked', { kind: `question_${kind}`, repeat: true }, ASKED)
+}
+
+/** How the asking agent stood when an ask_question was settled: working, or idle since soon after. */
+export interface AskerState {
+  agent_running: boolean
+  ended_turn_soon: boolean
+}
+
+export function trackQuestionSettled(question: Question, outcome: RequestOutcome, asker?: AskerState): void {
   const wait_ms = waitMs(question.created_at, question.settled_at)
-  track('request_settled', { kind: questionClass(question), outcome, wait_ms })
+  track('request_settled', { kind: questionClass(question), outcome, wait_ms, ...asker })
 }
 
 export function trackChangeAsked(request: ChangeRequest): void {

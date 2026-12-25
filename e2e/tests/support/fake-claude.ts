@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { answersIn, answersReply, workAfter, type Then } from './fake-answers.js'
 import { stopChildren } from './fake-children.js'
 import { dreamQuery } from './fake-dream.js'
 import type { FakeElicit } from './fake-elicit.js'
@@ -295,7 +296,7 @@ class FakeClaude {
   }
 
   /** Calls a tool of an in-process server as Claude Code would, shows the call and its answer. */
-  private async callServer(server: string, tool: string, args: string, hold: boolean): Promise<void> {
+  private async callServer(server: string, tool: string, args: string, then: Then): Promise<void> {
     const instance = this.options.mcpServers?.[server]?.instance
     if (instance === undefined) {
       this.assistant([{ type: 'text', text: NO_SETI_TOOLS }])
@@ -314,9 +315,7 @@ class FakeClaude {
     this.assistant([{ type: 'tool_use', id, name: `mcp__${server}__${tool}`, input }])
     this.toolResult(id, await client.call(tool, input, id))
     this.assistant([{ type: 'text', text: `Called ${server} ${tool}.` }])
-    if (hold) {
-      await this.hold()
-    }
+    await then?.()
   }
 
   /** The shells' processes are the placeholder's children; ending them ends the shell. */
@@ -366,8 +365,12 @@ class FakeClaude {
     const call = serverCallOf(prompt)
     const gate = gateOf(prompt)
     const hooked = hookTurnOf(prompt)
-    if (call !== null) {
-      await this.callServer(call.server, call.tool, call.args, prompt.includes(HOLD_PROMPT))
+    const answers = answersIn(prompt)
+    if (answers !== null) {
+      this.assistant([{ type: 'text', text: answersReply(answers) }])
+    } else if (call !== null) {
+      const then = prompt.includes(HOLD_PROMPT) ? async () => this.hold() : workAfter(prompt, this.actor())
+      await this.callServer(call.server, call.tool, call.args, then)
     } else if (prompt.includes(QUESTION_PROMPT)) {
       await actQuestions(prompt, this.options.canUseTool, this.actor())
     } else if (hooked !== undefined) {

@@ -14,7 +14,6 @@ import {
 } from '@seti/shared'
 import { trackQuestionSettled, trackQuestionsAsked } from './analytics/requests.js'
 import { audit } from './audit.js'
-import { answerIfAway, askKey } from './away-answers.js'
 import { tasks } from './db.js'
 import { askBeingAnswered } from './node-link.js'
 import { questionCalls } from './question-calls.js'
@@ -34,7 +33,7 @@ const QUESTIONS_MAX = 4
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
 /** One question of the tool's input, as far as Seti shows it. */
-interface AskedQuestion {
+export interface AskedQuestion {
   header: string
   prompt: string
   multi: boolean
@@ -72,7 +71,7 @@ function questionOf(value: unknown): AskedQuestion | null {
 }
 
 /** The questions of an AskUserQuestion call, or null when its input does not hold any. */
-function askedQuestions(input: Record<string, unknown>): AskedQuestion[] | null {
+export function askedQuestions(input: Record<string, unknown>): AskedQuestion[] | null {
   const list = input.questions
   if (!Array.isArray(list) || list.length === 0 || list.length > QUESTIONS_MAX) {
     return null
@@ -195,7 +194,13 @@ async function answersOf(groupId: string, waiter: Omit<Waiter, 'resolve'>, signa
 
 type AskOptions = Parameters<CanUseTool>[2]
 
-function newRows(taskId: string, groupId: string, asked: readonly AskedQuestion[], options: AskOptions) {
+/** The rows a call's questions are recorded as, in one group. */
+export function newRows(
+  taskId: string,
+  groupId: string,
+  asked: readonly AskedQuestion[],
+  options: Pick<AskOptions, 'agentID' | 'toolUseID'>,
+) {
   return asked.map((question, position): NewQuestion => ({
     id: randomUUID(),
     group_id: groupId,
@@ -211,7 +216,8 @@ function newRows(taskId: string, groupId: string, asked: readonly AskedQuestion[
   }))
 }
 
-async function auditAsked(taskId: string, stored: readonly Question[]): Promise<void> {
+/** Counts and audits the questions an agent asked. */
+export async function auditAsked(taskId: string, stored: readonly Question[]): Promise<void> {
   trackQuestionsAsked(stored)
   const title = await titleOf(taskId)
   await audit.record({
@@ -231,7 +237,7 @@ async function auditAsked(taskId: string, stored: readonly Question[]): Promise<
 }
 
 /** The group a node's ask recorded before a restart, if still open, and the id a new one takes. */
-async function groupFor(): Promise<{ again: boolean; groupId: string }> {
+export async function groupFor(): Promise<{ again: boolean; groupId: string }> {
   const ask = askBeingAnswered()
   const known = ask === null ? [] : await questions.group(ask)
   if (ask !== null && known.some((question) => question.status === 'open')) {
@@ -240,48 +246,10 @@ async function groupFor(): Promise<{ again: boolean; groupId: string }> {
   return { again: false, groupId: ask !== null && known.length === 0 ? ask : randomUUID() }
 }
 
-/** The text each question of the call asked, as Claude Code keys its answers. */
-function askedText(input: Record<string, unknown>, position: number, fallback: string): string {
-  const asked: unknown[] = Array.isArray(input.questions) ? input.questions : []
-  const original = asked[position]
-  return isRecord(original) && typeof original.question === 'string' ? original.question : fallback
-}
-
 /**
- * Away answers each question with the user's away words, recorded as Away's answer and never as a
- * pick among the options; null when the user is here.
- */
-async function answeredAway(
-  taskId: string,
-  groupId: string,
-  asked: readonly AskedQuestion[],
-  { input, options }: { input: Record<string, unknown>; options: AskOptions },
-): Promise<PermissionResult | null> {
-  const [first] = asked
-  const what = `${plural(asked.length, 'question')}: ${clip(first?.prompt ?? '', 120)}`
-  const key = askKey(
-    'question',
-    asked.map((question) => question.prompt),
-  )
-  const text = await answerIfAway(taskId, { outcome: 'answered', key, what })
-  if (text === null) {
-    return null
-  }
-  const stored = await questions.open(newRows(taskId, groupId, asked, options))
-  await auditAsked(taskId, stored)
-  for (const question of stored) {
-    await questions.answer(question.id, { selected: [], other: text }, 'away')
-  }
-  const answers = Object.fromEntries(
-    asked.map((question, position) => [askedText(input, position, question.prompt), text]),
-  )
-  return { behavior: 'allow', updatedInput: { ...input, answers } }
-}
-
-/**
- * Records an AskUserQuestion call as a group of questions and holds it until they are settled,
- * unless Away answers it. A node's ask names the group, so the same ask sent again after a
- * restart waits on that group.
+ * Records a runtime's own question call as a group of questions and holds it until they are
+ * settled; Away leaves it open too. A node's ask names the group, so the same ask sent again
+ * after a restart waits on that group.
  */
 export async function askQuestions(
   taskId: string,
@@ -294,10 +262,6 @@ export async function askQuestions(
     return BAD_INPUT
   }
   const { again, groupId } = await groupFor()
-  const away = again ? null : await answeredAway(taskId, groupId, asked, { input, options })
-  if (away !== null) {
-    return away
-  }
   const answer = answersOf(groupId, { taskId, input }, [options.signal, session])
   try {
     if (again) {
@@ -376,28 +340,3 @@ export async function askServerQuestions(
     waiting.delete(groupId)
   }
 }
-
-const ASKING =
-  'Do not ask for a go-ahead on work that is reversible and inside what the user asked: do it and ' +
-  'say what you did. When one option is clearly the one you recommend, take it and name the choice ' +
-  'in your reply. Ask only when the choice cannot be undone, acts outward (sends, publishes, ' +
-  'deletes, spends, deploys, merges or changes shared or production systems), changes the scope, ' +
-  'or the options are genuinely balanced. ' +
-  'When you do need the user to decide or tell you something before you can go on, ask with ' +
-  "Seti's ask_question tool instead of writing the question in your reply. Seti collects every " +
-  "agent's questions in one Requests view; your call waits there and its result carries the " +
-  'answers. Give each question two to four short options, since the user can always answer in ' +
-  'their own words instead; for a yes or no question make the options exactly Yes and No. Ask ' +
-  'related questions together, up to four in one call. Before an outward or irreversible action, ' +
-  'ask one Yes or No question that says what you will do, with any risk in the option ' +
-  "description. Run an action that needs the user's yes (a merge, a push, a send) as a call of its own, " +
-  'without pipes, substitutions or loops around it, because the user reads that call as the request; ' +
-  'run checks before and after it in separate calls. Never end a turn with a question or a "should I" offer in your reply: take a next ' +
-  'step that is reversible and inside the request, and name any other as a suggestion. If you ' +
-  'recommend an option, put it first and end its label with (Recommended); Seti picks it for the ' +
-  'user to confirm. To ask the ' +
-  'user for a secret, token or password, or a new value of one the service refuses, use ask_secret; ' +
-  'never ask for one in your reply or with ask_question.'
-
-/** Tells every agent when a question is worth asking, and to ask it through ask_question. */
-export const questionsContext = (): string => ASKING

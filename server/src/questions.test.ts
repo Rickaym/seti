@@ -5,7 +5,8 @@ import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { answerQuestions, SECRET_ANSWER } from './question-answers.js'
-import { expireCallBoundLeftovers, questionsContext } from './questions.js'
+import { questionsContext } from './question-guidance.js'
+import { expireCallBoundLeftovers } from './questions.js'
 import { endSession, runTurn, stopTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { questions } from './store/questions.js'
@@ -328,7 +329,7 @@ describe('leftover questions', () => {
   it('tells agents to go on without a go-ahead on reversible work and to take a clear recommendation', () => {
     const text = questionsContext()
     expect(text).toContain('Do not ask for a go-ahead on work that is reversible and inside what the user asked')
-    expect(text).toContain('When one option is clearly the one you recommend, take it and name the choice')
+    expect(text).toContain('When one option is clearly right, take it without asking and name the choice')
     for (const reason of ['cannot be undone', 'acts outward', 'changes the scope', 'genuinely balanced']) {
       expect(text).toContain(reason)
     }
@@ -336,6 +337,6 @@ describe('leftover questions', () => {
       expect(text).toContain(outward)
     }
     expect(text).not.toContain('if you have a next step to offer, ask it')
-    expect(text.length).toBeLessThan(1900)
+    expect(text.length).toBeLessThan(2050)
   })
 })

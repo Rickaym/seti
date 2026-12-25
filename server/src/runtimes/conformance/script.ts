@@ -4,6 +4,8 @@ export interface ScriptCall {
   args: Record<string, unknown>
   /** What the tool answers when it runs. */
   output?: string
+  /** Seti's own handler, which answers in place of `output` where the rig runs the call itself. */
+  run?: (args: Record<string, unknown>) => Promise<string>
   /** The tool runs and fails. */
   fails?: boolean
   /** The tool runs until the turn is interrupted; the rig notes `cancelled <tool>` then. */
@@ -11,6 +13,10 @@ export interface ScriptCall {
   /** The tool answers only after this many milliseconds, as a Seti tool that waits does. */
   delayMs?: number
 }
+
+/** What a call answers: its handler's text, else its scripted output. */
+export const outputOf = async (call: ScriptCall): Promise<string> =>
+  call.run === undefined ? (call.output ?? '') : call.run(call.args)
 
 /**
  * One thing the runtime does in a turn, in neutral terms. The scripted runtime plays these

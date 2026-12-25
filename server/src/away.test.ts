@@ -146,20 +146,23 @@ describe('Away', () => {
     expect(await acksOf(task.id)).toMatchObject([{ reason: 'away', outcome: 'denied', what: 'Bash: make deploy' }])
   })
 
-  it('answers a question with the away words, as Away and never as a pick', async () => {
+  it("leaves an agent's question open for the user, who still answers it", async () => {
     const task = await newTask()
     await turnOn()
     await sendOk('PUT', '/notifications/away', { message: 'Back at five.' })
     await runTurn(task.id, 'ask Ship it now?')
+    const question = await vi.waitFor(async () => {
+      const [open] = await questions.openList(task.id)
+      expect(open?.status).toBe('open')
+      return open
+    })
+    expect(await acksOf(task.id)).toEqual([])
+    await sendOk('POST', '/questions/answers', {
+      items: [{ action: 'answer', id: question?.id ?? '', selected: ['Yes'], other: null }],
+    })
     const result = await reply(task.id)
-    const text = '[Away] Back at five.'
-    expect(result).toMatchObject({ behavior: 'allow', updatedInput: { answers: { 'Ship it now?': text } } })
-    const [question] = await questions.forTask(task.id)
-    expect(question).toMatchObject({ status: 'answered', answered_by: 'away', answer: { selected: [], other: text } })
-    expect((await tasks.get(task.id))?.blocked).toBeNull()
-    expect(await acksOf(task.id)).toMatchObject([
-      { reason: 'away', outcome: 'answered', what: '1 question: Ship it now?' },
-    ])
+    expect(result).toMatchObject({ behavior: 'allow', updatedInput: { answers: { 'Ship it now?': 'Yes' } } })
+    expect((await questions.forTask(task.id)).map((q) => q.answered_by)).toEqual(['user'])
     await sendOk('PUT', '/notifications/away', { message: '' })
   })
 

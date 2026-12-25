@@ -23,7 +23,7 @@ const READ = sql`COALESCE(m.payload::json ->> 'queued', 'delivered') = 'delivere
 const NOT_TAKEN_BACK = sql`COALESCE(m.payload::json ->> 'queued', '') <> 'removed'`
 
 /** Question `q` was asked inside a span of the conversation a rewind dropped. */
-const QUESTION_REWOUND = sql`EXISTS (SELECT 1 FROM task_rewind r
+export const QUESTION_REWOUND = sql`EXISTS (SELECT 1 FROM task_rewind r
   JOIN task_message fm ON fm.id = r.prompt_message_id JOIN task_message lm ON lm.id = r.last_message_id
   WHERE r.task_id = q.task_id AND r.restore <> 'code' AND r.state <> 'refused'
     AND q.created_at BETWEEN fm.created_at AND lm.created_at)`

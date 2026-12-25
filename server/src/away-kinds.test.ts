@@ -8,7 +8,7 @@ import { setAway } from './away.js'
 import { messages, tasks } from './db.js'
 import { answerElicitation } from './elicitation.js'
 import { askCodexUser } from './permission-requests.js'
-import { askQuestions } from './questions.js'
+import { askedQuestions, askQuestions, newRows } from './questions.js'
 import { listAcks } from './request-acks.js'
 import { askSecret } from './secret-questions.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
@@ -118,18 +118,23 @@ describe('Away, by request kind', () => {
     expect(await permissionRequests.pending(task.id)).toEqual([])
   })
 
-  it('answers a question that already waits when Away turns on', async () => {
+  it('leaves the questions that already wait open when Away turns on, ask_question or not', async () => {
     const task = await newTask()
     const input = {
       questions: [{ question: 'Merge it?', header: 'Merge', options: [{ label: 'Yes' }, { label: 'No' }] }],
     }
-    const answer = askQuestions(task.id, input, options(new AbortController().signal), new AbortController().signal)
+    const stop = new AbortController()
+    const answer = askQuestions(task.id, input, options(stop.signal), new AbortController().signal)
+    const asked = { ...options(stop.signal), toolUseID: 'ask_question:toolu_async' }
+    await questions.open(newRows(task.id, randomUUID(), askedQuestions(input) ?? [], asked))
     await vi.waitFor(async () => {
-      expect(await questions.openList(task.id)).toHaveLength(1)
+      expect(await questions.openList(task.id)).toHaveLength(2)
     })
     await setAway({ on: true })
-    expect(await answer).toEqual({ behavior: 'allow', updatedInput: { ...input, answers: { 'Merge it?': AWAY } } })
-    expect((await questions.forTask(task.id)).map((question) => question.answered_by)).toEqual(['away'])
+    expect((await questions.openList(task.id)).map((question) => question.answered_by)).toEqual([null, null])
+    expect(await listAcks(task.id)).toMatchObject({ acks: [] })
+    stop.abort()
+    expect(await answer).toMatchObject({ behavior: 'deny' })
   })
 
   it('never grants: no request is allowed, no change applied, no rule added', async () => {

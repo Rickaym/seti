@@ -74,6 +74,7 @@ import { prDiscovery } from './pr-discovery.js'
 import { prInputs } from './pr-inputs.js'
 import { warmOpenPrs } from './prs.js'
 import { preparePush } from './push-send.js'
+import { noteToldAtStart } from './question-pushes.js'
 import { cache } from './redis.js'
 import { reminderTicker } from './reminders/service.js'
 import { resourceSampler } from './resources.js'
@@ -250,6 +251,7 @@ await auditEvents.sealPending()
 await endOldTokenSessions(defaultLocalAuth().sessionKey)
 await stopLeftoverScopes()
 inBackground('docker slices', collectDockerSlices)
+await noteToldAtStart()
 if (!NODE_SPLIT) {
   await keepLeftoverRequests()
 }

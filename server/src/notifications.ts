@@ -43,6 +43,7 @@ import { reasonIsNews } from './question-pushes.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { notificationSettings, pushDevices, type PushRecipient } from './store/notifications.js'
 import { attentionOf } from './task-attention.js'
+import { refreshBlocked } from './task-blocked.js'
 import { askedQuestion } from './turn-asking.js'
 
 /** How long a push service keeps a notification for a device that is offline. */
@@ -156,7 +157,12 @@ export async function remindAsking(task: Task, at = Date.now()): Promise<number>
   return pushAgent(task, { kind: 'needs_you', mark: 'still_waits', body }, at)
 }
 
+/**
+ * A turn's end decides whether its open questions hold the agent, so the reason line is worked
+ * out first: the agent then gets one push, as needing the user or as finished, never both.
+ */
 async function notifyStatus(taskId: string, status: TaskStatus): Promise<void> {
+  await refreshBlocked(taskId)
   const task = await tasks.get(taskId)
   const kind = task === undefined ? null : await attentionOf(task, status)
   if (task !== undefined && kind !== null) {

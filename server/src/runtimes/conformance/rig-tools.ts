@@ -57,7 +57,8 @@ function serverOf(name: string, calls: ScriptCall[], effects: string): RelayedSe
       if (!answered) {
         appendFileSync(effects, `cancelled ${name}.${tool}\n`)
       }
-      return { content: [{ type: 'text', text: call?.output ?? '' }], isError: call?.fails === true }
+      const text = call?.run === undefined ? (call?.output ?? '') : await call.run(args)
+      return { content: [{ type: 'text', text }], isError: call?.fails === true }
     },
   }
 }

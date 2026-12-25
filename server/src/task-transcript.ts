@@ -4,8 +4,9 @@ import { auditTask } from './audit.js'
 import { messages } from './db.js'
 import { buildDigest } from './digest.js'
 import { hideDirect } from './direct-privacy.js'
-import { refuseOnSelf } from './ea-guard.js'
+import { fromUserAtSeti, refuseOnSelf } from './ea-guard.js'
 import { refreshWaiters } from './memory-floor.js'
+import { noteToldOnStop } from './question-pushes.js'
 import { openQuerySince, reportTurnEnd, stopTurn } from './runner.js'
 import { diskWaits } from './store/disk-waits.js'
 import { limitWaits } from './store/limit-waits.js'
@@ -54,10 +55,13 @@ async function stopWaiting(id: string): Promise<boolean> {
 /**
  * Stops the running turn; its queued messages are taken back unless they are to be delivered. An
  * agent waiting on a usage limit or for disk space or memory stops waiting instead, and Seti no
- * longer continues it.
+ * longer continues it. A stop the user makes in Seti pushes nothing about the agent's questions.
  */
 export async function stopTask(id: string, options: { deliverQueued?: boolean } = {}): Promise<Task> {
   refuseOnSelf(id, 'stop')
+  if (fromUserAtSeti()) {
+    await noteToldOnStop(id)
+  }
   const room = (await requireTask(id)).disk_wait?.resource
   if (await stopWaiting(id)) {
     await auditTask('task.stopped', await requireTask(id), {

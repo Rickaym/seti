@@ -109,9 +109,10 @@ const askQuestionTool = setiTool({
     'Ask the user one to four questions when you need a decision or a fact from them before you can go on. ' +
     'Each question has a short header, the question, two to four options with a label and an optional ' +
     'description, and multiSelect when more than one may apply; the user can always answer in their own ' +
-    'words instead. The call waits until the user answers in Seti and returns each answer by its question.',
+    'words instead. The call returns at once and the answers reach you later as a message from Seti. Until ' +
+    'then do only work the answers cannot change, and end your turn if nothing else is left.',
   input: askQuestionInput.shape,
-  run: async (args, ctx) => askThroughSeti(ctx.caller, askQuestionInput.parse(args), ctx.signal, ctx.callId),
+  run: async (args, ctx) => askThroughSeti(ctx.caller, askQuestionInput.parse(args), ctx.callId),
 })
 
 /** The tool every agent with Seti control gets for access only the user grants. */

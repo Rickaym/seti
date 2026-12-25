@@ -1,5 +1,5 @@
 import type { DeliveryTiming, TaskInput, UserWordsReceipt } from '@seti/shared'
-import { sql } from '../db.js'
+import { sql, type Db } from '../db.js'
 import { readPayload } from '../stored-rows.js'
 
 /** A prompt that reached the agent's queue and was not taken back before the agent read it. */
@@ -82,8 +82,58 @@ async function receipts(sent: readonly SentDirect[]): Promise<Map<number, UserWo
   return found
 }
 
+/** A `seti` update that carries the answers to one of the agent's ask_question groups. */
+const ANSWERS = sql`(payload::json ->> 'source') = 'seti' AND (payload::json ->> 'kind') = 'answered'`
+
 export const taskInputs = {
   receipts,
+  /** Whether an update already carries the answers to question group `groupId`. */
+  answerNoted: async (taskId: string, groupId: string, db: Db = sql): Promise<boolean> =>
+    (
+      await db`SELECT 1 FROM task_message WHERE task_id = ${taskId} AND kind = 'input' AND ${ANSWERS}
+        AND (payload::json ->> 'request_id') = ${groupId} LIMIT 1`
+    ).length > 0,
+  /** Whether answers to the agent's questions wait for it, unread. */
+  answersWaiting: async (taskId: string): Promise<boolean> =>
+    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId)} AND ${ANSWERS} LIMIT 1`).length > 0,
+  /** The question groups whose answers wait for the agent, unread. */
+  unreadAnswerGroups: async (taskId: string): Promise<string[]> =>
+    (
+      await sql<{ group_id: string }[]>`SELECT DISTINCT payload::json ->> 'request_id' AS group_id
+        FROM task_message WHERE ${waiting(taskId)} AND ${ANSWERS}`
+    ).map((row) => row.group_id),
+  /**
+   * The question groups asked before the part of the conversation rewind `rewindId` takes back,
+   * whose answers the agent read inside that part.
+   */
+  answersReadInRewind: async (taskId: string, rewindId: number): Promise<string[]> =>
+    (
+      await sql<{ group_id: string }[]>`SELECT DISTINCT u.payload::json ->> 'request_id' AS group_id
+        FROM task_message u JOIN task_rewind r ON r.id = ${rewindId} AND r.task_id = u.task_id
+          JOIN task_message fm ON fm.id = r.prompt_message_id
+        WHERE u.task_id = ${taskId} AND u.kind = 'input'
+          AND (u.payload::json ->> 'source') = 'seti' AND (u.payload::json ->> 'kind') = 'answered'
+          AND (SELECT MIN(p.id) FROM task_message p WHERE p.task_id = u.task_id AND p.kind = 'prompt' AND p.id > u.id
+            AND (p.payload::json ->> 'text') NOT LIKE '/%'
+            AND COALESCE(p.payload::json ->> 'queued', '') <> 'removed') BETWEEN r.prompt_message_id AND r.last_message_id
+          AND EXISTS (SELECT 1 FROM question q WHERE q.group_id = u.payload::json ->> 'request_id'
+            AND q.created_at < fm.created_at)`
+    ).map((row) => row.group_id),
+  /**
+   * Takes back the agent's last prompt when it handed over updates and the runtime wrote nothing
+   * after it, as when its session failed before reading it, so those updates wait again; returns
+   * the prompt's id, or null.
+   */
+  takeBackUnreadHandOver: async (taskId: string): Promise<number | null> =>
+    (
+      await sql<{ id: number }[]>`UPDATE task_message
+        SET payload = (payload::jsonb || jsonb_build_object('queued', 'removed'))::text
+        WHERE id = (SELECT MAX(id) FROM task_message WHERE task_id = ${taskId} AND kind = 'prompt')
+          AND task_id = ${taskId} AND (payload::json ->> 'auto') = 'true' AND ${SENT}
+          AND NOT EXISTS (SELECT 1 FROM task_message s WHERE s.task_id = ${taskId} AND s.kind = 'sdk'
+            AND s.id > task_message.id)
+        RETURNING id`
+    ).at(0)?.id ?? null,
   /** Counts one more read of the receipt on team message `messageId`; null once `limit` were made. */
   countReceiptRead: async (taskId: string, messageId: number, at: string, limit: number): Promise<number | null> => {
     const reads = sql`COALESCE((payload::jsonb #>> '{receipt,reads}')::int, 0)`

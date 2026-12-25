@@ -2,7 +2,6 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { AwayState, ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
 import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
-import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
 import { fromMore, healthSheet, openStatus, reachSidebarTool, reachStatusItem } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
@@ -53,10 +52,15 @@ export async function transcriptText(request: APIRequestContext, taskId: string)
   return JSON.stringify(messages)
 }
 
-/** Starts the three agents Away answers: a held call, a question and a change request. */
+const PUSH = { question: 'Push the fix to main?', header: 'Push', options: [{ label: 'Yes' }, { label: 'No' }] }
+
+/**
+ * Starts three agents while Away is on: a held call Away denies, a change request it shelves
+ * and a question it leaves open for the user, which holds its idle agent in Needs you.
+ */
 export async function askWhileAway(request: APIRequestContext): Promise<{ deploy: Task; ask: Task; change: Task }> {
   const deploy = await started(request, 'Away deploy', `Please ${PERMISSION_PROMPT}`)
-  const ask = await started(request, 'Away question', PUSH_PROMPT)
+  const ask = await started(request, 'Away question', setiPrompt('ask_question', { questions: [PUSH] }))
   const reason = 'The build needs more memory.'
   const change = await started(request, 'Away change', setiPrompt('request_change', { change: MEMORY_CHANGE, reason }))
   shelved.push(change)
@@ -68,8 +72,13 @@ export async function askWhileAway(request: APIRequestContext): Promise<{ deploy
     .toBe(1)
   for (const task of [deploy, ask, change]) {
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${task.id}`)).status).toBe('idle')
+  }
+  for (const task of [deploy, change]) {
     expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBeNull()
   }
+  await expect
+    .poll(async () => (await apiData<Task>(request, `/tasks/${ask.id}`)).blocked)
+    .toBe(`Asks a question: ${PUSH.question}`)
   return { deploy, ask, change }
 }
 
