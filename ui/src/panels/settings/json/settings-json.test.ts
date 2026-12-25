@@ -15,6 +15,7 @@ const NO_SETTINGS: Record<string, string> = {
   usage: 'counts of what agents used, not settings',
   json: 'this view of the document itself',
   mods: 'each mod is its own section under mods',
+  integrations: 'setup controls for existing MCP servers, plugins, channels and mods',
 }
 
 const DOC = {

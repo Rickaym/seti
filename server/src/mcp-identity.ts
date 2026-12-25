@@ -47,21 +47,43 @@ function userEntry(server: string, host: Json): unknown {
   return Object.entries(servers).find(([name]) => mcpToolPrefix(name) === `mcp__${server}__`)?.[1]
 }
 
-/** The entry an installed plugin declares for a `plugin:<plugin>:<server>` server. */
-function pluginEntry(server: string, home: string): unknown {
+/** Config entries from installed plugins. Read only as far as the caller needs. */
+function* pluginServers(home: string, enabled?: Json): Generator<[string, unknown]> {
   const installed = readJson(path.join(home, 'plugins', 'installed_plugins.json'))
   const plugins = isRecord(installed) && isRecord(installed.plugins) ? installed.plugins : {}
   for (const [id, installs] of Object.entries(plugins)) {
+    if (!Array.isArray(installs) || (enabled !== undefined && enabled[id] !== true)) {
+      continue
+    }
     const plugin = id.split('@')[0] ?? ''
-    const roots = Array.isArray(installs) ? installs.flatMap((one) => (isRecord(one) ? [one.installPath] : [])) : []
-    for (const root of roots.filter((one): one is string => typeof one === 'string')) {
-      const declared = serversOf(readJson(path.join(root, '.mcp.json')))
-      const found = Object.entries(declared).find(
-        ([name]) => mcpToolPrefix(`plugin:${plugin}:${name}`) === `mcp__${server}__`,
-      )
-      if (found !== undefined) {
-        return found[1]
+    for (const entry of installs) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.installPath !== 'string' ||
+        (enabled !== undefined && entry.scope !== 'user')
+      ) {
+        continue
       }
+      const declared = serversOf(readJson(path.join(entry.installPath, '.mcp.json')))
+      for (const [name, server] of Object.entries(declared)) {
+        yield [`plugin:${plugin}:${name}`, server]
+      }
+    }
+  }
+}
+
+/** User-enabled plugins before any agent has started. Excludes project installations. */
+export function enabledPluginServers(home: string = CLAUDE_HOME) {
+  const settings = readJson(path.join(home, 'settings.json'))
+  const enabled = isRecord(settings) && isRecord(settings.enabledPlugins) ? settings.enabledPlugins : {}
+  return [...pluginServers(home, enabled)]
+}
+
+/** The entry an installed plugin declares for a `plugin:<plugin>:<server>` server. */
+function pluginEntry(server: string, home: string): unknown {
+  for (const [name, entry] of pluginServers(home)) {
+    if (mcpToolPrefix(name) === `mcp__${server}__`) {
+      return entry
     }
   }
   return undefined

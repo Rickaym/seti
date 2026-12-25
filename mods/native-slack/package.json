@@ -1,0 +1,9 @@
+{
+  "name": "@seti/mod-native-slack",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./seti-mod.json": "./seti-mod.json"
+  }
+}

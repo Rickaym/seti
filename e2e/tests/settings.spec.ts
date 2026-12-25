@@ -11,6 +11,7 @@ const PAGES = [
   { label: 'Lifecycle', hash: 'agents', group: 'Agents' },
   { label: 'Resources', hash: 'resources', group: 'Agents' },
   { label: 'Channels', hash: 'channels', group: 'Agents' },
+  { label: 'Integrations', hash: 'integrations', group: 'Capabilities' },
   { label: 'MCP servers', hash: 'mcp', group: 'Capabilities' },
   { label: 'Skills', hash: 'skills', group: 'Capabilities' },
   { label: 'Shared tools', hash: 'tools', group: 'Capabilities' },

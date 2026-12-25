@@ -11,6 +11,7 @@ import { themeTokensCss } from '../theme-tokens.js'
 import { logicProblem, pageScripts, textOf } from './files.js'
 import { packageHash } from './hash.js'
 import { iconData } from './icon.js'
+import { SIGNATURE_FILE, signatureProblem } from './signed.js'
 
 /** Why Seti refuses a package, in words the user reads on the consent screen. */
 export class PackageProblem extends Error {}
@@ -150,6 +151,10 @@ export async function readPackage(read: PackageReader, bundledIds: ReadonlySet<s
   }
   await readThemes(read, manifest, files)
   await readDocs(read, manifest, files)
+  const problem = signatureProblem(manifest, files, await readCapped(read, SIGNATURE_FILE, KB, false))
+  if (problem !== null) {
+    fail(problem)
+  }
   const size = [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0)
   if (size > limits.totalBytes) {
     fail(

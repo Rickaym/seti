@@ -103,7 +103,9 @@ describe("an ask_question's life", () => {
 
   it('expires when a rewind takes back the turn that asked it, and only then', async () => {
     const task = await newTask()
-    const before = await asked(task.id, 'Keep')
+    // The rewind interval includes both endpoints. Keep the prior question in a distinct millisecond.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 1 })
+    const before = await asked(task.id, 'Keep').finally(() => vi.useRealTimers())
     const first = await prompt(task.id, 'Write the notes')
     const rewound = await asked(task.id, 'Ship')
     const last = await prompt(task.id, 'And the changelog')

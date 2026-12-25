@@ -222,3 +222,27 @@ only. The EA's endpoint, model and keys are set in files on the host
 - Mail reply following outside Gmail.
 - A TURN relay other than Cloudflare's, and EA settings on a phone.
 - A server on macOS, Windows or in Docker.
+
+## Integration setup
+
+Settings, Integrations brings the existing Gmail, Slack and WhatsApp setup controls together.
+A configured server is not proof of a valid session. The last inbound event records past delivery.
+Slack still needs the webhook for replies. WhatsApp still needs a paired local bridge and its MCP
+command. Enabling Host does not install or pair that bridge.
+
+### Save a Gmail attachment
+
+1. Connect the official Gmail server in Settings, Integrations. Google must allow the Gmail API
+   to read the message. An MCP sign-in alone may lack that scope.
+2. Turn on Gmail attachments. Only a user can enable this bundled mod.
+3. Give the agent Self or Full Seti control. Enable the Gmail MCP server explicitly for the agent
+   or its credential. A server enabled by default alone does not grant attachment access.
+4. Ask the agent to read the message and save the attachment in the same turn. It can call
+   `mod_gmail-attachments_list` with the server name and message ID, then
+   `mod_gmail-attachments_save` with the returned attachment reference.
+
+The Linux host saves each file under the agent workspace in Downloads/Gmail, up to 25 MiB per
+file. Duplicate names get numbered. Names and files come from outside Seti and must be treated
+as untrusted. The result gives the relative path, byte count, type and SHA-256 digest.
+Existing files remain after the mod is disabled. Start a fresh session if the runtime cached
+its tool list before the mod was enabled.

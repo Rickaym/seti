@@ -29,7 +29,16 @@ test('More holds the settings groups, and each page is a full screen that fits',
     await fromMore(page, name)
     await expectFitsPhone(page, name)
   }
-  for (const name of ['Runtimes', 'Storage', 'Channels', 'MCP servers', 'Skills', 'Shared tools', 'Plugins']) {
+  for (const name of [
+    'Runtimes',
+    'Storage',
+    'Channels',
+    'Integrations',
+    'MCP servers',
+    'Skills',
+    'Shared tools',
+    'Plugins',
+  ]) {
     await fromMore(page, name)
     await expectFitsPhone(page, name)
   }
