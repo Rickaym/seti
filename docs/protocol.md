@@ -6472,7 +6472,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   glide down to it in 200 ms, or move at once past a screen and a half; a chat scrolled up keeps
   the row in view where it is. Under reduced motion a card goes at once and nothing glides. A
   failed answer leaves the card in place with its failure notice.
-- API-51: Everything that folds open and closed, Show more on a message, a tool call, a subagent's
+- API-52: Everything that folds open and closed, Show more on a message, a tool call, a subagent's
   call and report, a settings card and every other disclosure, glides between its folded and
   open height and fades in 200 ms on one calm ease, with no bounce, and its chevron turns in the
   same time. The row that was pressed stays where it is; closing a fold whose top sits above the
