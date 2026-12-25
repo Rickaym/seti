@@ -156,6 +156,18 @@ export function newestInThread(taskId: string, server: string, threadId: string)
   return newest
 }
 
+/** The ids of the messages a read of this turn from `server` placed in the thread. */
+export function seenInThread(taskId: string, server: string, threadId: string): ReadonlySet<string> {
+  const prefix = keyOf(server, '')
+  const ids = new Set<string>()
+  for (const [key, message] of seen.get(taskId) ?? []) {
+    if (key.startsWith(prefix) && (message.thread === threadId || key === keyOf(server, threadId))) {
+      ids.add(key.slice(prefix.length))
+    }
+  }
+  return ids
+}
+
 /** What a read of this turn from `server` said of the message; null when that server said none. */
 export const seenMessage = (taskId: string, server: string, messageId: string): SeenMessage | null =>
   seen.get(taskId)?.get(keyOf(server, messageId)) ?? null

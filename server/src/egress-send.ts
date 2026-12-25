@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { answer, type Target } from './egress-answers.js'
 import { planBody, PlaceholderInBody, TOO_LARGE, watchRest, type BodyPlan } from './egress-body.js'
 import { withoutHopByHop } from './egress-hosts.js'
+import { holdMail, type MailDeliver } from './egress-mail.js'
 import { withNote, type Sent } from './egress-note.js'
 import type { EgressPlaceholder } from './egress-placeholders.js'
 
@@ -16,14 +17,20 @@ export interface Relayed {
   sent?: Sent
 }
 
+/** Who hears of a refused body, and who delivers a held Gmail reply. */
+interface BodyHooks {
+  onBlocked?: ((host: string, names: readonly string[]) => void) | undefined
+  mailDeliver?: MailDeliver | undefined
+}
+
 /**
  * How the request's body goes on, or null once it is answered: refused, reporting the connections
- * it carried toward the wrong place, or its client gone.
+ * it carried toward the wrong place, a Gmail reply Seti delivered itself, or its client gone.
  */
 export async function bodyOf(
   { target, req, res }: { target: Target; req: IncomingMessage; res: ServerResponse },
   entries: readonly EgressPlaceholder[],
-  onBlocked?: (host: string, names: readonly string[]) => void,
+  { onBlocked, mailDeliver }: BodyHooks = {},
 ): Promise<BodyPlan | null> {
   const plan = await planBody(target, req.headers, req, entries)
   if (plan !== null && 'status' in plan) {
@@ -34,7 +41,7 @@ export async function bodyOf(
     req.resume()
     return null
   }
-  return plan
+  return plan === null ? null : holdMail({ target, req, res, plan }, mailDeliver)
 }
 
 /** Sends the request's body as planned and relays the answer back to the sandbox. */

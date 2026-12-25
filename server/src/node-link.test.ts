@@ -24,6 +24,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
     'aws.credentials': none,
     'connection.value': none,
     'egress.write': none,
+    'mail.deliver': none,
     'access.reach': none,
     'ssh.keys': none,
     'ssh.passwords': none,

@@ -2497,7 +2497,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   sets none), the attached files' names and whether the user's signature is added. It reads
   "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
   saved draft"; a reply without recipients and a forward name the sender and subject an earlier
-  Gmail read of the same turn gave the message, and Seti never fetches mail for this. Only a read
+  Gmail read of the same turn gave the message, and Seti never fetches mail for the card (an
+  allowed reply is planned from Gmail after the Allow, THR-25). Only a read
   through the same MCP server as the call counts, and a read through another server never stands
   in for it. A reply, and a send or draft that names a thread (`replyToMessageId`,
   `replyThreadId`), names that thread by the same read: `thread` holds its subject on one line,
@@ -2641,7 +2642,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   call of a tool their own Allow rule had already allowed.
 - PERM-28: Gemini CLI's MCP client does not offer to answer server questions, so a server cannot
   ask one of a Gemini agent; a server that needs a confirmation works for a Gemini agent only
-  when it runs on the host relay (PERM-27).
+  when it runs on the host relay (PERM-27). A Gmail reply Seti delivers itself (THR-25) never
+  reaches Google's server, so Google asks no confirmation of it, on any runtime.
 - PERM-29: Seti keeps a local directory of WhatsApp chats by JID (`whatsapp_name`): the name, the
   name it replaced and when, when Seti first and last saw the name, and when a message first
   passed in the chat. It learns only from what reaches it anyway: a signed webhook delivery shaped
@@ -3782,7 +3784,8 @@ connections to one; NET-5 says how its reach shows that.
 - THR-20: Seti can plan and send a Gmail reply itself for a `reply` call, or a `send_message` call
   that names `replyToMessageId` or `replyThreadId` and no `draftId`, with the connector's own
   arguments. Only the control plane does it, with the host's Gmail MCP sign-in token as THR-18
-  uses it, and no route, Seti tool, EA tool, mod or node ask starts it. Planning reads the answered
+  uses it, and no route, Seti tool, EA tool or mod starts it; only the `mail.deliver` ask of
+  THR-25, for a reply Seti allowed, sends one. Planning reads the answered
   message with `users.messages.get?format=full`; for a thread alone it picks, once, the newest
   message of `users.threads.get?format=metadata` that is not a draft, and the send answers that
   message. It keeps the message's `Message-ID`, `References`, `In-Reply-To`, `Subject`, `From`,
@@ -3844,6 +3847,30 @@ connections to one; NET-5 says how its reach shows that.
   connector does, `{ id, threadId }` as text and structured content, so THR-11's thread following
   reads it. Seti stores and logs nothing it plans or reads; the user's addresses, display name and
   signature stay in the server's memory for 10 minutes, per account and token fingerprint.
+- THR-25: When Seti allows a Gmail call of THR-20 (a review the user answers, the runtime's
+  permission ask, or a call Seti decides for Codex or Gemini), it notes a ticket in the server's
+  memory: the agent, the bare tool name and a hash of the exact allowed arguments with their keys
+  sorted, kept 10 minutes. While THR-18 reads ready, it then plans the reply at once with
+  THR-20's reads, only when a Gmail read of the same turn through the same server (PERM-25) named
+  the answered message, or for a thread alone named a message of the thread and the newest message
+  Gmail returns is one of them; the server must be the one PERM-25 proves is Gmail and must not be
+  turned off for the agent. A call that runs under an Allow rule without Seti asking gets no
+  ticket. The agent's egress proxy reads each POST to `gmailmcp.googleapis.com` without a content
+  encoding, up to 40 MiB, and for a JSON-RPC `tools/call` of such a reply asks the control plane
+  `mail.deliver` with the tool and the hash, sending nothing to Google first; a batch holding one is
+  refused with a JSON-RPC error, and every other request goes on as before. With a ticket and a
+  plan, the control plane sends exactly that plan once (THR-24), one delivery at a time per agent
+  and at most 60 an hour, and the proxy answers the call itself with the connector's result or a
+  tool error saying nothing was sent, never passing the call to Google after that. An unknown
+  outcome is looked up once and answers "sent" or "may have been sent, check Sent"; a repeat of
+  the same request while the ticket lasts gets the first answer and never a second send. Without
+  a ticket, while THR-18 reads not ready, for a message the agent did not read, or when planning
+  fails before anything is sent, the call goes to Google unchanged, as before this requirement, and
+  the miss is audited as `task.mail_unthreaded` with its reason. A sent reply is audited as
+  `task.mail_sent` with the tool, the message and thread ids, the recipient and attachment counts,
+  the size and whether a quote and signature went; a failure as `task.mail_send_failed` with the
+  reason and outcome. No record holds an address, subject or text. An agent outside the sandbox
+  with Proxy off talks to Google itself, so its replies stay unthreaded.
 
 ## 11. Pull requests
 

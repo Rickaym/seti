@@ -1143,8 +1143,8 @@ The EA, agents and mods cannot run the check and see only whether the result was
 Seti's server can also plan and send a Gmail reply itself with the same sign-in, so that the
 reply carries `In-Reply-To`, `References`, the thread's subject and the quoted original, which
 Google's Gmail MCP server leaves out ([THR-20](protocol.md#10-inbound-events) to THR-24). No
-route, Seti tool, EA tool, mod or node ask reaches it, so nothing can make Seti send mail this way
-yet. The token stays in the server: it goes only in the `Authorization` header of requests to
+route, Seti tool, EA tool or mod reaches it; only a reply Seti itself allowed does (THR-25). The
+token stays in the server: it goes only in the `Authorization` header of requests to
 `gmail.googleapis.com`, never in a URL, and never to an agent, a sandbox or another node. Each
 request refuses redirects and stops at a time limit, and Seti reads a bounded amount of each
 answer.
@@ -1166,6 +1166,24 @@ such as after a timeout, it reports the outcome as unknown and only searches the
 reply's `Message-ID`; it never sends again, and an empty search is no proof that nothing went
 out. Seti stores and logs nothing it plans or reads. Your addresses, display name and signature
 stay in its memory for 10 minutes.
+
+### Delivering an allowed reply
+
+Once the check reads ready, a Gmail reply you allow (or that Seti allows on its own decision)
+goes out through this path instead of Google's MCP server ([THR-25](protocol.md#10-inbound-events)).
+The allow notes a ticket for those exact arguments, used once within 10 minutes, and Seti plans
+the reply straight away, only to a message the agent read in the same turn. The agent's egress
+proxy then reads the agent's request to `gmailmcp.googleapis.com`, finds the reply in it, and asks
+Seti's server to deliver it instead of sending it on; the server sends exactly the planned
+message. The proxy and nodes never get the token for this.
+
+A request with no matching ticket goes to Google as it does without this feature, and is audited
+as unthreaded: a process in the sandbox that makes up a reply call gets no ticket, so it gains
+nothing it did not have before. After Seti has tried to send, it never hands the call to Google,
+so a reply cannot go out twice: a refusal comes back to the agent as an error, and an unclear
+outcome is looked up once and reported as possibly sent. Seti sends at most 60 such replies an
+hour. Each delivery, failure and unthreaded reply is audited with counts and ids only, never an
+address, a subject or any text.
 
 ## Treating an MCP server as Slack, mail or WhatsApp
 

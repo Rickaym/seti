@@ -1,5 +1,6 @@
 import { DESK_AUDIT_KINDS } from './audit-kinds-desk.js'
 import { DREAM_AUDIT_KINDS } from './audit-kinds-dream.js'
+import { MAIL_AUDIT_KINDS } from './audit-kinds-mail.js'
 
 export const AUDIT_AREAS = [
   'task',
@@ -127,6 +128,7 @@ export const AUDIT_KINDS = [
   'task.away_allowed',
   'task.egress_write_held',
   'task.egress_write_allowed',
+  ...MAIL_AUDIT_KINDS,
   'task.requests_acknowledged',
   'task.retry_told',
   'task.model_fallback',
