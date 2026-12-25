@@ -66,7 +66,7 @@ test('a Slack thread reply shows the newest reply it answers, who started a new 
   await expect(unread.card.getByTestId('replying-to')).toHaveCount(0)
 })
 
-test('a long message folds to three lines, opens whole and folds again, and says where Seti cut it', async ({
+test('a long message folds to two lines, opens whole and folds again, and says where Seti cut it', async ({
   page,
   request,
 }) => {

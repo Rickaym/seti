@@ -6,7 +6,7 @@ import { keepCardEndInReach } from '@/lib/in-reach'
 import { cn } from '@/lib/utils'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 
-/** Whether the closed text runs past its fold: three lines, or the same height of blocks. */
+/** Whether the closed text runs past its fold: two lines, or the same height of blocks. */
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
 /** Keeps an opened bounded fold's card end, where its answer buttons sit, in reach. */
@@ -24,16 +24,14 @@ interface Props {
   className?: string
   /** Names the area the opened text scrolls in, at most 40vh, 30vh on touch, so buttons stay near. */
   bounded?: string
-  /** Cuts the closed text to two lines instead of three. */
-  brief?: boolean
 }
 
 /**
- * A message another party put in the chat, cut to three lines with Show more until opened; a code
+ * A message another party put in the chat, cut to two lines with Show more until opened; a code
  * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
  * find, selection and copy see all of it.
  */
-export function FoldedBody({ children, className, bounded, brief }: Props) {
+export function FoldedBody({ children, className, bounded }: Props) {
   const [open, setOpen] = useState(false)
   const [over, setOver] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -104,8 +102,7 @@ export function FoldedBody({ children, className, bounded, brief }: Props) {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
         tabIndex={scrolls ? 0 : undefined}
         className={cn(
-          !open && 'overflow-hidden',
-          !open && (brief === true ? 'line-clamp-2 max-h-[3lh]' : 'line-clamp-3 max-h-[4.5lh]'),
+          !open && 'line-clamp-2 max-h-[3lh] overflow-hidden',
           scrolls && 'focus-ring max-h-[40vh] overflow-y-auto rounded-sm pointer-coarse:max-h-[30vh]',
         )}
       >

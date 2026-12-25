@@ -117,11 +117,11 @@ function TeamEntry({ input, queued, at }: { input: TeamInput; queued: boolean; a
         <StateBadge input={input} queued={queued} />
       </div>
       {input.subject === 'user' ? (
-        <FoldedBody brief className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
           <LinkedText text={input.body} />
         </FoldedBody>
       ) : (
-        <FoldedBody brief className={cn(BODY, 'break-words text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words text-foreground')}>
           <Suspense fallback={<div className="whitespace-pre-wrap">{input.body}</div>}>
             <Markdown text={input.body} />
           </Suspense>
@@ -206,9 +206,9 @@ function ChannelEntry({ input, queued }: { input: ChannelInput; queued: boolean 
         )}
       </div>
       {input.body !== '' && (
-        <div className={cn(BODY, 'max-h-72 overflow-y-auto break-words whitespace-pre-wrap text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
           <LinkedText text={input.body} />
-        </div>
+        </FoldedBody>
       )}
     </div>
   )
@@ -272,11 +272,11 @@ function AgentEntry({ input, queued }: { input: AgentInput; queued: boolean }) {
         <StateBadge input={input} queued={queued} />
       </div>
       {input.body !== '' && (
-        <div className={cn(BODY, 'max-h-72 overflow-y-auto text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words text-foreground')}>
           <Suspense fallback={<div className="whitespace-pre-wrap">{input.body}</div>}>
             <Markdown text={input.body} />
           </Suspense>
-        </div>
+        </FoldedBody>
       )}
     </div>
   )
