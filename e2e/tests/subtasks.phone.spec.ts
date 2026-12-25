@@ -1,7 +1,7 @@
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { moreRow } from './support/phone-agent.js'
-import { SEEDS, seedTask } from './support/subtasks.js'
+import { FANOUT, SEEDS, seedTask, streamRunning } from './support/subtasks.js'
 
 test('subagent cards fit a phone without scrolling the transcript sideways', async ({ page }) => {
   const id = await seedTask(unique('Phone fan out'), paths.checkout, SEEDS.fanOut())
@@ -15,6 +15,27 @@ test('subagent cards fit a phone without scrolling the transcript sideways', asy
     const box = await open.boundingBox()
     expect((box?.x ?? Infinity) + (box?.width ?? 0)).toBeLessThanOrEqual(edge)
   }
+})
+
+test('a subagent card stays one line on a phone with full-size touch targets', async ({ page, request }) => {
+  const id = await seedTask(unique('Phone running subagent'), paths.checkout, SEEDS.fanOut())
+  await streamRunning(page, request, id, FANOUT.dashboard.id)
+  await page.goto(`/#agents/${id}`)
+  const cards = page.getByRole('region', { name: 'Transcript' }).getByTestId('subtask-card')
+  const running = cards.nth(0)
+  await expect(running.getByRole('img', { name: 'running' })).toBeVisible()
+  await expect(running).not.toContainText(/running|tool uses|tokens/)
+  const row = running.getByTestId('subtask-row')
+  for (const name of ['Show call and report', `Open subagent ${FANOUT.dashboard.description}`]) {
+    const box = await row.getByRole('button', { name }).boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+  }
+  expect((await row.boundingBox())?.height).toBeLessThanOrEqual(52)
+  const done = cards.nth(1)
+  await expect(done.getByRole('img', { name: 'done' })).toBeVisible()
+  await done.getByRole('button', { name: 'Show call and report' }).tap()
+  await expect(done.locator('pre', { hasText: FANOUT.agentReport })).toBeVisible()
 })
 
 test('the phone More sheet offers the PRs and lists the subagents', async ({ page }) => {

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { APIResponse, Route } from '@playwright/test'
+import type { APIRequestContext, APIResponse, Page, Route } from '@playwright/test'
+import type { MessagePage, SubtaskBrief } from '@seti/shared'
 import { openSeedDb } from './db.js'
+import { apiData } from './fixtures.js'
 
 const SESSION = 'seeded-fanout-session'
 const START = Date.parse('2026-09-27T09:00:00.000Z')
@@ -243,4 +245,23 @@ export async function seedTask(title: string, cwd: string, rows: readonly Row[])
 export async function fetchFresh(route: Route): Promise<APIResponse> {
   const headers = Object.entries(route.request().headers()).filter(([name]) => name !== 'if-none-match')
   return route.fetch({ headers: Object.fromEntries(headers) })
+}
+
+const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+
+/** Serves the task's real stream with one subagent shown as still running. */
+export async function streamRunning(page: Page, request: APIRequestContext, id: string, toolUseId: string) {
+  const briefs = await apiData<SubtaskBrief[]>(request, `/tasks/${id}/subtasks`)
+  const history = await apiData<MessagePage>(request, `/tasks/${id}/messages`)
+  const live = briefs.map((brief) =>
+    brief.tool_use_id === toolUseId ? { ...brief, status: 'running' as const, ended_at: null } : brief,
+  )
+  await page.route(new RegExp(`/api/tasks/${id}/stream`), async (route) => {
+    const events = sse('backlog', { messages: history.messages, has_older: false }) + sse('subtasks', live)
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      body: `retry: 300\n\n${events}`,
+    })
+  })
 }

@@ -14,22 +14,6 @@ export function subtaskElapsed(subtask: SubtaskBrief, now: number): string | nul
   return subtask.ended_at === null ? null : elapsedLabel(Date.parse(subtask.ended_at) - Date.parse(subtask.started_at))
 }
 
-const kiloTokens = (tokens: number) => `${(tokens / 1000).toFixed(1)}k tokens`
-
-/** A one-line account of where a subtask is: its last tool and totals, or how it ended. */
-export function progressLine(subtask: SubtaskBrief): string | null {
-  if (subtask.status !== 'running') {
-    return subtask.summary
-  }
-  const parts = [
-    subtask.progress?.summary ?? null,
-    subtask.progress?.last_tool === null || subtask.progress === null ? null : `last: ${subtask.progress.last_tool}`,
-    subtask.usage === null ? null : `${String(subtask.usage.tool_uses)} tool uses`,
-    subtask.usage === null ? null : kiloTokens(subtask.usage.total_tokens),
-  ].filter((part) => part !== null)
-  return parts.length === 0 ? 'starting' : parts.join(' | ')
-}
-
 const sameBrief = (a: SubtaskBrief, b: SubtaskBrief) => JSON.stringify(a) === JSON.stringify(b)
 
 /** The new list, reusing the objects of subtasks that did not change so memoized rows keep still. */
