@@ -43,6 +43,7 @@
     "@seti/mod-draw": "workspace:*",
     "@seti/mod-dreaming": "workspace:*",
     "@seti/mod-github-webhooks": "workspace:*",
+    "@seti/mod-gmail-attachments": "workspace:*",
     "@seti/mod-grid": "workspace:*",
     "@seti/mod-html-preview": "workspace:*",
     "@seti/mod-poller-templates": "workspace:*",

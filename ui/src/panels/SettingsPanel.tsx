@@ -10,6 +10,7 @@ import { CapabilitiesPages } from '@/panels/settings/CapabilitiesPages'
 import { ChannelsPage } from '@/panels/settings/ChannelsPage'
 import { EaPage } from '@/panels/settings/EaPage'
 import { GeneralPage } from '@/panels/settings/GeneralPage'
+import { IntegrationsPage } from '@/panels/settings/IntegrationsPage'
 import { NotificationsPage } from '@/panels/settings/NotificationsPage'
 import { PermissionsPage } from '@/panels/settings/PermissionsPage'
 import { ResourcesPage } from '@/panels/settings/ResourcesPage'
@@ -50,6 +51,7 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   resources: () => <ResourcesPage />,
   usage: () => <UsagePage />,
   runtimes: () => <RuntimesPage />,
+  integrations: () => <IntegrationsPage />,
   tools: () => <SharedToolsPage />,
   storage: () => <StoragePage />,
   channels: (detail) => <ChannelsPage detail={detail} />,

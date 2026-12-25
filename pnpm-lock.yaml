@@ -198,6 +198,8 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  mods/gmail-attachments: {}
+
   mods/grid:
     dependencies:
       '@seti/mod-api':
@@ -525,6 +527,9 @@ importers:
       '@seti/mod-github-webhooks':
         specifier: workspace:*
         version: link:../mods/github-webhooks
+      '@seti/mod-gmail-attachments':
+        specifier: workspace:*
+        version: link:../mods/gmail-attachments
       '@seti/mod-grid':
         specifier: workspace:*
         version: link:../mods/grid

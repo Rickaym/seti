@@ -22,6 +22,7 @@ import { whatsNewServer } from '@seti/mod-whats-new/server'
 import type { ModTier } from '@seti/shared'
 import { SAFE_MODE_FORCED, TEST_MODS_ON } from '../config.js'
 import { startViewTestMod, viewTestMod } from './frames/view-test.js'
+import { gmailAttachments } from './gmail-attachments.js'
 import { ModHost } from './host.js'
 import { installedMods, pinProblem } from './installed.js'
 
@@ -31,6 +32,7 @@ export const BUNDLED_MODS: readonly ModDefinition[] = [
   drawServer,
   dreamingServer,
   githubWebhooksServer,
+  gmailAttachments,
   gridServer,
   { manifest: htmlPreview },
   pollerTemplatesServer,

@@ -148,16 +148,21 @@ interface Reading {
 }
 
 /** A part's content: inline data, else fetched by its attachment id within `max` bytes. */
-async function contentOf({ token, message, fetcher }: Reading, part: GmailPart, max: number) {
+export async function encodedPart({ token, message, fetcher }: Reading, part: GmailPart, max: number) {
   if (part.data !== null) {
-    return Buffer.from(part.data, 'base64url')
+    return part.data
   }
   if (part.attachmentId === null || !ATTACHMENT_ID.test(part.attachmentId)) {
     return null
   }
   const url = `${API}/messages/${message}/attachments/${part.attachmentId}`
   const answer = await readJson(token, url, Math.ceil((max * 4) / 3) + 1024, fetcher)
-  return typeof answer.data === 'string' ? Buffer.from(answer.data, 'base64url') : null
+  return typeof answer.data === 'string' ? answer.data : null
+}
+
+async function contentOf(reading: Reading, part: GmailPart, max: number) {
+  const data = await encodedPart(reading, part, max)
+  return data === null ? null : Buffer.from(data, 'base64url')
 }
 
 async function textOf(reading: Reading, part: GmailPart | null) {
@@ -197,15 +202,24 @@ const labelsOf = (message: Json) =>
 const header = (root: GmailPart, name: string) => root.headers.get(name) ?? ''
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim())
 
-/** Reads the answered message with `format=full`: its RFC 5322 headers, bodies and images. */
-export async function readAnswered(token: string, id: string, fetcher: Fetch): Promise<AnsweredMessage> {
+/** Reads the tree without resolving remote attachments or decoding message text. */
+export async function readPayload(token: string, id: string, fetcher: Fetch) {
   if (!GMAIL_ID.test(id)) {
     throw new MailFailure('not_found')
   }
   const message = await readJson(token, `${API}/messages/${id}?format=full`, MAX_MESSAGE, fetcher)
   const root = partsOf(message.payload)
+  if (root === null) {
+    throw new MailFailure('unreadable_answer')
+  }
+  return { message, root }
+}
+
+/** Reads the answered message with `format=full`: its RFC 5322 headers, bodies and images. */
+export async function readAnswered(token: string, id: string, fetcher: Fetch): Promise<AnsweredMessage> {
+  const { message, root } = await readPayload(token, id, fetcher)
   const threadId = str(message.threadId)
-  if (root === null || !GMAIL_ID.test(threadId)) {
+  if (!GMAIL_ID.test(threadId)) {
     throw new MailFailure('unreadable_answer')
   }
   const found = bodyParts(root)

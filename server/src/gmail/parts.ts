@@ -6,6 +6,7 @@ export interface GmailPart {
   mimeType: string
   headers: Map<string, string>
   filename: string
+  size: number | null
   /** The part's content, base64url as the API gives it, when it came inline. */
   data: string | null
   /** The id to fetch the content with, when it did not come inline. */
@@ -52,6 +53,7 @@ function partOf(payload: Json, child: (value: unknown) => GmailPart | null): Gma
     mimeType: str(payload.mimeType).toLowerCase(),
     headers: headersOf(payload.headers),
     filename: str(payload.filename),
+    size: typeof body.size === 'number' && Number.isSafeInteger(body.size) && body.size >= 0 ? body.size : null,
     data: typeof body.data === 'string' ? body.data : null,
     attachmentId: typeof body.attachmentId === 'string' ? body.attachmentId : null,
     parts: children.flatMap((one) => child(one) ?? []),
@@ -66,7 +68,7 @@ export function param(part: GmailPart, name: string): string | null {
   return value === '' ? null : value
 }
 
-const isAttachment = (part: GmailPart) =>
+export const isAttachment = (part: GmailPart) =>
   part.filename !== '' || /^\s*attachment/i.test(part.headers.get('content-disposition') ?? '')
 
 /** The content id of a part without its angle brackets; null when it has none. */

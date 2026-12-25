@@ -184,6 +184,16 @@ export const threadFollows = {
     return row ?? { following: 0, reading: 0, chats: 0, groups: 0 }
   },
 
+  /** Latest inbound activity without opening any webhook secret or reading a message. */
+  lastInbound: async () => {
+    const [row] = await sql<{ slack: string | null; whatsapp: string | null; gmail: string | null }[]>`SELECT
+        max(message_seen_at) FILTER (WHERE preset = 'slack') AS slack,
+        max(message_seen_at) FILTER (WHERE thread_service = 'whatsapp') AS whatsapp,
+        (SELECT read_at FROM thread_reader WHERE service = 'gmail') AS gmail
+      FROM channel`
+    return row ?? { slack: null, whatsapp: null, gmail: null }
+  },
+
   /** Which switches that let messages in are on, for each service. */
   ways: async (): Promise<ThreadWays> => {
     const [row] = await sql<ThreadWays[]>`SELECT
