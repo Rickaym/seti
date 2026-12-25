@@ -1,3 +1,4 @@
+import { MCP_AUDIT_KINDS } from './audit-kinds-connectors.js'
 import { DESK_AUDIT_KINDS } from './audit-kinds-desk.js'
 import { DREAM_AUDIT_KINDS } from './audit-kinds-dream.js'
 
@@ -163,25 +164,7 @@ export const AUDIT_KINDS = [
   'context.knowledge_edited',
   'context.knowledge_verified',
   'context.knowledge_stale',
-  'mcp.signin_started',
-  'mcp.signin_completed',
-  'mcp.signin_failed',
-  'mcp.signin_cancelled',
-  'mcp.server_added',
-  'mcp.server_removed',
-  'mcp.management_changed',
-  'mcp.server_reconnected',
-  'mcp.default_changed',
-  'mcp.choices_forgotten',
-  'mcp.signins_restored',
-  'mcp.host_changed',
-  'mcp.slack_client_changed',
-  'mcp.mark_changed',
-  'mcp.host_stopped',
-  'mcp.confirmation_answered',
-  'mcp.question_asked',
-  'mcp.question_refused',
-  'mcp.client_secret_set',
+  ...MCP_AUDIT_KINDS,
   'plugin.default_added',
   'plugin.default_enabled',
   'plugin.default_disabled',
