@@ -177,3 +177,46 @@ test.describe('with nothing to send again', () => {
     await expect(toasts(page).filter({ hasText: 'The agent has no message to send again.' })).toBeVisible()
   })
 })
+
+test('identical login failures show once with an expandable retry count', async ({ page }) => {
+  const id = randomUUID()
+  const at = new Date().toISOString()
+  const error = 'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.'
+  const db = openSeedDb()
+  await db.idleTask(id, unique('Login retries'), paths.checkout, at)
+  const sdk = async (row: Record<string, unknown>) =>
+    db.message(id, 'sdk', JSON.stringify({ session_id: id, uuid: randomUUID(), ...row }), at)
+  try {
+    for (let i = 0; i < 3; i++) {
+      await db.message(id, 'prompt', JSON.stringify({ text: 'Check the batch', retry: i > 0 }), at)
+      await sdk({ type: 'system', subtype: 'init', model: 'opus', mcp_servers: [] })
+      await sdk({ type: 'system', subtype: 'api_retry', error: 'authentication_failed', error_status: 401 })
+      await sdk({
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: { role: 'assistant', content: [{ type: 'text', text: error }] },
+      })
+      await sdk({
+        type: 'result',
+        subtype: 'success',
+        is_error: true,
+        result: error,
+        num_turns: 1,
+        duration_ms: 2000,
+        total_cost_usd: 0,
+      })
+    }
+  } finally {
+    await db.close()
+  }
+  await page.goto(`/#agents/${id}`)
+  const chat = transcript(page)
+  const summary = chat.getByText('Same error on 2 retries', { exact: false })
+  await expect(summary).toBeVisible()
+  const visible = chat.getByText(error, { exact: true }).filter({ visible: true })
+  await expect(visible).toHaveCount(1)
+  await summary.click()
+  await expect(visible).toHaveCount(3)
+  await summary.click()
+  await expect(visible).toHaveCount(1)
+})

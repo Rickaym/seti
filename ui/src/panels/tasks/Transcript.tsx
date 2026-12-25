@@ -14,14 +14,17 @@ import {
 import { Fragment, lazy, memo, Suspense, useMemo } from 'react'
 import { CopyReply } from '@/components/CopyReply'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { Fold } from '@/components/Fold'
 import { useToolGrouping } from '@/hooks/useToolGrouping'
 import { inDeliveredOrder } from '@/lib/delivered-order'
 import { interruptedResultIds } from '@/lib/interruptions'
 import { isQuestionCall } from '@/lib/question-calls'
 import { LedgerTaskContext } from '@/lib/references/source-matches'
+import { groupRetries } from '@/lib/retry-groups'
 import { transcriptItems } from '@/lib/rewind'
 import { openFailure } from '@/lib/seti-notes'
 import { isAgentTool } from '@/lib/subtasks'
+import { fullTime } from '@/lib/time'
 import { rowRole, transcriptViews, type RoleContext, type Segment, type TranscriptView } from '@/lib/tool-groups'
 import { startsBackground } from '@/lib/tool-summary'
 import {
@@ -294,6 +297,14 @@ export const Transcript = memo(function TranscriptList({
     [views, blocks, edges],
   )
 
+  const displayed = useMemo(
+    () =>
+      subagentRows
+        ? views
+        : groupRetries(views, index.hiddenInits, (id) => marks.notes.has(id) || placed.before.has(id)),
+    [subagentRows, views, index.hiddenInits, marks.notes, placed.before],
+  )
+
   const backgroundOf = (calls: readonly ToolUseBlock[]) =>
     calls.some(startsBackground)
       ? calls.map((call) => (startsBackground(call) ? index.background.get(call.callId) : undefined))
@@ -377,7 +388,23 @@ export const Transcript = memo(function TranscriptList({
     <SentCallsContext value={sent}>
       <SessionServersContext value={index.servers}>
         <div className="calm-turns space-y-0">
-          {views.map((view) => {
+          {displayed.map((view) => {
+            if (view.type === 'retries') {
+              return (
+                <div key={`retry-${String(view.rows[0]?.id)}`} className="py-1 text-meta">
+                  <Fold
+                    summary={
+                      <span>
+                        Same error on {view.count} {view.count === 1 ? 'retry' : 'retries'} &middot; Last attempt{' '}
+                        <time dateTime={view.last}>{fullTime(view.last)}</time>
+                      </span>
+                    }
+                  >
+                    {view.rows.map(renderRow)}
+                  </Fold>
+                </div>
+              )
+            }
             const first = viewStart(view)?.id
             const before = first === undefined ? undefined : placed.before.get(first)
             return before === undefined ? (

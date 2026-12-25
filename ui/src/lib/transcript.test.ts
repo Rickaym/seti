@@ -1,6 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { MessageRow } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
+import { groupRetries } from '@/lib/retry-groups'
 import { indexTranscript, rendersContent, rowResults, turnReplies } from '@/lib/transcript'
 
 let nextId = 0
@@ -162,5 +163,50 @@ describe('the MCP servers of a session start', () => {
     expect(index.servers.get(first.id)?.map((server) => server.name)).toEqual(['seti', 'gmail'])
     expect(index.servers.get(second.id)).toEqual([])
     expect(index.hiddenInits.has(again.id)).toBe(true)
+  })
+})
+
+describe('repeated failed turns', () => {
+  const error = 'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.'
+  const failedEnd = (raw = error) => result({ is_error: true, result: raw, num_turns: 1 })
+  const retry = () => [
+    prompt({ retry: true }),
+    system({ subtype: 'init', model: 'opus', mcp_servers: [] }),
+    system({ subtype: 'api_retry', error: 'authentication_failed', error_status: 401 }),
+    said([text(error)]),
+    failedEnd(),
+  ]
+  const grouped = (rows: MessageRow[], barrier?: (id: number) => boolean) =>
+    groupRetries(
+      rows.map((row) => ({ type: 'row', row })),
+      indexTranscript(rows).hiddenInits,
+      barrier,
+    )
+  it('keeps the first failure visible and preserves every retry row behind one count', () => {
+    const [original, ...first] = retry()
+    const attempts = [...retry(), ...retry()]
+    const rows = [prompt({}), ...first, ...attempts]
+    const views = grouped(rows)
+    expect(original?.kind).toBe('prompt')
+    expect(views).toHaveLength(first.length + 2)
+    expect(views.at(-1)).toEqual({ type: 'retries', count: 2, rows: attempts, last: attempts.at(-1)?.created_at })
+  })
+  it('leaves new prompts, other errors, work, interrupted retries and successful turns visible', () => {
+    for (const rows of [
+      [prompt({}), failedEnd()],
+      [prompt({ retry: true }), failedEnd('401 A different error')],
+      [prompt({ retry: true }), said([call('work')]), failedEnd()],
+      [prompt({ retry: true }), said([text('Progress')]), failedEnd()],
+      [prompt({ retry: true, inputs: 1 }), failedEnd()],
+      [prompt({ retry: true }), result({})],
+      [prompt({ retry: true }), said([text(error)])],
+    ]) {
+      expect(grouped([failedEnd(), ...rows])).toHaveLength(rows.length + 1)
+    }
+  })
+  it('leaves unknown errors and inline annotations in place', () => {
+    const again = prompt({ retry: true })
+    expect(grouped([failedEnd('odd'), again, failedEnd('odd')])).toHaveLength(3)
+    expect(grouped([failedEnd(), again, failedEnd()], (id) => id === again.id)).toHaveLength(3)
   })
 })

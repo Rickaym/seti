@@ -14,6 +14,7 @@ import {
 } from '@seti/shared'
 import { trackTurnEnds } from './analytics/work.js'
 import { audit } from './audit.js'
+import { hostLoginKey } from './claude-logins.js'
 import { closingLine } from './closing-line.js'
 import { withSpend } from './codex-spend.js'
 import { auditBlockedKey } from './connection-egress.js'
@@ -249,7 +250,10 @@ async function journal<T extends JournalEntry['type']>(taskId: string, entry: En
 serveNode({
   journal,
   answer: {
-    'prompt.open': async (taskId, ask) => openPrompt(taskId, ask, appendMessage),
+    'prompt.open': async (taskId, ask) => {
+      const opened = await openPrompt(taskId, ask, appendMessage)
+      return ask.refreshClaude === true && !ask.queued ? { ...opened, claudeLogin: hostLoginKey() } : opened
+    },
     'session.lost': async (taskId, ask) => sessionLost(taskId, ask, appendMessage),
     'output.scrub': answerOutputScrub,
     'mail.deliver': answerMailDeliver,
