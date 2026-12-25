@@ -5,6 +5,7 @@ import { Fold } from '@/components/Fold'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { usePolled } from '@/hooks/usePolled'
+import { withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
 import { statuses } from './integration-accounts'
 
@@ -52,10 +53,17 @@ export function IntegrationOwner({
   }
   return (
     <div className="space-y-2">
-      {driver.native !== undefined && <IntegrationRuntime driver={driver} provider={provider} onChange={onChange} />}
+      {(driver.native !== undefined || driver.native_stale === true) && (
+        <IntegrationRuntime driver={driver} provider={provider} onChange={onChange} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>{driver.managed ? 'Managed by Integrations' : 'Manual management'}</span>
-        <Button variant="outline" size="xs" disabled={busy || driver.native === true} onClick={() => void change()}>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={busy || driver.native === true || driver.native_stale}
+          onClick={() => void change()}
+        >
           {driver.managed ? 'Switch to manual' : 'Manage in Integrations'}
         </Button>
       </div>
@@ -74,11 +82,12 @@ function IntegrationRuntime({
 }) {
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
-  const native = driver.native === true
+  const native = driver.native === true || driver.native_stale === true
   const note =
     provider === 'gmail'
       ? 'Use direct Gmail API search, reads, labels and approved threaded replies. Drafts and new messages require connector tools.'
       : 'Use the paired bridge for messages, chats, contacts and reactions. Files, voice messages and transcription require connector tools.'
+  const label = native ? 'Native tools' : 'Connector tools'
   const action = native ? 'Restore connector tools' : 'Use native tools'
   const change = async () => {
     if (
@@ -96,10 +105,12 @@ function IntegrationRuntime({
     }
     setBusy(true)
     try {
-      await apiPut(`/mcp/integration-runtime/${encodeURIComponent(driver.name)}`, {
-        native: !native,
-        revision: driver.revision,
-      })
+      await withStepUp(async () =>
+        apiPut(`/mcp/integration-runtime/${encodeURIComponent(driver.name)}`, {
+          native: !native,
+          revision: driver.revision,
+        }),
+      )
       onChange()
       toast.success('Tool selection saved for the next session')
     } catch (e) {
@@ -111,7 +122,7 @@ function IntegrationRuntime({
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>{native ? 'Native tools' : 'Connector tools'}</span>
+        <span>{driver.native_stale === true ? 'Connection changed. Native tools paused.' : label}</span>
         <Button variant="outline" size="xs" disabled={busy} onClick={() => void change()}>
           {action}
         </Button>
@@ -135,7 +146,7 @@ function IntegrationRuntime({
           Check Gmail API in project {driver.google_project}
         </a>
       )}
-      {native && <p className="text-xs text-muted-foreground">{note}</p>}
+      {native && driver.native_stale !== true && <p className="text-xs text-muted-foreground">{note}</p>}
     </div>
   )
 }

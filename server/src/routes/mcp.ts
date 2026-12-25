@@ -40,6 +40,7 @@ import { setHostServer } from '../mcp-host.js'
 import { clearMark, markStates, setMark } from '../mcp-marks.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
+import { requireUserConsent } from '../mods/consent-guard.js'
 
 const failureText = (e: unknown) => errorText(e)
 
@@ -56,7 +57,10 @@ export const mcpRoutes = new Hono()
     userOnly('switch integration tools'),
     valid('param', mcpDefaultParams),
     validJson(integrationRuntimeInput),
-    async (c) => ok(c, await setIntegrationRuntime(c.req.valid('param').name, c.req.valid('json'))),
+    async (c) => {
+      await requireUserConsent({ stepUp: true })
+      return ok(c, await setIntegrationRuntime(c.req.valid('param').name, c.req.valid('json')))
+    },
   )
   .get('/integration-status', userOnly('check messaging integrations'), async (c) => ok(c, await integrationStatus()))
   .get('/integration-dependencies', userOnly('review integration access'), async (c) => {

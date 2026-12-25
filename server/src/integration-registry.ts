@@ -16,6 +16,18 @@ import { supportsNativeWhatsApp } from './whatsapp/local-install.js'
 type Provider = IntegrationStatus['provider']
 type Driver = IntegrationDriver & { provider: Provider }
 
+function runtimeState(
+  eligible: boolean,
+  selected: { revision: string; provider: string } | undefined,
+  revision: string,
+  provider: Provider,
+) {
+  if (selected && (!eligible || selected.revision !== revision || selected.provider !== provider)) {
+    return { native_stale: true }
+  }
+  return eligible ? { native: selected !== undefined } : {}
+}
+
 /** Keep one runtime definition and login. Manual management applies only to the exact
  * program or endpoint released by the user. Local and project configs never qualify. */
 export async function integrationRegistry() {
@@ -63,13 +75,14 @@ export async function integrationRegistry() {
       !name.includes('__') &&
       ((provider === 'gmail' && nativeMailConfig(config)) ||
         (provider === 'whatsapp' && entry !== undefined && supportsNativeWhatsApp(entry)))
+    const selected = native.find((row) => row.name === name)
     drivers.push({
       name,
       provider,
       source,
       revision,
       managed,
-      ...(eligible ? { native: native.some((row) => row.name === name && row.revision === revision) } : {}),
+      ...runtimeState(eligible, selected, revision, provider),
     })
   }
   for (const name of servers('gmail')) {
@@ -107,7 +120,7 @@ export async function setIntegrationOwner(name: string, input: Pick<Driver, 'pro
     if (!driver) {
       throw new HttpError(409, 'This connection changed. Refresh Integrations and check the account.')
     }
-    if (driver.native === true) {
+    if (driver.native === true || driver.native_stale === true) {
       throw new HttpError(409, 'Switch back to connector tools before changing management.')
     }
     if (input.managed) {
@@ -154,7 +167,7 @@ export async function setIntegrationRuntime(name: string, input: { revision: str
   return withConfigWrite(async () => {
     const { drivers } = await integrationRegistry()
     const driver = drivers.find((d) => d.name === name && d.revision === input.revision)
-    if (driver?.native === undefined) {
+    if (!driver || (driver.native === undefined && (input.native || driver.native_stale !== true))) {
       throw new HttpError(409, 'Check this account and refresh Integrations before switching tools.')
     }
     if (input.native) {
@@ -171,7 +184,7 @@ export async function setIntegrationRuntime(name: string, input: { revision: str
       summary: `Use ${input.native ? 'native' : 'connector'} tools for ${name}`,
       detail: { provider: driver.provider, native: input.native },
     })
-    return { ...driver, native: input.native }
+    return { ...driver, native_stale: undefined, native: input.native }
   })
 }
 

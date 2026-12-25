@@ -303,6 +303,7 @@ export interface IntegrationDriver {
   source: 'plugin' | 'user'
   managed: boolean
   native?: boolean
+  native_stale?: boolean
   native_tools?: string[]
   google_project?: string
   revision: string

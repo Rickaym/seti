@@ -59,6 +59,17 @@ it('requires a current account, user action and working direct API access before
   expect(await runtimePins()).toHaveLength(0)
 })
 
+it('lets the user clear a stale selection without activating a changed account', async () => {
+  const input = await setup()
+  await sql`INSERT INTO integration_runtime(name,revision,provider) VALUES (${name},${'0'.repeat(64)},'gmail')`
+  const driver = (await integrationRegistry()).drivers.find((d) => d.name === name)
+  expect(driver?.native_stale).toBe(true)
+  expect(driver?.native).toBeUndefined()
+  expect((await api('PUT', url, input)).status).toBe(409)
+  expect((await api('PUT', url, { ...input, native: false })).status).toBe(200)
+  expect(await runtimePins()).toHaveLength(0)
+})
+
 it('preserves grants, decides before execution, uses edited arguments and stops stale sessions on revocation', async () => {
   const input = await setup()
   vi.spyOn(checks, 'checkMailThreading').mockResolvedValue({ state: 'ready', detail: null })

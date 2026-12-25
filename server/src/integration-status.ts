@@ -25,12 +25,13 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
     return {
       provider,
       servers: accounts.map((d) => d.name),
-      drivers: accounts.map(({ name, source, revision, managed, native }) => ({
+      drivers: accounts.map(({ name, source, revision, managed, native, native_stale }) => ({
         name,
         source,
         revision,
         managed,
         ...(native === undefined ? {} : { native }),
+        ...(native_stale === true ? { native_stale } : {}),
         ...catalog.get(name),
       })),
     }
