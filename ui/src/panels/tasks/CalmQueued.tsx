@@ -26,7 +26,8 @@ interface CalmQueuedProps {
   reason: string
   sending: boolean
   onDeliver: () => void
-  onDismiss: () => void
+  /** Null when only answers to the agent's questions wait, as those always reach it. */
+  onDismiss: (() => void) | null
 }
 
 /**
@@ -95,18 +96,20 @@ export function CalmQueued({
             Hand over
           </Button>
         </Hint>
-        <Hint text="Dismiss these updates; the agent never gets them" side="top">
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label="Dismiss"
-            className={cn(ACTION, 'w-8 pointer-coarse:min-w-11')}
-            disabled={sending}
-            onClick={onDismiss}
-          >
-            <X />
-          </Button>
-        </Hint>
+        {onDismiss !== null && (
+          <Hint text="Dismiss these updates; the agent never gets them, but answers to its questions go" side="top">
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Dismiss"
+              className={cn(ACTION, 'w-8 pointer-coarse:min-w-11')}
+              disabled={sending}
+              onClick={onDismiss}
+            >
+              <X />
+            </Button>
+          </Hint>
+        )}
       </div>
     </div>
   )

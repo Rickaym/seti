@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { LONG_TITLE, seedQueuedUpdates } from './support/calm-queued.js'
+import { LONG_TITLE, seedQueuedAnswers, seedQueuedUpdates } from './support/calm-queued.js'
 import { edgesOf } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
 
@@ -48,4 +48,13 @@ test('several queued updates fold to a count that opens a bounded list, and hand
   await page.keyboard.press('Escape')
   await row(page).getByRole('button', { name: 'Hand over' }).click()
   await expect(row(page)).toHaveCount(0)
+})
+
+test("answers to the agent's question queue with Hand over and no Dismiss", async ({ page }) => {
+  const id = await seedQueuedAnswers(unique('Calm queued answers'))
+  await page.goto(`/#agents/${id}`)
+  await expect(row(page)).toContainText('1 queued')
+  await expect(row(page).getByRole('button', { name: 'Hand over' })).toBeVisible()
+  await expect(row(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+  await expectInsideMessageBox(page)
 })

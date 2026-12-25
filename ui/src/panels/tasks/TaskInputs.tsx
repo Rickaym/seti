@@ -1,4 +1,4 @@
-import { INPUT_MODES, type InputMode, type InputPause, type WireRow, type Task } from '@seti/shared'
+import { INPUT_MODES, carriesAnswers, type InputMode, type InputPause, type WireRow, type Task } from '@seti/shared'
 import { Hourglass, Inbox, LoaderCircle, Pause, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { apiGet, apiPatch, apiPost, errorText } from '@/api'
@@ -101,9 +101,10 @@ export function QueuedInputs({
     }
   }
   const inputs = queued.map((row) => row.payload)
+  const dismissable = inputs.filter((input) => !carriesAnswers(input))
   const dismiss = async () => {
-    if (inputs.length > 1) {
-      const message = dismissQuestion(inputs)
+    if (dismissable.length > 1) {
+      const message = dismissQuestion(dismissable)
       if (!(await confirm({ title: 'Dismiss updates', message, confirmLabel: 'Dismiss', variant: 'destructive' }))) {
         return
       }
@@ -122,7 +123,7 @@ export function QueuedInputs({
       reason={`${String(count)} ${noun} for the agent. ${text}`}
       sending={sending}
       onDeliver={() => void act('deliver')}
-      onDismiss={() => void dismiss()}
+      onDismiss={dismissable.length > 0 ? () => void dismiss() : null}
     />
   )
 }

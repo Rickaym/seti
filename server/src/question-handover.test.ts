@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import type { AnswerQuestionsResult, Question, Task } from '@seti/shared'
+import type { AnswerQuestionsResult, InputsDismissed, PrInput, Question, Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
+import { deliverInputs } from './inputs.js'
 import { reasonIsNews } from './question-pushes.js'
 import { whileMoving } from './root-move-guard.js'
 import { runTurn } from './runner.js'
@@ -35,7 +36,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const { sendOk } = userApi(app)
+const { sendOk, sendRaw } = userApi(app)
 
 const SHIP = { question: 'Ship it now?', header: 'Ship', options: [{ label: 'Yes' }, { label: 'No' }] }
 const TAG = { question: 'Tag it too?', header: 'Tag', options: [{ label: 'Yes' }, { label: 'No' }] }
@@ -125,6 +126,47 @@ describe("an ask_question's hand-over that cannot go", () => {
     expect((await listed(task.id)).map((q) => q.unread_by_agent)).toEqual([true])
     expect((await tasks.get(task.id))?.blocked).toBeNull()
     await nextTurnReads(task, reads().length)
+  })
+})
+
+/** Answers that wait for the agent after the user stopped the turn that would have read them. */
+async function answersWaiting(): Promise<Task> {
+  const task = await newTask()
+  await holding(task)
+  const open = await ask(task)
+  await answer(open)
+  await sendOk('POST', `/tasks/${task.id}/stop`, {})
+  await waitIdle(task.id)
+  return task
+}
+
+const CI: PrInput = {
+  source: 'pr',
+  kind: 'ci_failed',
+  subject: 'acme/web#7',
+  title: 'CI failed on acme/web#7',
+  body: 'Failing checks',
+  url: 'https://github.com/acme/web/pull/7',
+}
+
+describe('dismissing the updates queued for the agent', () => {
+  it('keeps the answers to its questions, so nothing is dismissed when only answers wait', async () => {
+    const task = await answersWaiting()
+    const before = reads().length
+    const res = await sendRaw('POST', `/tasks/${task.id}/inputs/dismiss`, { up_to: 1_000_000 })
+    expect(res.status).toBe(409)
+    await nextTurnReads(task, before)
+  })
+
+  it('dismisses the other updates and counts only those', async () => {
+    const task = await answersWaiting()
+    await sendOk('PATCH', `/tasks/${task.id}`, { input_mode: 'queue' })
+    await deliverInputs(task.id, [CI])
+    const before = reads().length
+    const dismissed = await sendOk<InputsDismissed>('POST', `/tasks/${task.id}/inputs/dismiss`, { up_to: 1_000_000 })
+    expect(dismissed).toEqual({ count: 1, sources: ['pr'] })
+    await nextTurnReads(task, before)
+    expect(sdk.fake.prompts.at(-1)).not.toContain('CI failed on acme/web#7')
   })
 })
 

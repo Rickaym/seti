@@ -4159,7 +4159,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   read it hands it over at startup, where Seti also writes the update of any settled group that
   lacks one; a hand-over that could not go (the session could not start, the agent's folders were
   moving) goes again when the agent's session opens or its turn ends idle, and a message taken
-  back from the queue, as a stop does, leaves it for the next turn. A rewind of the conversation
+  back from the queue, as a stop does, leaves it for the next turn. Dismissing the waiting updates
+  never drops it: the dismissal, by the user or the EA, skips it and counts only what it dismissed,
+  and the queued line offers no Dismiss while only answers wait. A rewind of the conversation
   past the turn that read the answers to a question asked before it sends those answers again.
   While questions of the agent stay open, each turn starts with one line naming them, and Claude
   Code's compaction instructions name them too. An answer the user gave stays citable (CHAT-19)

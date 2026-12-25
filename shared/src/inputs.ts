@@ -137,6 +137,9 @@ export interface SetiInput extends InputBase {
 /** An update from outside the conversation that the task's agent receives on its next turn. */
 export type TaskInput = PrInput | TeamInput | WorkspaceInput | ChannelInput | ThreadInput | AgentInput | SetiInput
 
+/** Whether an update carries the user's answers to the agent's questions; no dismissal drops it. */
+export const carriesAnswers = (input: TaskInput): boolean => input.source === 'seti' && input.kind === 'answered'
+
 /** Why Seti started no turn for the update, or undefined for one that waits for the agent. */
 export const quietReason = (input: TaskInput): PrQuietReason | undefined =>
   input.source === 'pr' ? input.quiet : undefined
