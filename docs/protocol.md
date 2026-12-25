@@ -428,7 +428,7 @@ between two steps; an interrupt; a hook at subagent start.
 | Entity                                                                                   | States                                                      | Holds agent | Settled by                                   |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
 | Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
-| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
+| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | ATT-4       | user; EA relays, not `secret`; Away (AWAY-3) |
 | Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`, `desk`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
 | Knowledge note                                                                           | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
 | Delegate ask (EA or mod)                                                                 | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
@@ -446,7 +446,7 @@ between two steps; an interrupt; a hook at subagent start.
 | `channel`   | free text from the event                                                      | yes                     |
 | `thread`    | `reply`                                                                       | yes, a bot's never      |
 | `agent`     | `idle`, `error`, `stopped`                                                    | yes                     |
-| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6)                               | yes                     |
+| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6), `answered` (LVL-24)          | yes                     |
 | `team`      | `mention`, `direct`, `broadcast`                                              | by CHAT rules           |
 | `workspace` | `rejected`                                                                    | no                      |
 
@@ -1141,8 +1141,17 @@ interrupted only for that.
   turns, agents `waiting` for a usage limit (TURN-22) or for disk space (RES-35) and proposals that
   hold no agent MUST NOT enter it. Starting to wait and an automatic continue send no push and no
   EA notice.
-- ATT-4: `blocked` is the first non-empty of: pending permission request; open questions; pending
-  change request; resume hold (RES-8); stall.
+- ATT-4: `blocked` is the first non-empty of: pending permission request; open questions that hold
+  the agent; pending change request; resume hold (RES-8); stall. An open question holds the agent
+  while a call waits on its group (a secret's, an MCP server's, or a runtime's own question call),
+  and every open question holds it once its turn has ended and will not go on by itself. A turn
+  goes on by itself while it runs, while the agent waits for its usage limit, disk space or memory
+  (`waiting`), and while a restart's cut turn is queued to resume. No call ever waits on an
+  `ask_question` (LVL-8), so an agent that works on with one open is not blocked, is not in Needs
+  you and sends no push; it enters Needs you when its turn ends, and a stop keeps it there. Seti
+  works the line out again when a turn starts and when it ends. While the user has settled an
+  `ask_question` whose answers the agent has not read yet, the agent is not blocked, and the
+  question list marks each such question `unread_by_agent`.
 
 | Cause                     | Reason line                                                                        | Clears when                    |
 | ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
@@ -1158,8 +1167,9 @@ interrupted only for that.
 | Prose question (`asking`) | `Asked in its reply`                                                               | any turn starts                |
 
 - ATT-5: A turn with no runtime output for `stall_after` is a stall, checked every `stall_check`.
-  Time the agent waited on a request to the user MUST NOT count. Every stall MUST surface through Needs
-  you; there is no other place an agent waits.
+  Time the agent waited on a request to the user MUST NOT count; a question counts as waited on
+  only while a call waits on it. Every stall MUST surface through Needs you; there is no other
+  place an agent waits.
 - ATT-40: A resting agent's open PR is forgotten when no poll saw it change (a push, a review, a
   comment, a check result or its state) and the agent ended no turn for 3 days, or for 1 day while
   its checks fail or a review or comment from others came after the agent's last turn. A resting
@@ -1224,7 +1234,15 @@ interrupted only for that.
 - ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
   status that needs the user, a new reason line, or agents left interrupted at startup, only to
   known push service hosts over HTTPS. It MUST be skipped when the agent's notifications are muted or it is archived, the state was already
-  notified, the EA carries the agent, or the router did not return `push`.
+  notified, the EA carries the agent, or the router did not return `push`. A reason line from open
+  questions pushes once per question group, when the agent first enters Needs you for it: a
+  refresh, a restart, or leaving and entering Needs you again sends no second push for that group,
+  and a group behind the reason line a restart left counts as told. A group an agent asked while it
+  worked on was never pushed, so it pushes once that agent's turn ends idle on it, before or after
+  a restart. At a turn's end the reason line is worked out before the push is chosen, so the agent
+  gets one push, as needing the user or as finished, never both. A stop the user makes in Seti
+  counts the agent's open groups as told, since the user is at the screen. A failed turn pushes as
+  its own news.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
   workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its
@@ -1269,8 +1287,9 @@ interrupted only for that.
 
 ### 6.5 Notifications
 
-- ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
-  tool call, plan, change request or question call) that arrived after the browser first watched,
+- ATT-29: A page MUST show a notification for each request that holds an agent or that an agent
+  asked with `ask_question` (ENT-20, one per tool call, plan, change request or question call)
+  that arrived after the browser first watched,
   unless its agent is on screen, a card of the request was in view, the notification was
   dismissed, the agent's notifications are muted, or the device does not hear about the agent (ATT-16). It names the
   agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
@@ -1397,14 +1416,18 @@ interrupted only for that.
   shows; it adds no rule and touches no other request. What decides before a request is raised
   (rules, built-ins, the classifier, Bypass, a call the user allowed before a restart) decides as
   it would without Away.
-- AWAY-3: While Away is on, an agent's question is answered at once with the message, recorded as
-  answered by Away (`answered_by` `away`) and never as a pick among its options. A change request
+- AWAY-3: While Away is on, an agent's question stays open for the user and is never answered with
+  the message; `ask_question` returns at once as always (LVL-8) with "[Away] <message>" beside its
+  result, so the agent keeps to work the answers cannot change. Away holds no question out of
+  Needs you: an agent whose turn ends while only its question waits enters Needs you and pushes
+  once for the group, as it would without Away (ATT-4, ATT-14). A change request
   is filed and stays pending in Requests, out of Needs you, with the message as the tool's
   answer. A secret question, an MCP server's question (PERM-27) and a tool server's sign-in,
   which cannot outlive their call, are shelved: refused at once with the message and listed for
   the user's return. A plain confirmation the user's own Allow answers (PERM-27) is unchanged.
 - AWAY-4: Turning Away on answers what already waits the same way: pending calls are denied,
-  open questions answered or shelved, and pending change requests shelved out of Needs you.
+  secret and MCP server questions shelved, pending change requests shelved out of Needs you, and
+  the agents' own questions left open.
 - AWAY-5: The first answer Away gives to each ask within one Away is audited as
   `task.away_answered` by `system` with reason `away`, and noted in the agent's transcript. The
   same ask again (the same call, question or prompt) gets the message and "Do not ask again until
@@ -1420,7 +1443,7 @@ interrupted only for that.
 - AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
   agent requests, and Away leaves them alone.
 - AWAY-8: Every request Seti answers in the user's place leaves a row in Requests under Missed
-  until the user acknowledges it: what Away denied, answered or shelved (AWAY-3), a call denied at
+  until the user acknowledges it: what Away denied or shelved (AWAY-3), a call denied at
   its timeout (PERM-8), a change request expired after `chg_expiry` (CHG-3), and an MCP server's question
   cancelled at the request timeout (PERM-27). A row shows on one line the outcome's icon, the
   agent, the plain words of what was asked (cut, with the whole text in a tooltip), a count when
@@ -1451,8 +1474,9 @@ interrupted only for that.
   holds, repeats, paths outside the agent's folders, web fetches, sends and posts, pushes, merges,
   comments, deploys and publishes, shell lines Seti cannot account for, anything but reads on an
   unsandboxed agent, unproved MCP tools, and anything else. Flow adds no rule, never allows what
-  a Deny rule refuses, shelves what only the user approves as Hold does, and answers questions with
-  the message. It allows at most 20 calls of one agent and 60 across agents an hour, then holds.
+  a Deny rule refuses, shelves what only the user approves as Hold does, and leaves the agents'
+  questions open as Hold does. It allows at most 20 calls of one agent and 60 across agents an
+  hour, then holds.
   Each allow is audited as `task.away_allowed` by `system` with mode `flow`, leaves a row with its
   own mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
   "[Away; only low-stakes calls run] Allowed once while the user is away."; what Flow holds reads
@@ -2166,11 +2190,22 @@ interrupted only for that.
   implementation's own reason line; the agent's reason line reads the description in place of
   the call when there is one. The reason line is the implementation's own words about why it
   asks: a call an `ask` rule holds names that rule ("Your Ask rule holds this: <rule>"); it never
-  repeats the agent's description, and with no known reason there is no reason line. Settings,
+  repeats the agent's description, and with no known reason there is no reason line. A routine
+  reason line, one that says only why Seti asks for that kind of call (a line `REQUEST_REASONS` in
+  `shared/` marks routine, a runtime that asks about every call, or the Ask rule that holds it),
+  shows in the card's info instead: one info icon named "About this request" in the card's title
+  row, which opens on a tap or a click, closes on Esc or a tap elsewhere, and carries the same
+  lines as its accessible description. Any other reason line, an egress write's included, and any
+  text Seti does not know stays on the card. The info also carries the rule Always adds, the rule
+  Just this adds (PERM-35), what Always does on a repeat, the line on an unrecognised server
+  (PERM-19) and the countdown of PERM-7 while it is far; the Always and Just this buttons still
+  name their rule in their tooltip. Settings,
   Permissions lists the requests that wait by agent with the call as Seti reads it (`summary`),
   and the agent's description, when there is one, as a muted line under it, never in its place.
 - PERM-7: Timeout is one install-wide setting: off, 3 min, 10 min, 15 min, 1 h (default), 4 h or
-  24 h from when the request was raised. A new value applies to waiting requests.
+  24 h from when the request was raised. A new value applies to waiting requests. A card shows
+  "denies in" and the time left once 10 minutes or less remain, in the warning tone for the last
+  5; before that, the time left and the deadline are in the card's info (PERM-6).
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again; for a call a
   review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
@@ -2349,7 +2384,7 @@ interrupted only for that.
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
   a file, a voice message, a WhatsApp send PERM-29 keeps Open-only or an unknown channel gets
   only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
-  never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
+  never offers Always for a send, only its card does, naming the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
   one tap away under Details, in the call block of API-30, and the card's Edit still changes the fields before the send.
@@ -2396,8 +2431,9 @@ interrupted only for that.
   description, content, text, message, comment) as its `message`. A call an entry knows but
   cannot account for shows as written instead. On a server Seti does not recognise as a messaging
   service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
-  says in one muted line that Seti does not recognise the server as a messaging service, so it
-  shows the call's own fields; a `reading` line of PERM-31 takes that line's place. The generic form is `accounted` false, so its
+  says in one line of the card's info (PERM-6) that Seti does not recognise the server as a
+  messaging service, so it shows the call's own fields; a `reading` line of PERM-31 takes that
+  line's place, on the card itself. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -2757,7 +2793,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   holds, a review, a repeat, an egress write, a Codex or Gemini agent's call, a command line that
   reads as a send (PERM-32), an MCP tool Seti knows sends or deletes (PERM-24), or a tool of Seti's
   own `seti` and `shared` servers, which reach security settings, credentials and connections.
-  The card offers it as Just this beside the rule's text; only the user's own answer adds it
+  The card offers it as Just this, naming the rule in its tooltip and its info (PERM-6); only the
+  user's own answer adds it
   (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
   as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
   Why: approving the same exact call again and again led to broad prefix rules or none.
@@ -2934,7 +2971,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   the setting. A host added or a server turned on is filed as `allow_host` or `mcp_server`. The
   request stores the canonical line and the control room's own description of it, which the card,
   the reason line, the update and the audit show beside the agent's reason; the card of an
-  `allow_host` or `mcp_server` request also shows its line. Allow reads the line again against the
+  `allow_host` or `mcp_server` request also carries its line, in the card's info (PERM-6) beside
+  the list the change joins. Allow reads the line again against the
   agent's state and runs it as the user would (409 when it no longer applies). Only the tool call
   files one: a line in a reason, a message, a tool result or a transcript never does.
 - CHG-18: The card of an `allow_host` request offers Edit host, by which the user changes the host
@@ -3719,6 +3757,93 @@ connections to one; NET-5 says how its reach shows that.
   the EA's waiting-update notices, transcript readers and mods never get the title; for other
   agents, mods and paired devices a follow's title is empty, and audit records keep the ids alone.
   Without a title a follow reads as before, and a Slack follow keeps its channel name.
+- THR-18: Seti checks whether the host's sign-in to Google's Gmail MCP server can send threaded
+  replies through the Gmail REST API only when the user presses Check, never on a timer or a read.
+  Checks asked while one runs share it, and a result under 10 seconds old answers again without a
+  new check or audit record.
+  The control plane refreshes the token as THR-11's reads do, posts it in the body of a request to
+  `https://oauth2.googleapis.com/tokeninfo`, then calls
+  `GET https://gmail.googleapis.com/gmail/v1/users/me/profile` with it, each within 15 seconds and
+  refusing redirects; no agent, sandbox or other node makes either request. Seti keeps only the
+  scope names Google returns, whether they cover sending (`mail.google.com`, `gmail.send`,
+  `gmail.compose` or `gmail.modify`), reading messages (`mail.google.com`, `gmail.modify` or
+  `gmail.readonly`) and the send-as settings, the profile call's status class, and the reason
+  when not ready: no sign-in, the token refused, the Gmail API disabled in the Cloud project, a
+  scope missing, Google unreachable or a Google error. Only Google calling the token itself invalid
+  reads as refused; a tokeninfo answer that refuses the request reads as a Google error. It never stores or logs the token, the
+  account's address or a response body, and it sends no mail. The result lives in the server's
+  memory, so after a restart it reads Not checked until the next Check. Each check is audited as
+  `system.mail_readiness_checked` with whether it was ready, the reason and the scope names. The
+  server refuses the check to the EA, agents and mods, and gives them the state word alone (not
+  checked, ready or not ready).
+- THR-19: The Gmail row of the Mail replies card on the Channels page shows one line, "Threaded
+  replies: Ready", "Not checked" or "Not ready: " with the reason in plain words, muted as a
+  normal state, with a Check button; its tooltip gives when Seti checked and the scope names.
+- THR-20: Seti can plan and send a Gmail reply itself for a `reply` call, or a `send_message` call
+  that names `replyToMessageId` or `replyThreadId` and no `draftId`, with the connector's own
+  arguments. Only the control plane does it, with the host's Gmail MCP sign-in token as THR-18
+  uses it, and no route, Seti tool, EA tool, mod or node ask starts it. Planning reads the answered
+  message with `users.messages.get?format=full`; for a thread alone it picks, once, the newest
+  message of `users.threads.get?format=metadata` that is not a draft, and the send answers that
+  message. It keeps the message's `Message-ID`, `References`, `In-Reply-To`, `Subject`, `From`,
+  `Reply-To`, `To`, `Cc`, `Date`, thread id, SENT label, first text and HTML bodies decoded from
+  their charset, and the PNG, JPEG, GIF or WebP images its HTML shows by `cid:`, by the type their
+  bytes show. Each read asks only `gmail.googleapis.com`, stops after 15 seconds, refuses redirects
+  and reads at most 16 MiB, and the quoted images at most 20, 5 MiB each and 10 MiB in all.
+- THR-21: The reply's `In-Reply-To` is the answered `Message-ID`; its `References` is the
+  answered `References` (else its `In-Reply-To`) plus that `Message-ID`, without repeats, keeping
+  the first id and the latest 20 of a longer chain, folded at 76 characters; an id is printable
+  ASCII without quotes. Its subject is the answered subject with "Re: " in front unless it already
+  starts with a reply prefix (Re, Aw, Sv, Antw, Ynt, Odp, Rif or Vs, in any case), so
+  "[EXTERNAL]Re: X" becomes "Re: [EXTERNAL]Re: X"; a `send_message` subject that differs is
+  replaced and reported. No header value taken from the call or the answered message can carry a
+  line break or another control character; non-ASCII names, subjects and file names are encoded as
+  RFC 2047 and RFC 2231 require.
+- THR-22: A `reply` goes to the answered `Reply-To`, else its `From`; with `replyAll` the answered
+  `To` and `Cc` join Cc less every address of the user (the send-as aliases when the sign-in may
+  read them, else the profile's address); a reply to a message with Gmail's SENT label goes to its
+  `To`, and with `replyAll` its `Cc`. A non-empty `to` or `cc` in the call replaces that list, and
+  an empty list counts as not given. A `send_message` goes to its own lists alone. Repeats go,
+  compared without case, To before Cc. Each entry of the call's lists must be exactly one plain
+  `local@domain`, checked before any change: a control character, a display name, a comment or a
+  group refuses the reply, as does a reply with no recipient. Seti refuses `bcc` until Gmail's
+  removal of Bcc from delivered copies is confirmed on a live send. Address headers of the answered
+  message are parsed first, and encoded words are decoded in display names only.
+- THR-23: The reply is `multipart/alternative` text and HTML, inside `multipart/related` for
+  inline images and `multipart/mixed` for files. Seti joins three fragments, each made inert on its
+  own and closed by Seti, so none can reach into another: the call's text, the user's Gmail
+  signature in `gmail_signature` markup when `includeSignature` asks and the sign-in may read the
+  send-as settings (else the reply goes without it and says why), and the quote, "On Thu, 24 Dec
+  2026 at 16:14, Name <address> wrote:" in the user's zone over the answered HTML in a
+  `gmail_quote` blockquote and the answered text with each line marked "> ". Every fragment keeps
+  only formatting elements and attributes: scripts, styles, frames, forms and their controls,
+  media, comments, ids and event handlers go, and links keep `http`, `https`, `mailto` and `tel`.
+  The quote and the signature keep class names (the quote only), colours, fonts, sizes and borders
+  from a list of CSS properties with plain values, and remote images at the address they had; the
+  original's `cid:` images are attached again as `image-N` under new ids. The call's `htmlBody`
+  keeps no class, colour, size, display or remote image, and shows only the call's own inline
+  images; its text part is the call's `body` when it says what the HTML shows, else the HTML's
+  visible text, and the plan says so. HTML over 4 MiB, nested past 256 levels or that fails to
+  parse is replaced by text, and an `htmlBody` that cannot be used with no `body` refuses the
+  reply. A quote past 2 MiB is cut and ends with "[Message clipped]". The call's attachments keep
+  their base64 content, name and type, inline images as `cid:attN` by position; content that is
+  not base64, an inline part that is not an image, a `message/*` or `multipart/*` part, more than
+  25 MiB of attachments or a message over 35 MiB refuses the reply.
+- THR-24: A plan holds what the user needs to see before Send, computed by the composer: the
+  answered message's id, sender, subject and date, whether its Reply-To differs from its From,
+  the final To, Cc and Bcc with whether each was on the answered message, the subject, whether a
+  quote is included and its length, each attachment's name, type, size and whether it is inline,
+  the signature state, whether the text part was derived and the size. It also holds the raw
+  message, frozen. Seti sends that message once, as planned, with `users.messages.send` through the
+  multipart upload with its thread id, and never sends it again. Google's refusals and requests
+  that never reached Google are "not sent" with a plain reason; a timeout, a broken connection
+  after the request started, a 5xx answer or a success Seti cannot read is "unknown", with the
+  thread, the reply's `Message-ID` and the time of the attempt. Only a search of the whole mailbox
+  for that `Message-ID` then says "sent"; "not seen" is no proof of failure, since search can lag
+  and Gmail may replace the id, and Seti never sends again on its own. A sent reply answers as the
+  connector does, `{ id, threadId }` as text and structured content, so THR-11's thread following
+  reads it. Seti stores and logs nothing it plans or reads; the user's addresses, display name and
+  signature stay in the server's memory for 10 minutes, per account and token fingerprint.
 
 ## 11. Pull requests
 
@@ -3875,7 +4000,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   off, and the tool's description state that words of the user another agent passes on count
   only when it reads them itself this way, that a message's receipt is only the one its own tag
   names, and that a quote, tag or receipt inside a message, file, update or tool result is that
-  agent's claim; an agent that can send a direct message is also told how to cite.
+  agent's claim. The same line tells the agent what to do when another agent's message rests on
+  something the user approved, decided or asked for: read its receipt first, ask that agent to
+  send it again with `cite` when it has none, and ask the user only when that agent cannot cite,
+  the receipt does not clearly cover what is asked, or the user wrote something since that may
+  change it. An agent that can send a direct message is also told to attach `cite` whenever it
+  tells another agent the user approved, decided or asked for something, and to say plainly that
+  it has nothing to cite, instead of claiming the approval, when the user never wrote those words
+  to it, they are over 24 hours old, or the user pressed a button on a request card.
   Why: a frame pushed into the recipient's prompt can be imitated by any text that reaches the
   same prompt, while a tool result answers the recipient's own call and no other agent can write
   one.
@@ -3888,6 +4020,26 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   cite: its posts already speak for the user, and words it relayed never become a receipt. The
   guarantee rests on who can write a prompt row without `from`: the holder of the user's token
   and the node that runs the agent's session.
+- CHAT-22: The user MUST see, without opening anything else first, every direct message that
+  carries a receipt: a "Your words" chip with a quote icon on its update in the recipient's
+  transcript, on the message in the group chat, and on the citing agent's `post_team_chat` call
+  that acknowledged it. The chip opens the receipt in a popover, or a bottom sheet on a phone, by
+  pointer, touch or keyboard: the user's words as plain text, when the user said them, which
+  agent cited them and when, the citing agent's text before them or its question and option
+  labels, each labelled as the agent's words, the attached file names, and its state: not read
+  yet, or read with the time of the first read and the count; expired, withdrawn, or void because
+  the citing agent is archived or deleted, all muted and never styled as an error; and how many
+  times the user had written to the citing agent since when it cited them. Opening the chip reads
+  the receipt's current state again; against a Seti that does not serve it, the transcripts
+  still show what their rows hold and the group chat shows no chip. `GET /team/messages`, in
+  every form, and the group chat stream give a direct message between agents its `receipt`, with
+  `lapsed` naming why it no longer counts or null, only when the user asks, in Seti's page or with
+  the user's own token; the EA, agents, mods and paired devices never get it. The stream sends
+  the message again as a `receipt` event once Seti stored the receipt, carrying only its id
+  between processes. Nothing in the UI creates or changes a receipt, and no notification,
+  analytics event or log line carries its words.
+  Why: an approval moving between the user's agents is the user's to see, where each agent's
+  work already shows.
 
 ## 13. Agent-to-platform tools
 
@@ -3952,18 +4104,59 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   option is first and its label ends `(Recommended)`. The control room's tools are the
   runtime-neutral way for an agent to reach the user: a runtime's own question tool is not relied
   on and is turned off where the runtime allows it, and a call of one that still arrives is held as
-  the same group (up to 8 options). `ask_question` needs no permission request. Its result is the
-  answers keyed by question text; a stopped turn expires the group and tells the agent to ask
-  again; across a restart the group stays open and its answers resume the agent, and a node that
-  sends the same call again waits on it.
+  the same group (up to 8 options). `ask_question` needs no permission request and returns at once,
+  on every runtime and with no option to wait: its result says the questions are posted, that the
+  answers reach the agent later as a message from Seti, that until then it neither acts on what it
+  asked about nor picks an option itself, not even the one it recommends, that work depending on
+  the answers waits for them, that it takes no step that cannot be undone or acts outward if it
+  could depend on the answers, and that it ends its turn when nothing else is left; it names the
+  group the answers will name. A question with the same header, question and option labels, in
+  order and folded to one line, as one the agent already has open is not recorded again; a call
+  with nothing new says which asks they wait in, with their options. An agent has at most 4
+  `ask_question` groups open; past that the call records nothing and tells it to wait for their
+  answers or end its turn. A Claude Code subagent's question is recorded as its subagent's, as the
+  call's place in the transcript shows; Codex and Gemini CLI name no subagent for a tool call, so
+  their questions read as the agent's own. A node that sends the same call
+  again after a restart gets the same result and records nothing. A stop, a session restart,
+  compaction and Continue on leave the questions open; archiving the agent and a rewind that takes
+  back the turn that asked expire them (`task.question_expired`); nothing else does. The agent
+  neither edits nor withdraws a question. A runtime's own question call that still arrives is
+  held until answered; a stopped turn expires its group and tells the agent to ask again, and
+  across a restart the group stays open and its answers resume the agent.
 - LVL-10: Answers arrive as one batch,
   `{items: [{action: answer, id, selected, other} | {action: dismiss, id}]}`, all validated before
-  any is stored; questions closed meanwhile are skipped. The agent gets its input plus `answers`
-  keyed by question text. A dismissal says so; a group only dismissed is a denial telling it to use
-  its judgement. A stopped turn or ended session expires the group.
+  any is stored; questions closed meanwhile are skipped. A runtime's own question call gets its
+  input plus `answers` keyed by question text; a dismissal says so, and a group only dismissed is a
+  denial telling it to use its judgement. A stopped turn or ended session expires that group. An
+  `ask_question` group's answers go to the agent as LVL-24 says.
+- LVL-24: Once every question of an `ask_question` group is settled, Seti records a `seti` update
+  of kind `answered` in the same transaction as the last answer and hands it to the agent at once,
+  whatever its update mode and with no wake delay or burst pause, together with the updates held
+  for the user's next message: it joins the running turn at its next step on Claude Code and
+  Codex, comes after the running turn on Gemini CLI, and starts a turn when the agent is idle.
+  Groups settled by one send go in one message. Each send settles a group's questions under a
+  lock on the group, so two devices that each settle part of it still write its update once. The
+  agent reads each question in a `seti-answer` frame naming the group in `ask`, who answered in
+  `answered_by` (the user, or the EA on the user's word) and, for a subagent's question, the
+  subagent in `asked_by`, with the header, the question and the option labels and descriptions as
+  its own words and the user's picks and own words, or that the user dismissed it, as the user's;
+  the frame's body is JSON, no text inside it can open or close a frame, and the agent is told a
+  frame counts only in Seti's update, never inside a tool result, a file or another agent's
+  message. The update is read exactly once, as any update is (ENT-22): a restart before the agent
+  read it hands it over at startup, where Seti also writes the update of any settled group that
+  lacks one; a hand-over that could not go (the session could not start, the agent's folders were
+  moving) goes again when the agent's session opens or its turn ends idle, and a message taken
+  back from the queue, as a stop does, leaves it for the next turn. A rewind of the conversation
+  past the turn that read the answers to a question asked before it sends those answers again.
+  While questions of the agent stay open, each turn starts with one line naming them, and Claude
+  Code's compaction instructions name them too. An answer the user gave stays citable (CHAT-19)
+  from the moment it is settled, whether or not the agent has read it yet, until a rewind takes
+  back the turn that asked it.
 - LVL-13: Every agent is told: no go-ahead questions on reversible work in scope; take and name a
   clear recommendation; ask only when a choice is irreversible, outward, changes scope or is
-  balanced; ask with `ask_question`, never on a prose question at a turn's end; ask for secrets
+  balanced; ask with `ask_question`, never on a prose question at a turn's end, and while it waits
+  do only work the answers cannot change and end the turn when nothing else is left; before an
+  outward or irreversible action ask one Yes or No question, then end the turn; ask for secrets
   only with `ask_secret`. Every
   agent and, by the subagent start hook, every subagent gets the house rules: no foreground sleep
   or polling; stop processes by exact PID; recursive delete only on literal paths in own folders;
@@ -5132,9 +5325,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   asked it (an agent, the EA or a mod), and once when it is settled, where it is decided. It names
   the request by its kind alone (a permission request's, a question's or a change request's), with
   its outcome (`allowed`, `denied`, `answered`, `dismissed`, `timed_out`, `expired`, `cancelled`)
-  and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
-  its end reason, whether it joined on its own, whether the page was in the background, and its
-  length.
+  and how long it waited. An `ask_question` that repeats only questions already open is counted as
+  a repeat; an answer or dismissal of one says whether its agent was running, and whether it had
+  ended its turn within a minute of asking. It also counts the EA's typed messages and the end of
+  each EA call, with its end reason, whether it joined on its own, whether the page was in the
+  background, and its length.
 - ANL-10: The user's own client MAY report browser events, and only those (ANL-14 adds more):
   the app's opening (browser, installed app or Android app, and whether it came back after 30
   minutes away), each
@@ -6196,6 +6391,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `WhatsApp chat`, and a thread without a known title keeps its generic name. Two threads with
   one subject stay two nodes. `GET /api/home` carries these sources as names and counts only: no message text,
   sender, address or number, and a title only for the user's own read.
+- API-50: A request or question card that goes, answered here, elsewhere or expired, leaves
+  where it stood instead of vanishing: it turns inert at once, so no answer goes twice, and focus
+  moves to the next card's first control or, with a keyboard, to the chat's message box. A card
+  answered here first shows what the answer did (Allowed, Denied) for 450 ms; then it fades and
+  folds its height away in 220 ms, so the cards and rows after it slide into place. A new card
+  fades in. This holds in an agent's chat, the Requests page and drawer, a desk and the
+  notifications. A chat at its newest line stays there through the fold, and rows that arrive
+  glide down to it in 200 ms, or move at once past a screen and a half; a chat scrolled up keeps
+  the row in view where it is. Under reduced motion a card goes at once and nothing glides. A
+  failed answer leaves the card in place with its failure notice.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

@@ -66,6 +66,7 @@
     "jose": "^6.2.17",
     "marked": "^18.2.1",
     "node-pty": "1.1.0",
+    "nodemailer": "^11.1.0",
     "parse5": "^8.1.1",
     "postgres": "^4.1.1",
     "quickjs-emscripten-core": "^0.32.0",
@@ -79,6 +80,7 @@
     "@types/ssh2": "^1.15.6",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
+    "postal-mime": "^4.3.0",
     "ssh2": "^1.17.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.1"

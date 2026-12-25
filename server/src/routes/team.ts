@@ -9,7 +9,7 @@ import {
   type TeamStreamEvent,
 } from '@seti/shared'
 import { Hono, type Context } from 'hono'
-import { streamSSE } from 'hono/streaming'
+import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import { z } from 'zod'
 import { currentRequestSource } from '../access.js'
 import { holdForRequest } from '../browser-session.js'
@@ -21,6 +21,7 @@ import { canRead, teamMessages, USER_READER, type TeamReader } from '../store/te
 import { requireTask } from '../tasks.js'
 import { subscribeTeam } from '../team-events.js'
 import { updateMember } from '../team-member.js'
+import { receiptMessage, windowWithReceipts, withReceipts } from '../team-receipts.js'
 import { replyToMention } from '../team-reply.js'
 import { postTeamMessage, teamMemberOf, teamRoster } from '../team.js'
 
@@ -45,9 +46,33 @@ async function opening(
 ): Promise<{ reset: boolean; backlog: TeamMessage[] }> {
   const missed = after === undefined ? null : await teamMessages.list(reader, CATCH_UP + 1, after)
   if (missed !== null && missed.length <= CATCH_UP) {
-    return { reset: false, backlog: missed }
+    return { reset: false, backlog: await withReceipts(missed) }
   }
-  return { reset: missed !== null, backlog: await teamMessages.list(reader, BACKLOG) }
+  return { reset: missed !== null, backlog: await withReceipts(await teamMessages.list(reader, BACKLOG)) }
+}
+
+/** Whether the stream passes the event on: messages the reader sees, receipts only to the user. */
+function streamed(reader: TeamReader, event: TeamStreamEvent): boolean {
+  if (event.type === 'message') {
+    return canRead(reader, event.message)
+  }
+  return event.type === 'member' || reader.kind === 'user'
+}
+
+/** Writes one event and returns the stream's new cursor; a receipt goes with its message. */
+async function writeEvent(sse: SSEStreamingApi, event: TeamStreamEvent, cursor: number): Promise<number> {
+  if (event.type === 'message' && event.message.id > cursor) {
+    await sse.writeSSE({ event: 'message', id: String(event.message.id), data: JSON.stringify(event.message) })
+    return event.message.id
+  }
+  if (event.type === 'member') {
+    await sse.writeSSE({ event: 'member', data: JSON.stringify(event.member) })
+  }
+  const message = event.type === 'receipt' ? await receiptMessage(event.message_id) : null
+  if (message !== null) {
+    await sse.writeSSE({ event: 'receipt', data: JSON.stringify(message) })
+  }
+  return cursor
 }
 
 /** Recent or missed messages, then new ones; a `reset` replaces a gap too long to fill. */
@@ -57,7 +82,7 @@ const streamTeam = (c: Context, after: number | undefined) =>
     const queue: TeamStreamEvent[] = []
     let wake: (() => void) | null = null
     const unsubscribe = subscribeTeam((event) => {
-      if (event.type === 'message' && !canRead(reader, event.message)) {
+      if (!streamed(reader, event)) {
         return
       }
       queue.push(event)
@@ -77,12 +102,9 @@ const streamTeam = (c: Context, after: number | undefined) =>
     await sse.writeSSE(cursor === 0 ? first : { ...first, id: String(cursor) })
     while (!sse.aborted) {
       const event = queue.shift()
-      if (event?.type === 'message' && event.message.id > cursor) {
-        cursor = event.message.id
-        await sse.writeSSE({ event: 'message', id: String(cursor), data: JSON.stringify(event.message) })
-      } else if (event?.type === 'member') {
-        await sse.writeSSE({ event: 'member', data: JSON.stringify(event.member) })
-      } else if (event === undefined) {
+      if (event !== undefined) {
+        cursor = await writeEvent(sse, event, cursor)
+      } else {
         await new Promise<void>((resolve) => {
           wake = resolve
           setTimeout(resolve, KEEPALIVE_MS)
@@ -100,14 +122,13 @@ export const teamRoutes = new Hono()
     const { after, before, around, limit } = c.req.valid('query')
     const reader = readerOf()
     if (around !== undefined) {
-      return ok(c, await teamMessages.around(reader, limit, around))
+      return ok(c, await windowWithReceipts(await teamMessages.around(reader, limit, around)))
     }
-    return ok(
-      c,
+    const page =
       before === undefined
         ? await teamMessages.list(reader, limit, after)
-        : await teamMessages.before(reader, limit, before),
-    )
+        : await teamMessages.before(reader, limit, before)
+    return ok(c, await withReceipts(page))
   })
   .get('/search', valid('query', chatSearchQuery), async (c) =>
     ok(c, await teamSearch.search(readerOf(), c.req.valid('query'))),

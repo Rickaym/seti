@@ -4,7 +4,6 @@ import {
   type AnswerQuestionsInput,
   type AnswerQuestionsResult,
   type Question,
-  type QuestionAnswer,
   type QuestionAnswerer,
   type QuestionAnswerItem,
 } from '@seti/shared'
@@ -12,7 +11,9 @@ import { trackQuestionSettled } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { releaseHeld } from './inputs.js'
+import { handAnswers, releaseHeld } from './inputs.js'
+import { isAsyncAsk } from './question-calls.js'
+import { askerState, settleAll, type SettleItem } from './question-delivery.js'
 import { expireGroup, resumeGroup, waiterOf } from './questions.js'
 import { deliverLateAnswers, isLateGroup } from './restart-waits.js'
 import { credentialFindings } from './scrub.js'
@@ -71,14 +72,10 @@ function checkItem(question: Question, item: QuestionAnswerItem): void {
   }
 }
 
-const answerOf = (item: Extract<QuestionAnswerItem, { action: 'answer' }>): QuestionAnswer => ({
-  selected: [...new Set(item.selected)],
-  other: item.other,
-})
-
 async function auditSettled(question: Question, by: QuestionAnswerer): Promise<void> {
   const answered = question.status === 'answered' && question.answer !== null
-  trackQuestionSettled(question, answered ? 'answered' : 'dismissed')
+  const asker = isAsyncAsk(question) ? await askerState(question) : undefined
+  trackQuestionSettled(question, answered ? 'answered' : 'dismissed', asker)
   const relayed = by === 'ea' ? ' through the EA' : ''
   await audit.record({
     actor: 'user',
@@ -166,6 +163,9 @@ async function deliverGroup(groupId: string): Promise<boolean> {
   if (first?.kind === 'secret') {
     return deliverSecret(first)
   }
+  if (first !== undefined && isAsyncAsk(first)) {
+    return false
+  }
   const waiter = waiterOf(groupId)
   if (waiter === undefined && isLateGroup(groupId)) {
     return deliverLateAnswers(groupId, lateAnswersText(group))
@@ -177,16 +177,27 @@ async function deliverGroup(groupId: string): Promise<boolean> {
   return resumeGroup(groupId, groupResult(group, waiter.input))
 }
 
-async function settle(question: Question, item: QuestionAnswerItem, by: QuestionAnswerer) {
-  return item.action === 'answer'
-    ? questions.answer(question.id, answerOf(item), by)
-    : questions.dismiss(question.id, by)
+/**
+ * Hands each settled group of a runtime's own question back to its waiting call once all of it
+ * is settled; an ask_question's update was written as it was settled. Returns the agents whose
+ * call went on.
+ */
+async function handBack(settled: readonly Question[]) {
+  const resumed = new Set<string>()
+  for (const [groupId, question] of new Map(settled.map((q) => [q.group_id, q]))) {
+    if (!isAsyncAsk(question) && (await deliverGroup(groupId))) {
+      resumed.add(question.task_id)
+    }
+  }
+  return resumed
 }
 
 /**
  * Answers and dismisses questions in one go, checking every answer before it stores any.
- * Questions that are no longer open are left out. The EA's answers are recorded as relayed;
- * agents and mods never answer for the user.
+ * Questions that are no longer open are left out. An ask_question group's answers go to its
+ * agent as Seti's update once all of it is settled; a runtime's own question goes back to the
+ * call that waits. The EA's answers are recorded as relayed; agents and mods never answer for
+ * the user.
  */
 export async function answerQuestions(input: AnswerQuestionsInput): Promise<AnswerQuestionsResult> {
   refuseAgent("answer the user's questions")
@@ -195,62 +206,51 @@ export async function answerQuestions(input: AnswerQuestionsInput): Promise<Answ
   if (by === 'ea' && [...byId.values()].some((question) => question.server !== null)) {
     throw new HttpError(403, "Only the user answers an MCP server's question, in Seti")
   }
-  const open = input.items.flatMap((item) => {
+  const open = input.items.flatMap((item): SettleItem[] => {
     const question = byId.get(item.id)
     return question?.status === 'open' ? [{ question, item }] : []
   })
   for (const { question, item } of open) {
     checkItem(question, item)
   }
+  const { settled, answered } = await settleAll(open, by)
   const result: AnswerQuestionsResult = {
-    answered: 0,
-    dismissed: 0,
-    skipped: input.items.length - open.length,
+    answered: settled.filter((question) => question.status === 'answered').length,
+    dismissed: settled.filter((question) => question.status === 'dismissed').length,
+    skipped: input.items.length - settled.length,
     resumed: [],
   }
-  const groups = new Map<string, Question>()
-  for (const { question, item } of open) {
-    const settled = await settle(question, item, by)
-    if (settled === undefined) {
-      result.skipped += 1
-      continue
-    }
-    result[settled.status === 'answered' ? 'answered' : 'dismissed'] += 1
-    noteUserPart(settled.task_id)
-    groups.set(settled.group_id, settled)
-    await auditSettled(settled, by)
+  for (const question of settled) {
+    noteUserPart(question.task_id)
+    await auditSettled(question, by)
   }
-  for (const [groupId, question] of groups) {
-    const resumed = await deliverGroup(groupId)
-    if (resumed && !result.resumed.some((agent) => agent.task_id === question.task_id)) {
-      result.resumed.push({ task_id: question.task_id, task_title: question.task_title })
+  const resumed = await handBack(settled)
+  for (const question of new Map(settled.map((q) => [q.task_id, q])).values()) {
+    const taskId = question.task_id
+    const delivered = answered.has(taskId) && (await handAnswers(taskId, 'user'))
+    await refreshBlocked(taskId)
+    if (resumed.has(taskId)) {
+      await releaseHeld(taskId)
     }
-    await refreshBlocked(question.task_id)
-    if (resumed) {
-      await releaseHeld(question.task_id)
+    if (delivered || resumed.has(taskId)) {
+      result.resumed.push({ task_id: taskId, task_title: question.task_title })
     }
   }
   return result
 }
 
-/** Settles one open question for Away: the agent's own gets the away words, the rest are shelved. */
-async function settleForAway(question: Question, text: string): Promise<Question | undefined> {
-  const shelved = question.kind === 'secret' || question.server !== null
-  return shelved
-    ? questions.dismiss(question.id, 'away')
-    : questions.answer(question.id, { selected: [], other: text }, 'away')
-}
+const callBound = (question: Question) => question.kind === 'secret' || question.server !== null
 
 /**
- * Answers the questions that wait while Away turns on, never as a pick among the options: an
- * agent's own question gets the away words as its answer, and a secret or an MCP server's
- * question, which cannot outlive its call, is dismissed with those words so the agent asks again
- * once the user is back. Returns the questions it settled.
+ * Shelves the questions that wait as Away turns on and cannot outlive their call: a secret's and
+ * an MCP server's question are dismissed, the secret's call with the away words, so the agent
+ * asks again once the user is back. An agent's own questions stay open for the user. Returns the
+ * questions it settled.
  */
-export async function answerForAway(open: readonly Question[], text: string): Promise<Question[]> {
+export async function shelveForAway(open: readonly Question[], text: string): Promise<Question[]> {
   const settled: Question[] = []
-  for (const question of open) {
-    const done = await settleForAway(question, text)
+  for (const question of open.filter(callBound)) {
+    const done = await questions.dismiss(question.id, 'away')
     if (done !== undefined) {
       settled.push(done)
     }

@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -148,7 +149,8 @@ test("a merge an Ask rule holds names the rule, and finds the PR in the agent's 
     await page.goto(`/#agents/${id}`)
     const card = requestCard(page)
     await expect(card.getByText(LIVE_DESCRIPTION, { exact: true })).toHaveCount(1)
-    await expect(card.getByText('Your Ask rule holds this: Bash(gh pr merge:*)', { exact: true })).toBeVisible()
+    await expect(await openCardInfo(card)).toContainText('Your Ask rule holds this: Bash(gh pr merge:*)')
+    await closeCardInfo(card)
     const chip = card.getByRole('group', { name: 'Pull request dash#3782' })
     await expect(chip).toContainText(DASH_TITLE)
     await expect(chip.getByRole('link', { name: 'Open dash#3782 on GitHub' })).toHaveAttribute('href', DASH_URL)

@@ -3,6 +3,8 @@ import { test } from './support/fixtures.js'
 import {
   expectMailReadState,
   expectMailRepliesSwitch,
+  expectThreadedCheckWithoutSignIn,
+  expectThreadedStates,
   expectUnreadFollow,
   seedMailFollower,
   stopFollowedMail,
@@ -29,4 +31,14 @@ test('a Gmail thread Seti could not read says so on a phone', async ({ page }) =
   const id = await seedMailFollower(`Phone unread follower ${randomUUID().slice(0, 8)}`, '18c2f0a1e2e00004')
   await expectUnreadFollow(page, id, true)
   await expectFitsPhone(page, 'the Team tab with a Gmail thread not read')
+})
+
+test('the threaded replies line and its Check fit a phone', async ({ page }) => {
+  await expectThreadedStates(page, true)
+  await expectFitsPhone(page, 'Mail replies with threaded replies ready')
+})
+
+test('Check on a phone says the host has not signed in to Gmail', async ({ page }) => {
+  await expectThreadedCheckWithoutSignIn(page, true)
+  await expectFitsPhone(page, 'Mail replies with threaded replies not ready')
 })

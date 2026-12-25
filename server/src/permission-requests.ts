@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
 import {
   clip,
+  REQUEST_REASONS,
   type PermissionCaution,
   type PermissionRequest,
   type PermissionRequestKind,
@@ -407,14 +408,13 @@ export const askAboutPush = async (
   return (await askUser(taskId, { ...asked, kind: 'tool', caution, suggestions }, signals)).result
 }
 
-const REVIEW_REASON = 'A review rule holds this call for you to check, and edit, before it runs'
-
 /** Asks the user about an MCP call a review rule holds; no rules, as review asks each time. */
 export const askForReview = async (
   taskId: string,
   call: Pick<Ask, 'tool' | 'callId' | 'input'>,
   signals: readonly AbortSignal[],
-): Promise<Answer> => askUser(taskId, { ...call, kind: 'review', reason: REVIEW_REASON, suggestions: [] }, signals)
+): Promise<Answer> =>
+  askUser(taskId, { ...call, kind: 'review', reason: REQUEST_REASONS.reviewHeld.text, suggestions: [] }, signals)
 
 /** Asks the user about a GitHub write the agent's proxy holds: Allow, Deny, no rule or edit. */
 export const askAboutEgressWrite = async (

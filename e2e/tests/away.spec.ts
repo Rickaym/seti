@@ -10,7 +10,7 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('Away answers every request kind, never grants, and leaves each answer in Requests to acknowledge', async ({
+test('Away denies and shelves what waits, leaves questions open, never grants, and lists its answers in Requests', async ({
   page,
   request,
 }) => {
@@ -22,12 +22,13 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   const { deploy, ask, change } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`Did not deploy: ${AWAY_WORDS}`)
   const needsYou = needsYouList(page)
-  for (const task of [deploy, ask, change]) {
+  for (const task of [deploy, change]) {
     await expect(needsYou.locator(`[data-task-id="${task.id}"]`)).toHaveCount(0)
   }
+  await expect(needsYou.locator(`[data-task-id="${ask.id}"]`)).toHaveCount(1)
 
   await page.goto(`/#agents/${ask.id}`)
-  await expect(page.getByTestId('question-call')).toContainText('(by Away)')
+  await expect(page.getByTestId('question-call')).toContainText('Waiting for your answer below')
   await page.goto(`/#agents/${deploy.id}`)
   await expect(page.getByRole('main').getByText(/^Away denied: Bash: make deploy$/)).toBeVisible()
 
@@ -37,10 +38,8 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await expect(main.getByRole('region', { name: `Requests from ${change.title}` })).toBeVisible()
   const missed = main.getByRole('region', { name: 'Missed' })
   const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })
-  const askRow = missed.getByRole('button', { name: /^Answered while you were away: / })
   await expect(deployRow).toBeVisible()
-  await expect(askRow).toBeVisible()
-  await expect(missed.getByRole('listitem')).toHaveCount(2)
+  await expect(missed.getByRole('listitem')).toHaveCount(1)
   expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(40)
   await expect(sidebar(page).getByText(/missed/i)).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -51,10 +50,8 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await expect
     .poll(async () => transcriptText(request, deploy.id))
     .toContain('You may ask again for: Bash: make deploy')
-  await expect(deployRow).toHaveCount(0)
-  await missed.getByRole('button', { name: /^Acknowledge 1 question/ }).click()
   await expect(missed).toHaveCount(0)
-  for (const task of [deploy, ask, change]) {
+  for (const task of [deploy, change]) {
     await expect.poll(async () => transcriptText(request, task.id)).toContain('The user is back')
   }
   await page.reload()

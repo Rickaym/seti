@@ -3,20 +3,24 @@ import { timedOutMessage } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, sql, tasks } from './db.js'
 import { saveTranscript } from './fake-sdk.js'
+import { inputPreface } from './input-preface.js'
 import { callHash, grantOnce, takeGrant } from './permission-grants.js'
 import { canUseToolFor } from './permission-requests.js'
 import { answerPermission } from './permission-rules.js'
 import { resumePermissionTimeouts } from './permission-timeout.js'
 import { answerQuestions } from './question-answers.js'
+import { openQuestionsPreface } from './question-reminders.js'
 import { askQuestions } from './questions.js'
 import { markRestartCut } from './restart-resume.js'
 import { stopForRestart } from './restart-state.js'
-import { keepLeftoverRequests, settleLeftoversOnTurnStart } from './restart-waits.js'
+import { isLateGroup, keepLeftoverRequests, settleLeftoversOnTurnStart } from './restart-waits.js'
 import { runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRequests } from './store/permissions.js'
 import { questions } from './store/questions.js'
 import { restartCuts } from './store/restart.js'
+import { refreshBlocked } from './task-blocked.js'
+import { registerTurnPreface } from './turn-prompt.js'
 import { waitIdle } from './wait-idle.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -35,6 +39,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 settleLeftoversOnTurnStart()
+registerTurnPreface(inputPreface)
+registerTurnPreface(openQuestionsPreface)
 
 let count = 0
 
@@ -54,7 +60,12 @@ const YES_NO = [
   { label: 'No', description: null },
 ]
 
-async function ask(taskId: string, prompts: readonly string[], kind: 'yes_no' | 'secret' = 'yes_no') {
+async function ask(
+  taskId: string,
+  prompts: readonly string[],
+  kind: 'yes_no' | 'secret' = 'yes_no',
+  toolUseId = 'toolu_late',
+) {
   const groupId = randomUUID()
   return questions.open(
     prompts.map((prompt, position) => ({
@@ -62,7 +73,7 @@ async function ask(taskId: string, prompts: readonly string[], kind: 'yes_no' | 
       group_id: groupId,
       task_id: taskId,
       subagent_id: null,
-      tool_use_id: 'toolu_late',
+      tool_use_id: toolUseId,
       position,
       header: prompt.split(' ')[0] ?? prompt,
       prompt,
@@ -177,6 +188,33 @@ describe('a question a restart cut off', () => {
       expect((await taskOf(moved)).blocked).toBeNull()
     })
     await sql`UPDATE task SET status = 'idle' WHERE id = ${secret}`
+  })
+})
+
+describe('an ask_question a restart cut off, as one asked before the upgrade that made it return at once', () => {
+  it('stays open and holds no resume back; a new turn names it, and its answer reaches the agent', async () => {
+    const id = await cutTask()
+    const asked = await ask(id, ['Deploy to staging?'], 'yes_no', 'ask_question:toolu_cut')
+    expect((await restart()).resume.map((each) => each.taskId)).toContain(id)
+    expect(isLateGroup(asked[0]?.group_id ?? '')).toBe(false)
+    expect(await statuses(asked)).toEqual(['open'])
+
+    await runTurn(id, 'Carry on with the notes')
+    await waitIdle(id)
+    expect(await statuses(asked)).toEqual(['open'])
+    const [carried] = sdk.turns.filter((turn) => turn.task === id).slice(-1)
+    expect(carried?.text).toContain('Your questions still wait for the user in Seti: "Deploy".')
+    expect(await refreshBlocked(id)).toBe('Asks a question: Deploy to staging?')
+
+    const result = await answerQuestions({
+      items: [{ id: asked[0]?.id ?? '', action: 'answer', selected: ['Yes'], other: null }],
+    })
+    expect(result.resumed).toEqual([{ task_id: id, task_title: (await taskOf(id)).title }])
+    await waitIdle(id)
+    const [answered] = sdk.turns.filter((turn) => turn.task === id).slice(-1)
+    expect(answered?.text).toContain(`<seti-answer ask="${asked[0]?.group_id ?? ''}" answered_by="the user">`)
+    expect(answered?.text).not.toContain('Your questions still wait')
+    expect((await taskOf(id)).blocked).toBeNull()
   })
 })
 

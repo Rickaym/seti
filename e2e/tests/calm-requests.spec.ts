@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { tokenColour } from './support/calm-layout.js'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { seedChangeRequest } from './support/change-requests.js'
 import { PERMISSION_COMMAND, PERMISSION_DONE, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -47,7 +48,8 @@ test('the permission card spends attention on its mark and Allow only, and answe
   const always = card.getByRole('button', { name: 'Always' })
   if ((await always.count()) > 0) {
     await expect(card.getByRole('switch')).not.toBeChecked()
-    await expect(card.getByText(/^Always adds/)).toBeVisible()
+    await expect(await openCardInfo(card)).toContainText('Always adds')
+    await closeCardInfo(card)
   }
   await allow.click()
   await expect(main(page).getByRole('region', { name: 'Transcript' })).toContainText(PERMISSION_DONE)

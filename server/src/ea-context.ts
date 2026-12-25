@@ -202,6 +202,8 @@ export function followLiveContext(): void {
     invalidateContext(true)
   })
   subscribeTeam((event) => {
-    invalidateContext(event.type === 'message')
+    if (event.type !== 'receipt') {
+      invalidateContext(event.type === 'message')
+    }
   })
 }

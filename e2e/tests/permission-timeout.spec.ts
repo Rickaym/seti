@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { PermissionRequest, PermissionTimeoutSettings, Task } from '@seti/shared'
+import { closeCardInfo, openCardInfo } from './support/card-info.js'
 import { openSeedDb } from './support/db.js'
 import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
@@ -48,11 +49,13 @@ test('a request counts down on its card and is denied as timed out once its time
   const task = await deployingAgent(request, 'Timeout agent')
   await page.goto(`/#agents/${task.id}`)
   await expect(card(page)).toContainText(PERMISSION_COMMAND)
-  const left = card(page).getByText(/^denies in /)
-  await expect(left).toHaveText(/^denies in (4h 0m|3h 59m)$/)
-  await expectHint(page, left, /^Seti denies this at .+ if nobody answers\./)
+  await expect(card(page).getByText(/^denies in /)).toHaveCount(0)
+  const far = await openCardInfo(card(page))
+  await expect(far).toContainText(/Denies in (4h 0m|3h 59m)\. Seti denies this at .+ if nobody answers\./)
+  await closeCardInfo(card(page))
   await page.clock.fastForward(200 * MINUTE)
-  await expect(left).toHaveText(/^denies in (40m|39m)$/)
+  await expect(await openCardInfo(card(page))).toContainText(/Denies in (40m|39m)\./)
+  await closeCardInfo(card(page))
 
   await ageRequest(request, task.id, 20)
   await page.goto('/#settings/permissions')
@@ -97,6 +100,7 @@ test('offers ten minutes in order and counts a request down from it', async ({ p
   await page.goto(`/#agents/${task.id}`)
   const left = card(page).getByText(/^denies in /)
   await expect(left).toHaveText(/^denies in (10m|9m)$/)
+  await expectHint(page, left, /^Seti denies this at .+ if nobody answers\./)
   await page.clock.fastForward(6 * MINUTE)
   await expect(left).toHaveText(/^denies in (4m|3m)$/)
 })

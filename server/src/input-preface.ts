@@ -1,3 +1,4 @@
+import { describeAnswers } from './question-frames.js'
 import { taskInputs } from './store/inputs.js'
 import { threadTitleOf } from './threads/thread-names.js'
 import type { PrefacedTurn, TurnPreface } from './turn-prompt.js'
@@ -62,8 +63,10 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
       .map(async (input) => describeThreadReply(input, await threadTitleOf(input))),
   )
   const agents = pending.filter((input) => input.source === 'agent')
-  const answers = pending.filter((input) => input.source === 'seti' && input.kind !== 'back')
-  const back = pending.filter((input) => input.source === 'seti' && input.kind === 'back')
+  const setis = pending.filter((input) => input.source === 'seti')
+  const answers = setis.filter((input) => input.kind !== 'back' && input.kind !== 'answered')
+  const back = setis.filter((input) => input.kind === 'back')
+  const asked = await describeAnswers(setis.filter((input) => input.kind === 'answered'))
   const sections = [
     ...(prs.length === 0 ? [] : [INTRO, ...prs.map(describeInput)]),
     ...(team.length === 0 ? [] : [TEAM_INTRO, ...team.map(describeInput)]),
@@ -71,6 +74,7 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
     ...(events.length === 0 ? [] : [CHANNEL_INTRO, ...events.map(describeInput)]),
     ...(replies.length === 0 ? [] : [THREAD_INTRO, ...replies]),
     ...(agents.length === 0 ? [] : [AGENT_INTRO, ...agents.map(describeInput)]),
+    ...(asked === null ? [] : [asked]),
     ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
     ...back.map(describeInput),
   ]

@@ -68,20 +68,23 @@ function firstTurn(task: Task, binary: string): Step[] {
 /**
  * Answers what the agent asks as a user would: allows every call but an `rm`, picks Blue.
  * Before it allows `find_in_team_chat`, the user lowers the agent's Seti control to Self, which
- * that tool exceeds.
+ * that tool exceeds. The answer is given while a call waits for its permission, when Codex has
+ * no model response in flight, so it joins the turn with that call's result: a steer that lands
+ * mid-response makes Codex drop the response, and with it the scripted model's next call.
  */
 async function answerWaits(task: Task): Promise<void> {
-  for (const request of await permissionRequests.pending(task.id)) {
+  const pending = await permissionRequests.pending(task.id)
+  const open = pending.length === 0 ? [] : await questions.openList(task.id)
+  if (open.length > 0) {
+    const items = open.map((question) => ({ action: 'answer', id: question.id, selected: ['Blue'] }))
+    await answerQuestions(answerQuestionsInput.parse({ items }))
+  }
+  for (const request of pending) {
     if (request.tool_name.includes('find_in_team_chat')) {
       await sql`UPDATE task SET seti_level = 'self' WHERE id = ${task.id}`
     }
     const decision = request.summary.startsWith('rm ') ? 'deny' : 'allow'
     await answerPermission(task, request.id, { decision })
-  }
-  const open = await questions.openList(task.id)
-  if (open.length > 0) {
-    const items = open.map((question) => ({ action: 'answer', id: question.id, selected: ['Blue'] }))
-    await answerQuestions(answerQuestionsInput.parse({ items }))
   }
 }
 

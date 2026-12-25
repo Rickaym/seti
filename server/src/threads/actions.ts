@@ -4,6 +4,7 @@ import { audit } from '../audit.js'
 import { webhooks } from '../channels/service.js'
 import { now } from '../db.js'
 import { refuseAgent } from '../ea-guard.js'
+import { mailThreading } from '../gmail/readiness.js'
 import { HttpError } from '../http.js'
 import { threadReaders } from '../store/thread-readers.js'
 import { channelThreads } from '../store/thread-replies.js'
@@ -44,7 +45,14 @@ export async function setWebhookThreads(
 export async function mailReplies(at = now()): Promise<MailReplies> {
   const { enabled, read_at, ran_at, error } = await threadReaders.get('gmail')
   const quiet = ran_at === null || Date.parse(at) - Date.parse(ran_at) > MAIL_STALE_MINUTES * 60_000
-  return { on: enabled, signed_in: gmailLogin() !== undefined, read_at, error, stale: enabled && quiet }
+  return {
+    on: enabled,
+    signed_in: gmailLogin() !== undefined,
+    read_at,
+    error,
+    stale: enabled && quiet,
+    threaded: mailThreading(),
+  }
 }
 
 /** Turns reading replies in followed Gmail threads on or off; only the user does (THR-12). */

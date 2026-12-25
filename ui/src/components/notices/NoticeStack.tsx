@@ -1,17 +1,20 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { LeavingList } from '@/components/motion/Leaving'
 import { NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { NoticeEntry } from '@/components/notices/NoticeEntry'
 import { PhoneNotices } from '@/components/notices/PhoneNotices'
 import { Button } from '@/components/ui/button'
 import { useNeedsYou } from '@/hooks/useNeedsYou'
-import { needsYouItem } from '@/lib/notice-stack'
+import { needsYouItem, type StackItem } from '@/lib/notice-stack'
 import { NOTICES_SHOWN } from '@/lib/request-notices'
 import type { Route } from '@/lib/route'
 import { Z_NOTICES } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
 import { useNoticeEntries } from './use-notice-entries'
 import { usePause, useStack } from './use-stack'
+
+const keyOf = (entry: StackItem) => entry.key
 
 interface ViewProps {
   route: Route
@@ -59,7 +62,8 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
         'pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 transition-[bottom] duration-150 motion-reduce:transition-none',
         // Only a stack too tall for its room scrolls, since a scrolling box cuts its cards' shadows.
         tall && 'overflow-y-auto',
-        visible.length === 0 && 'hidden',
+        // A card on its way out still draws, so the stack hides only once nothing is in it.
+        'empty:hidden',
       )}
       style={{ bottom: spot.bottom, right: spot.right, maxHeight: spot.maxHeight, zIndex: Z_NOTICES }}
       {...pause}
@@ -74,9 +78,9 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
           +{hidden.length} more
         </Button>
       )}
-      {visible.map((entry) => (
-        <NoticeEntry key={entry.key} entry={entry} layout={layout} entries={entries} />
-      ))}
+      <LeavingList items={visible} keyOf={keyOf}>
+        {(entry) => <NoticeEntry entry={entry} layout={layout} entries={entries} />}
+      </LeavingList>
     </div>
   )
 }

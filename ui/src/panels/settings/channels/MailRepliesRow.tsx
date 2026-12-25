@@ -1,4 +1,4 @@
-import { MAIL_STALE_MINUTES, type MailReplies } from '@seti/shared'
+import { MAIL_STALE_MINUTES, type MailReplies, type MailThreading } from '@seti/shared'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -6,6 +6,7 @@ import { Switch } from '@/components/ui/switch'
 import { relativeTime } from '@/lib/time'
 import { toast } from '@/lib/toast'
 import { SettingRow } from '../layout'
+import { ThreadedRepliesLine } from './ThreadedRepliesLine'
 
 /** When Seti last read, whether it still checks, and why its last read failed; only while on. */
 function ReadState({ mail }: { mail: MailReplies }) {
@@ -24,7 +25,7 @@ function ReadState({ mail }: { mail: MailReplies }) {
   )
 }
 
-function Summary({ mail }: { mail: MailReplies }) {
+function Summary({ mail, onChecked }: { mail: MailReplies; onChecked: (next: MailThreading) => void }) {
   return (
     <>
       After an agent sends or replies in Gmail, Seti reads new mail in that thread every few minutes with your Gmail
@@ -36,6 +37,7 @@ function Summary({ mail }: { mail: MailReplies }) {
         </span>
       )}
       {mail.on && mail.signed_in && <ReadState mail={mail} />}
+      <ThreadedRepliesLine threaded={mail.threaded} onChecked={onChecked} />
     </>
   )
 }
@@ -72,8 +74,11 @@ export function MailRepliesRow() {
       setBusy(false)
     }
   }
+  const checked = (threaded: MailThreading) => {
+    setMail((current) => (current === null ? current : { ...current, threaded }))
+  }
   return (
-    <SettingRow label="Gmail" stack description={<Summary mail={mail} />}>
+    <SettingRow label="Gmail" stack description={<Summary mail={mail} onChecked={checked} />}>
       <Hint text="New mail in Gmail threads agents sent in reaches those agents">
         <span className="flex min-h-11 items-center gap-2 text-xs">
           <Switch aria-label="Mail replies" checked={mail.on} disabled={busy} onCheckedChange={(on) => void set(on)} />
