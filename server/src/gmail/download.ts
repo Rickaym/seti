@@ -1,34 +1,21 @@
-import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
-import { MAIL_SEND_REASONS, secretNameProblem } from '@seti/shared'
-import { agentPaths, type AgentRef } from '../agent-paths.js'
+import { createHash } from 'node:crypto'
+import { MAIL_SEND_REASONS } from '@seti/shared'
+import type { AgentRef } from '../agent-paths.js'
 import { HttpError } from '../http.js'
 import type { Fetch, McpTokens } from '../mcp-oauth.js'
 import { GMAIL_HOST } from '../messaging/profiles.js'
 import { mcpTokens } from '../sandbox-mcp.js'
-import { moveInto } from '../workspace/files.js'
+import { publishDownload, safeName } from '../workspace/download.js'
 import { encodedPart, MailFailure, readPayload } from './message.js'
 import { contentId, isAttachment, type GmailPart } from './parts.js'
 
 const MAX_BYTES = 25 * 1024 * 1024
 const FILE_TYPE = /^[a-z0-9][\w!#$&^.+-]{0,126}\/[a-z0-9][\w!#$&^.+-]{0,126}$/
-const FOLDERS = ['Downloads', 'Gmail']
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
 interface Access {
   tokens: Pick<McpTokens, 'logins' | 'tokenFor'>
   fetcher: Fetch
-}
-
-function safeName(raw: string) {
-  const leaf = path.win32
-    .basename(raw)
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{M}\p{N} ()_.-]/gu, '_')
-    .trim()
-  const name = leaf.replace(/^[. ]+/, '')
-  return name === '' || Buffer.byteLength(name) > 220 || secretNameProblem(name) !== null ? 'attachment.bin' : name
 }
 
 function attachments(root: GmailPart) {
@@ -117,68 +104,6 @@ export async function listGmailAttachments(
   return entries.map((entry) => entry.info)
 }
 
-/** Pin each actual directory for the whole operation, rejecting links even between mkdir and open. */
-async function inFolder<T>(
-  dir: string,
-  remaining: readonly string[],
-  write: (folder: string) => Promise<T>,
-): Promise<T> {
-  const fd = fs.openSync(dir, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW)
-  try {
-    const pinned = `/proc/self/fd/${String(fd)}`
-    const [name, ...rest] = remaining
-    if (name === undefined) {
-      return await write(pinned)
-    }
-    const child = path.join(pinned, name)
-    try {
-      fs.mkdirSync(child, { mode: 0o700 })
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw e
-      }
-    }
-    return await inFolder(child, rest, write)
-  } finally {
-    fs.closeSync(fd)
-  }
-}
-
-async function publish(task: AgentRef, name: string, bytes: Buffer, authorize: () => Promise<void>) {
-  const root = agentPaths(task).files
-  try {
-    return await inFolder(root, FOLDERS, async (dir) => {
-      const temp = path.join(dir, `.${randomUUID()}.tmp`)
-      const file = await fs.promises.open(temp, 'wx', 0o600)
-      try {
-        await file.writeFile(bytes)
-        await authorize()
-        const actual = fs.fstatSync(file.fd)
-        const staged = fs.lstatSync(temp)
-        if (
-          actual.ino !== staged.ino ||
-          actual.dev !== staged.dev ||
-          fs.realpathSync(dir) !== path.join(fs.realpathSync(root), ...FOLDERS)
-        ) {
-          throw new HttpError(409, 'The download destination changed.')
-        }
-        return moveInto(dir, name, temp)
-      } finally {
-        try {
-          await file.close()
-        } finally {
-          fs.rmSync(temp, { force: true })
-        }
-      }
-    })
-  } catch (e) {
-    if (e instanceof HttpError) {
-      throw e
-    }
-    throw new HttpError(409, 'Cannot save into Downloads/Gmail. Check the workspace folders and available space.')
-  }
-}
-
 export async function saveGmailAttachment(
   task: AgentRef,
   { server, messageId, id }: { server: string; messageId: string; id: string },
@@ -204,9 +129,9 @@ export async function saveGmailAttachment(
   }
   await recheck()
   verifyLogin()
-  const name = await publish(task, info.name, bytes, async () => {
+  const file = await publishDownload(task, { provider: 'Gmail', name: info.name }, bytes, async () => {
     await recheck()
     verifyLogin()
   })
-  return { path: path.join(...FOLDERS, name), name, type: info.type, size: info.size, sha256: sha256(bytes) }
+  return { ...file, type: info.type }
 }

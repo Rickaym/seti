@@ -2,6 +2,7 @@ import { clip, isRecord, withoutHidden } from '@seti/shared'
 import { jsonOf } from '../gmail/http.js'
 import { HttpError } from '../http.js'
 import { isConversation, isSlackTs } from '../sources/refs.js'
+import { attachedFiles, fetchFile, type SlackFile } from './files.js'
 
 const MAX_BYTES = 512 * 1024
 const PAGE = 15
@@ -28,25 +29,37 @@ function failure(error: unknown) {
   }
 }
 
-function message(item: unknown, channel: string, parent: string, token: string) {
+interface Thread {
+  channel: string
+  ts: string
+}
+function message(item: unknown, { channel, ts: parent }: Thread, token: string, files?: SlackFile[]) {
   if (!isRecord(item) || !isSlackTs(item.ts) || (item.channel !== undefined && item.channel !== channel)) {
     throw invalid()
   }
-  if (item.ts !== parent && item.thread_ts !== parent) {
+  if ((item.ts !== parent || item.thread_ts !== undefined) && item.thread_ts !== parent) {
     throw invalid()
   }
+  const attached = files ? attachedFiles(item.files, token) : []
+  files?.push(...attached)
   const who = item.user ?? item.bot_id
   const author = typeof who === 'string' && /^[A-Z0-9]{1,32}$/.test(who) ? who : null
   const text = typeof item.text === 'string' ? withoutHidden(item.text).text.replaceAll(token, '[redacted]') : ''
-  return { ts: item.ts, author, text: clip(text, MAX_TEXT), truncated: text.length > MAX_TEXT }
+  return {
+    ts: item.ts,
+    author,
+    text: clip(text, MAX_TEXT),
+    truncated: text.length > MAX_TEXT,
+    ...(attached.length > 0 ? { files: attached.map(({ id, name, size }) => ({ id, name, size })) } : {}),
+  }
 }
 
 function nextPage(meta: unknown) {
   return isRecord(meta) && typeof meta.next_cursor === 'string' && meta.next_cursor !== ''
 }
 
-/** Read one page only. Never return credentials, response headers, attachments or raw errors. */
-export async function readSlackThread(channel: string, ts: string, token: string, fetcher: typeof fetch = fetch) {
+/** Read one page only. Keep authenticated download URLs private to the host. */
+async function thread({ channel, ts }: Thread, token: string, fetcher: typeof fetch, files?: SlackFile[]) {
   if (!isConversation(channel) || channel.length > 21 || !isSlackTs(ts)) {
     throw new HttpError(400, 'Use a Slack channel ID and a parent timestamp.')
   }
@@ -69,7 +82,7 @@ export async function readSlackThread(channel: string, ts: string, token: string
   if (!Array.isArray(body.messages) || body.messages.length === 0) {
     throw invalid()
   }
-  const messages = body.messages.slice(0, PAGE).map((item: unknown) => message(item, channel, ts, token))
+  const messages = body.messages.slice(0, PAGE).map((item: unknown) => message(item, { channel, ts }, token, files))
   if (messages[0]?.ts !== ts) {
     throw invalid()
   }
@@ -79,4 +92,32 @@ export async function readSlackThread(channel: string, ts: string, token: string
     messages,
     more: body.has_more === true || body.messages.length > PAGE || nextPage(body.response_metadata),
   }
+}
+
+export async function readSlackThread(
+  { channel, ts }: Thread,
+  token: string,
+  fetcher: typeof fetch = fetch,
+  files = false,
+) {
+  return thread({ channel, ts }, token, fetcher, files ? [] : undefined)
+}
+
+/** Re-read the exact parent and its replies. A file ID alone never grants access. */
+export async function downloadSlackFile(
+  { channel, ts, id }: Thread & { id: string },
+  token: string,
+  authorize: () => Promise<void>,
+  fetcher: typeof fetch = fetch,
+) {
+  const files: SlackFile[] = []
+  await thread({ channel, ts }, token, fetcher, files)
+  const file = files.find((one) => one.id === id)
+  if (!file) {
+    throw new HttpError(404, 'Choose a downloadable file listed in this Slack thread.')
+  }
+  await authorize()
+  const bytes = await fetchFile(file, token, fetcher)
+  await authorize()
+  return { name: file.name, bytes }
 }

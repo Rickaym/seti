@@ -94,7 +94,14 @@ const isAttachmentTool = (entry: SetiTool) => entry.name.startsWith('mod_gmail-a
 async function visibleTools(task: Task, tools: readonly SetiTool[]) {
   const hideGmail = tools.some(isAttachmentTool) && (await attachmentServers(task.id)).length === 0
   const hideSlack = tools.some(isSlackTool) && !(await canReadSlack(task.id))
-  return tools.filter((entry) => !(hideGmail && isAttachmentTool(entry)) && !(hideSlack && isSlackTool(entry)))
+  const save = 'mod_native-slack_save'
+  const hideSave = !hideSlack && tools.some((entry) => entry.name === save) && !(await canReadSlack(task.id, true))
+  return tools.filter(
+    (entry) =>
+      !(hideGmail && isAttachmentTool(entry)) &&
+      !(hideSlack && isSlackTool(entry)) &&
+      !(hideSave && entry.name === save),
+  )
 }
 
 export async function sessionTools(task: Task): Promise<readonly SetiTool[]> {

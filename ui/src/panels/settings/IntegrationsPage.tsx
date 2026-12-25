@@ -17,7 +17,7 @@ import { useConnectors } from '@/panels/capabilities/useConnectors'
 import { NEXT_SESSION_NOTE, usePluginAction } from '@/panels/capabilities/usePluginAction'
 import { usePlugins } from '@/panels/capabilities/usePlugins'
 import { useMcpSelection } from '@/panels/mcp/selection'
-import { WhatsAppBridge } from './WhatsAppBridge'
+import { WhatsAppBridge, WhatsAppSetup } from './WhatsAppBridge'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 import { ModToggle } from './mods/ModRow'
 import { useModChange } from './mods/use-mod-change'
@@ -37,7 +37,7 @@ const services = {
   whatsapp: {
     title: 'WhatsApp',
     icon: MessageCircle,
-    setup: 'Start the local WhatsApp bridge, add its MCP command and enable Host. Then link your phone here.',
+    setup: 'Connect an existing local bridge to link your phone here.',
   },
 }
 const bridge: McpConnector = {
@@ -55,7 +55,7 @@ const bridge: McpConnector = {
   oauth: null,
   plugin: null,
   homepage: null,
-  note: 'Use a command or argument containing whatsapp. To link from Seti, the host MCP configuration needs WHATSAPP_API_URL with an explicit loopback port and /api path, and WHATSAPP_BRIDGE_TOKEN.',
+  note: 'Use a trusted stdio command or argument containing whatsapp. Keep the token out of this form. Environment values can appear in the CLI process list. See Bridge setup in Integrations.',
 }
 
 function IntegrationMod({ gmail }: { gmail: boolean }) {
@@ -72,7 +72,7 @@ function IntegrationMod({ gmail }: { gmail: boolean }) {
   return (
     <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
       <div>
-        <SettingsLink page="mods" detail={mod.id}>
+        <SettingsLink page="mods" detail={gmail ? mod.id : `${mod.id}/settings`}>
           {gmail ? 'Gmail attachments' : 'Slack threads'}
         </SettingsLink>
         {gmail ? (
@@ -82,8 +82,8 @@ function IntegrationMod({ gmail }: { gmail: boolean }) {
           </p>
         ) : (
           <p className="mt-1 text-muted-foreground">
-            Read threads in selected channels without the plugin. Add a dedicated Slack token in{' '}
-            <SettingsLink page="connections">Connections</SettingsLink>, then choose agents and channels in the mod.
+            Read threads without the plugin. Open Slack threads to add a token, select agents and paste channel links.
+            File downloads are optional.
           </p>
         )}
       </div>
@@ -237,16 +237,7 @@ function Service({ status, connector }: { status: IntegrationStatus; connector: 
         ) : (
           <IntegrationMod gmail={provider === 'gmail'} />
         )}
-        {provider === 'whatsapp' && !existing && (
-          <a
-            className="relative mt-2 inline-flex min-h-11 items-center text-primary underline underline-offset-2"
-            href="https://github.com/verygoodplugins/whatsapp-mcp"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Unofficial bridge setup guide
-          </a>
-        )}
+        {provider === 'whatsapp' && <WhatsAppSetup />}
         {existing && <ReplyStatus status={status} />}
       </div>
     </SettingsCard>

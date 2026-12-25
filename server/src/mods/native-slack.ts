@@ -7,15 +7,19 @@ import { connectionValue } from '../connection-values.js'
 import { sql, tasks } from '../db.js'
 import { HttpError } from '../http.js'
 import { scrubRelayedResult } from '../output-scrub-task.js'
-import { readSlackThread } from '../slack/web-thread.js'
+import { fileId } from '../slack/files.js'
+import { downloadSlackFile, readSlackThread } from '../slack/web-thread.js'
 import { isConversation, isSlackTs } from '../sources/refs.js'
 import { connectionRows, type ConnectionRow } from '../store/connections.js'
+import { publishDownload } from '../workspace/download.js'
 import { modCommands } from './points.js'
 
-const key = `${manifest.id}.read`
+type Action = 'read' | 'save'
+const key = (action: Action) => `${manifest.id}.${action}`
 const busy = new Set<string>()
 const channelId = z.string().max(21).refine(isConversation)
 const argsSchema = z.strictObject({ task: z.string(), channel: channelId, ts: z.string().refine(isSlackTs) })
+const saveSchema = argsSchema.extend({ file: z.string().regex(fileId) })
 const forbidden = () =>
   new HttpError(403, 'This agent needs a Slack connection and an explicit channel grant in Settings, Mods.')
 
@@ -23,6 +27,7 @@ interface Binding {
   id: string
   grants: unknown
   revision: string
+  files: boolean
 }
 
 function matches({ grants, id, revision }: Binding, task: string, channel?: string) {
@@ -57,7 +62,9 @@ function slackKey(row: ConnectionRow) {
 /** Switching connections or rotating a secret requires a fresh channel grant. */
 async function binding() {
   const [settings] = await sql<Binding[]>`
-    SELECT c.id, g.value AS grants, s.updated_at AS revision FROM mod_settings m
+    SELECT c.id, g.value AS grants, s.updated_at AS revision,
+      COALESCE(f.value = 'true'::jsonb, false) AS files FROM mod_settings m
+      LEFT JOIN mod_settings f ON f.mod_id = m.mod_id AND f.key = 'files'
       JOIN mod_settings g ON g.mod_id = m.mod_id AND g.key = 'grants'
       JOIN connection c ON c.id = (m.value #>> '{}')
       JOIN connection_secret cs ON cs.connection_id = c.id AND cs.slot = 'value'
@@ -79,24 +86,30 @@ async function grant(task: string, channel?: string) {
   if (agent?.archived_at !== null || agent.seti_control === 'off' || !row || !slackKey(row)) {
     return undefined
   }
-  return { ...row, revision: settings.revision }
+  return { ...row, revision: settings.revision, root: agent.root, files: settings.files }
 }
 
-export async function canReadSlack(taskId: string) {
-  return modCommands.get(key) !== undefined && (await grant(taskId)) !== undefined
+export async function canReadSlack(taskId: string, files = false) {
+  if (!modCommands.get(key(files ? 'save' : 'read'))) {
+    return false
+  }
+  const row = await grant(taskId)
+  return row !== undefined && (!files || row.files)
 }
 
-async function read({ caller, args }: ModCommandCall) {
-  const { task, channel, ts } = argsSchema.parse(args)
-  const active = modCommands.get(key)
+async function run(action: Action, { caller, args }: ModCommandCall) {
+  const started = Date.now()
+  const target = action === 'save' ? saveSchema.parse(args) : argsSchema.parse(args)
+  const { task, channel, ts } = target
+  const active = modCommands.get(key(action))
   if (caller.source !== 'agent' || caller.agent !== task || !active) {
     throw forbidden()
   }
   const row = await grant(task, channel)
-  if (!row) {
+  if (!row || (action === 'save' && !row.files)) {
     throw forbidden()
   }
-  if (busy.has(row.id)) {
+  if (busy.has(row.id) || busy.size >= 2) {
     throw new HttpError(429, 'A Slack read is in progress. Try again shortly.')
   }
   busy.add(row.id)
@@ -107,7 +120,10 @@ async function read({ caller, args }: ModCommandCall) {
         next?.id !== row.id ||
         next.revision !== row.revision ||
         next.updated_at !== row.updated_at ||
-        modCommands.get(key) !== active
+        next.files !== row.files ||
+        next.root !== row.root ||
+        Date.now() - started > 55_000 ||
+        modCommands.get(key(action)) !== active
       ) {
         throw forbidden()
       }
@@ -117,7 +133,16 @@ async function read({ caller, args }: ModCommandCall) {
       throw new HttpError(409, 'Set a Slack bot or user token in Connections.')
     }
     await current()
-    const result = await readSlackThread(channel, ts, token)
+    if ('file' in target && typeof target.file === 'string') {
+      const file = await downloadSlackFile({ channel, ts, id: target.file }, token, current)
+      return await publishDownload(
+        { id: task, root: row.root },
+        { provider: 'Slack', name: file.name },
+        file.bytes,
+        current,
+      )
+    }
+    const result = await readSlackThread({ channel, ts }, token, fetch, row.files)
     const clean = await scrubRelayedResult(task, result)
     await current()
     await audit.record({
@@ -137,6 +162,7 @@ async function read({ caller, args }: ModCommandCall) {
 export const nativeSlack: ModDefinition = {
   manifest,
   server(api) {
-    api.registerCommand('read', read)
+    api.registerCommand('read', async (call) => run('read', call))
+    api.registerCommand('save', async (call) => run('save', call))
   },
 }

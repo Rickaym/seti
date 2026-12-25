@@ -170,3 +170,54 @@ export function WhatsAppBridge({ name }: { name: string }) {
     </div>
   )
 }
+
+export function WhatsAppSetup() {
+  return (
+    <details className="mt-1 wrap-anywhere">
+      <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Bridge setup</summary>
+      <ol className="list-decimal space-y-3 pl-5 text-muted-foreground">
+        <li>
+          Start the{' '}
+          <a
+            className="text-primary underline underline-offset-2"
+            href="https://github.com/verygoodplugins/whatsapp-mcp"
+            target="_blank"
+            rel="noreferrer"
+          >
+            unofficial WhatsApp bridge
+          </a>{' '}
+          on the Seti host. Verify its local port and require bearer authentication.
+        </li>
+        <li>
+          If missing, add the trusted stdio MCP command with <code>whatsapp</code> in its command or arguments. User
+          servers are shared by default. In MCP servers, turn off default access and remove agent grants before adding
+          credentials.
+        </li>
+        <li>
+          On the host, privately edit the user config (usually <code>~/.claude.json</code>). Only proceed if you trust
+          everyone with access to this file, including unsandboxed agents. Under <code>mcpServers</code>, find this
+          server and set two strings in its <code>env</code> object.
+          <dl className="mt-2 space-y-2 rounded-md border border-border p-3">
+            <div>
+              <dt className="font-mono text-foreground">WHATSAPP_API_URL</dt>
+              <dd>
+                Use <code>http://127.0.0.1:8080/api</code> with your verified loopback port.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono text-foreground">WHATSAPP_BRIDGE_TOKEN</dt>
+              <dd>
+                Use the bridge token alone, without the Bearer prefix. Check the bridge's private
+                <code> .bridge-token</code> file if it generated one. Keep it out of chat and CLI arguments.
+              </dd>
+            </div>
+          </dl>
+        </li>
+        <li>
+          Return here and confirm Host again if the configuration changed. Choose Link or reconnect, then Check
+          connection. Once connected, grant access only to the agents you choose.
+        </li>
+      </ol>
+    </details>
+  )
+}

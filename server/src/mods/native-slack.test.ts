@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { connectionCreateInput } from '@seti/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 import { asAgent } from '../access.js'
+import { agentPaths } from '../agent-paths.js'
 import {
   createConnection,
   deleteConnection,
@@ -48,7 +51,7 @@ async function setup(host = 'slack.com') {
 
 afterEach(async () => {
   vi.restoreAllMocks()
-  await changeMod(mod, { enabled: false, settings: { connection: '', grants: '' } })
+  await changeMod(mod, { enabled: false, settings: { connection: '', grants: '', files: false } })
 })
 
 it('only the user can enable Slack thread reads and grant channels', async () => {
@@ -77,7 +80,7 @@ it('checks discovery, exact agent and channel grants, revocation during a read a
   expect((await callSetiTool(entry, id, { ...args, channel: 'C9876543210' })).isError).toBe(true)
   expect(read).not.toHaveBeenCalled()
   expect((await callSetiTool(entry, id, args)).content[0]?.text).toContain('"messages"')
-  expect(read).toHaveBeenCalledWith(args.channel, args.ts, token)
+  expect(read).toHaveBeenCalledWith(args, token, fetch, false)
   let resolve!: () => void
   const promise = new Promise<void>((done) => {
     resolve = done
@@ -119,5 +122,62 @@ it('requires dedicated access and fresh grants after a token rotation', async ()
     expect(await canReadSlack(id)).toBe(true)
   } finally {
     await deleteConnection(connection)
+  }
+})
+
+it('requires separate file access, saves in the calling workspace and checks token rotation before publishing', async () => {
+  const connection = await setup()
+  const save = async () => {
+    const { full, lean } = await setiToolSets(agent)
+    const name = 'mod_native-slack_save'
+    const saveEntry = full.find((entry) => entry.name === name)
+    expect(lean.filter((entry) => entry.name === name)).toHaveLength(saveEntry ? 1 : 0)
+    return saveEntry
+  }
+  const root = agentPaths(agent).files
+  const folder = path.join(root, 'Downloads', 'Slack')
+  const download = vi
+    .spyOn(slack, 'downloadSlackFile')
+    .mockResolvedValue({ name: '../../safe.txt', bytes: Buffer.from('data') })
+  const input = { ...args, file: 'F1234567890' }
+  try {
+    fs.mkdirSync(root, { recursive: true })
+    expect(await save()).toBeUndefined()
+    await changeMod(mod, { settings: { files: true } })
+    const entry = (await save()) ?? expect.fail()
+    expect(entry.input).not.toHaveProperty('task')
+    expect((await callSetiTool(entry, id, { ...input, channel: 'C9876543210' })).isError).toBe(true)
+    expect((await callSetiTool(entry, id, { ...input, file: 'https://example.com' })).isError).toBe(true)
+    expect(download).not.toHaveBeenCalled()
+    expect((await callSetiTool(entry, id, input)).content[0]?.text).toContain('Downloads/Slack/safe.txt')
+    expect(fs.readFileSync(path.join(folder, 'safe.txt'), 'utf8')).toBe('data')
+    await changeMod(mod, { settings: { files: false } })
+    expect(await save()).toBeUndefined()
+    expect((await callSetiTool(entry, id, input)).isError).toBe(true)
+    expect(download).toHaveBeenCalledTimes(1)
+    await changeMod(mod, { settings: { files: true } })
+    let release!: () => void
+    const pause = new Promise<void>((done) => {
+      release = done
+    })
+    download.mockImplementationOnce(async () => {
+      await pause
+      return { name: 'other.txt', bytes: Buffer.from('test') }
+    })
+    const pending = callSetiTool(entry, id, input)
+    try {
+      await vi.waitFor(() => {
+        expect(download).toHaveBeenCalledTimes(2)
+      })
+      await setConnectionValue(connection, 'value', `${token}2`)
+      await changeMod(mod, { settings: { grants: await stamped(connection) } })
+    } finally {
+      release()
+    }
+    expect((await pending).isError).toBe(true)
+    expect(fs.readdirSync(folder)).toEqual(['safe.txt'])
+  } finally {
+    await deleteConnection(connection)
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })

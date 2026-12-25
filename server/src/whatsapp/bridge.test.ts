@@ -52,12 +52,32 @@ describe('bridge connection controls', () => {
       'http://localhost:9001/api?target=x',
     ]) {
       entry.env.WHATSAPP_API_URL = url
-      expect((await api('POST', check)).status).toBe(409)
+      const response = await api('POST', check)
+      expect(response.status).toBe(409)
+      const error = await response.text()
+      expect(error).toContain('WHATSAPP_API_URL')
+      expect(error).not.toContain(token)
     }
     entry.env.WHATSAPP_API_URL = 'http://127.0.0.1:9001/api'
-    entry.env.WHATSAPP_BRIDGE_TOKEN = ''
-    expect((await api('POST', retry)).status).toBe(409)
+    for (const invalid of ['', 'short', 'x'.repeat(1025), `Bearer ${token}`]) {
+      entry.env.WHATSAPP_BRIDGE_TOKEN = invalid
+      const response = await api('POST', retry)
+      expect(response.status).toBe(409)
+      const error = await response.text()
+      expect(error).toContain('WHATSAPP_BRIDGE_TOKEN')
+      expect(error).not.toContain(token)
+    }
     expect(request).not.toHaveBeenCalled()
+  })
+  it('distinguishes rejected credentials without echoing the bridge response', async () => {
+    const { request, pin } = setup()
+    await pin()
+    request.mockResolvedValueOnce(new Response(token, { status: 401 }))
+    const response = await api('POST', check)
+    expect(response.status).toBe(502)
+    const error = await response.text()
+    expect(error).toContain('rejected authentication')
+    expect(error).not.toContain(token)
   })
   it('returns a fresh linking code only while pairing and never returns bridge diagnostics', async () => {
     const { request, pin } = setup()

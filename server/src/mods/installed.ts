@@ -38,6 +38,10 @@ export async function pinProblem(modId: string, hash: string): Promise<string | 
     }
     reason = issue
   }
+  return recordRefusal(modId, hash, reason)
+}
+
+async function recordRefusal(modId: string, hash: string, reason: string) {
   await modLogs.system(modId, `Seti kept it off: ${reason.toLowerCase()}`, 'error')
   await audit.record({
     actor: 'system',
@@ -53,6 +57,12 @@ export async function pinProblem(modId: string, hash: string): Promise<string | 
 export async function installedMod(row: ModInstallRow): Promise<InstalledMod | null> {
   const version = await modVersions.get(row.mod_id, row.current_hash)
   if (version === undefined) {
+    return null
+  }
+  // The host picks its registration ID before pinProblem, so verify this snapshot before adoption.
+  const reason = packageHash(version.files) === row.current_hash ? await storedSignatureProblem(version) : FILES_CHANGED
+  if (reason !== null) {
+    await recordRefusal(row.mod_id, row.current_hash, reason)
     return null
   }
   const { capabilities } = await storedGrants(row.mod_id)

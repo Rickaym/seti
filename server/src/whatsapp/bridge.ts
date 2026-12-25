@@ -21,10 +21,16 @@ async function target(name: string) {
   }
   const { WHATSAPP_API_URL: base, WHATSAPP_BRIDGE_TOKEN: token } = entry.env
   const match = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):([1-9]\d{0,4})\/api\/?$/u.exec(base ?? '')
-  if (!match || Number(match[2]) > 65535 || token === undefined || !/^\S{16,1024}$/u.test(token)) {
+  if (!match || Number(match[2]) > 65535) {
     throw new HttpError(
       409,
-      'Set WHATSAPP_API_URL to the local bridge URL with an explicit port and /api path, and WHATSAPP_BRIDGE_TOKEN to its bearer token in the host MCP configuration.',
+      'Check WHATSAPP_API_URL in the host MCP environment. Use http://127.0.0.1:8080/api with your bridge port.',
+    )
+  }
+  if (token === undefined || !/^\S{16,1024}$/u.test(token)) {
+    throw new HttpError(
+      409,
+      'Check WHATSAPP_BRIDGE_TOKEN in the host MCP environment. Use 16 to 1024 characters without spaces or a Bearer prefix.',
     )
   }
   const host = match[1] === '[::1]' ? '[::1]' : '127.0.0.1'
