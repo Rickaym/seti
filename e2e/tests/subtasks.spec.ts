@@ -4,7 +4,8 @@ import { agentHeader, pickMore } from './support/calm-header.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { agentList } from './support/frame.js'
-import { FANOUT, SEEDS, fetchFresh, seedTask } from './support/subtasks.js'
+import { expectHint } from './support/hint.js'
+import { FANOUT, SEEDS, fetchFresh, seedTask, streamRunning } from './support/subtasks.js'
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 const rowOf = (page: Page, id: string) => agentList(page).locator(`[data-task-id="${id}"] [data-row-nav]`)
@@ -93,23 +94,46 @@ test.describe('subtasks', () => {
     await expect(pane.getByText('All three checks are back')).toBeVisible()
     const cards = pane.getByTestId('subtask-card')
     await expect(cards).toHaveCount(3)
-    await expect(cards.nth(0)).toContainText('done')
-    await expect(cards.nth(0)).toContainText('Check dashboard CI')
-    await expect(cards.nth(0)).toContainText('general-purpose | background')
-    await expect(cards.nth(0).getByTestId('subtask-progress')).toHaveText('Dashboard CI')
-    await expect(cards.nth(2)).toContainText('failed')
+    const dashboard = cards.nth(0)
+    await expect(dashboard.getByRole('img', { name: 'done' })).toBeVisible()
+    await expect(dashboard).toContainText('Check dashboard CI')
+    await expect(dashboard).not.toContainText('general-purpose')
+    await expect(dashboard.getByTestId('subtask-row')).toHaveAttribute(
+      'aria-description',
+      'general-purpose | background',
+    )
+    await expect(dashboard.getByTestId('subtask-summary')).toHaveText('Dashboard CI')
+    await expect(cards.nth(2).getByRole('img', { name: 'failed' })).toBeVisible()
     await expect(pane.getByText(FANOUT.subagentCommand)).toHaveCount(0)
     await expect(pane.getByText(FANOUT.nestedCommand)).toHaveCount(0)
+    await expect(pane.getByText('Agent call and report')).toHaveCount(0)
 
     const review = cards.nth(1)
-    await review.getByText('Agent call and report').click()
+    const unfold = review.getByRole('button', { name: 'Show call and report' })
+    await expect(unfold).toHaveAttribute('aria-expanded', 'false')
+    await unfold.click()
+    await expect(review.getByRole('button', { name: 'Hide call and report' })).toHaveAttribute('aria-expanded', 'true')
     await expect(review.locator('pre', { hasText: FANOUT.agentReport })).toBeVisible()
     await expect(review.getByText('Seeded prompt: Review agent changes.')).toBeVisible()
 
-    const dashboard = cards.nth(0)
-    await dashboard.getByText('Agent call and report').click()
-    await dashboard.getByRole('button', { name: 'Report' }).click()
+    await dashboard.getByRole('button', { name: 'Show call and report' }).click()
+    await dashboard.getByRole('button', { name: 'Report', exact: true }).click()
     await expect(dashboard.getByTestId('subtask-report')).toContainText('All 14 checks pass on #42')
+  })
+
+  test('keeps a running subagent card to one line with no stats', async ({ page, request }) => {
+    const id = await seedTask(unique('Fan out running'), paths.checkout, SEEDS.fanOut())
+    await streamRunning(page, request, id, FANOUT.dashboard.id)
+    await page.goto(`/#agents/${id}`)
+    const card = transcript(page).getByTestId('subtask-card').nth(0)
+    await expect(card.getByRole('img', { name: 'running' })).toBeVisible()
+    await expect(card.getByTestId('subtask-summary')).toHaveCount(0)
+    await expect(card).not.toContainText(/running|tool uses|tokens|last:/)
+    await expectHint(page, card.locator('[data-subtask-status]'), 'running')
+    const open = card.getByRole('button', { name: `Open subagent ${FANOUT.dashboard.description}` })
+    await expect(open).toHaveText('')
+    expect((await card.boundingBox())?.height).toBeLessThanOrEqual(40)
+    expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
   })
 
   test('opens a subtask as its own read-only view', async ({ page }) => {

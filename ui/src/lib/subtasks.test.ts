@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   applyBriefChanges,
   mergeBriefs,
-  progressLine,
   runningBadge,
   subagentsLabel,
   subtaskCounts,
@@ -94,22 +93,14 @@ describe('applyBriefChanges', () => {
   })
 })
 
-describe('progress and elapsed', () => {
-  it('describes a running subtask by its last tool and totals', () => {
-    const running = brief('r', {
-      status: 'running',
-      ended_at: null,
-      progress: { description: 'r', last_tool: 'Bash', summary: null },
-      usage: { total_tokens: 48_200, tool_uses: 12, duration_ms: 1 },
-    })
-    expect(progressLine(running)).toBe('last: Bash | 12 tool uses | 48.2k tokens')
+describe('subtaskElapsed', () => {
+  it('counts a running subtask up to now', () => {
+    const running = brief('r', { status: 'running', ended_at: null })
     expect(subtaskElapsed(running, Date.parse('2026-09-27T10:01:05.000Z'))).toBe('1m 05s')
   })
 
-  it('shows the summary and run time of an ended subtask', () => {
-    const done = brief('d', { summary: 'All green.' })
-    expect(progressLine(done)).toBe('All green.')
-    expect(subtaskElapsed(done, 0)).toBe('2m 05s')
+  it('shows the run time of an ended subtask, none without an end', () => {
+    expect(subtaskElapsed(brief('d'), 0)).toBe('2m 05s')
     expect(subtaskElapsed(brief('u', { status: 'unknown', ended_at: null }), 0)).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import type { Subtask, SubtaskBrief, SubtaskStatus } from '@seti/shared'
-import { ArrowUpRight, Bot, ChevronRight, FileText, GitPullRequest } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowUpRight, ChevronRight, FileText, GitPullRequest } from 'lucide-react'
+import { useId, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useNow } from '@/hooks/useNow'
 import { prShortLabel } from '@/lib/pr-number'
 import { navigate } from '@/lib/route'
-import { progressLine, SUBTASK_LABEL, subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
+import { SUBTASK_LABEL, subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
 import { fullInputText, inputString, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
@@ -145,15 +145,19 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
   )
 }
 
-/** The subagent's state: its glyph and word without a tint. */
+/** The subagent's state as its glyph alone; the word is its label and tooltip. */
 function SubtaskMark({ status }: { status: SubtaskStatus }) {
+  const label = SUBTASK_LABEL[status]
   return (
-    <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground" data-subtask-status={status}>
-      <StatusGlyph state={SUBTASK_GLYPH[status]} label={null} />
-      {SUBTASK_LABEL[status]}
-    </span>
+    <Hint text={label}>
+      <span className="flex shrink-0 items-center" data-subtask-status={status}>
+        <StatusGlyph state={SUBTASK_GLYPH[status]} label={label} />
+      </span>
+    </Hint>
   )
 }
+
+const ROW_BUTTON = 'shrink-0 text-muted-foreground pointer-coarse:size-11'
 
 interface SubtaskCardProps {
   taskId: string
@@ -167,51 +171,65 @@ interface SubtaskCardProps {
 
 /** One subagent in its parent's transcript: where it stands, and a way into its own transcript. */
 export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, inputTrimmed }: SubtaskCardProps) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
   const brief = subtask ?? provisional(block, result, rowId, startedAt)
   const now = useNow(brief.status === 'running')
   const elapsed = subtaskElapsed(brief, now)
-  const line = progressLine(brief)
+  const summary = brief.status === 'running' ? null : brief.summary
   const promptSource = inputTrimmed ? { taskId, rowId, toolUseId: block.callId, pick: fullInputText } : null
   const kind = [brief.subagent_type, brief.background ? 'background' : null].filter((part) => part !== null)
+  const name = plainLine(brief.description)
   return (
     <div
       data-testid="subtask-card"
       data-result-row={result?.rowId}
       className="min-w-0 rounded-panel border border-border bg-transparent text-ui"
     >
-      <div className="flex items-center gap-2 px-2 py-1.5">
-        <Bot className="size-3.5 shrink-0 text-muted-foreground/70" />
-        <SubtaskMark status={brief.status} />
-        <MarkdownLine text={brief.description} className="min-w-0 flex-1 truncate font-medium" />
-        <CardPrs urls={brief.pr_urls} />
-        {kind.length > 0 && (
-          <span className="min-w-0 truncate text-muted-foreground max-md:hidden">{kind.join(' | ')}</span>
-        )}
-        {elapsed !== null && <span className="shrink-0 text-muted-foreground tabular-nums">{elapsed}</span>}
-        <Button
-          variant="outline"
-          size="xs"
-          className="rounded-lg"
-          aria-label={`Open subagent ${plainLine(brief.description)}`}
-          onClick={() => {
-            navigate('agents', subtaskRouteId(taskId, block.callId))
-          }}
+      <Hint slow text={kind.join(' | ')}>
+        <div data-testid="subtask-row" className="flex min-w-0 items-center gap-1.5 px-1 py-0.5">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className={ROW_BUTTON}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={open ? 'Hide call and report' : 'Show call and report'}
+            onClick={() => {
+              setOpen((was) => !was)
+            }}
+          >
+            <ChevronRight className={cn('transition-transform', open && 'rotate-90')} />
+          </Button>
+          <SubtaskMark status={brief.status} />
+          <MarkdownLine text={brief.description} className="min-w-0 flex-1 truncate font-medium" />
+          <CardPrs urls={brief.pr_urls} />
+          {elapsed !== null && <span className="shrink-0 text-muted-foreground tabular-nums">{elapsed}</span>}
+          <Hint text="Open its transcript">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className={ROW_BUTTON}
+              aria-label={`Open subagent ${name}`}
+              onClick={() => {
+                navigate('agents', subtaskRouteId(taskId, block.callId))
+              }}
+            >
+              <ArrowUpRight />
+            </Button>
+          </Hint>
+        </div>
+      </Hint>
+      {summary !== null && (
+        <div
+          className="truncate pr-2 pb-1.5 pl-[2.125rem] text-muted-foreground pointer-coarse:pl-[3.375rem]"
+          data-testid="subtask-summary"
         >
-          <ArrowUpRight />
-          Open
-        </Button>
-      </div>
-      {line !== null && (
-        <div className="truncate px-2 pb-1.5 pl-7 text-muted-foreground" data-testid="subtask-progress">
-          <MarkdownLine text={line} />
+          <MarkdownLine text={summary} />
         </div>
       )}
-      <details className="group border-t border-border">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 text-muted-foreground">
-          <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
-          Agent call and report
-        </summary>
-        <div className="space-y-2 border-t border-border px-2 py-2">
+      {open && (
+        <div id={detailsId} className="space-y-2 border-t border-border px-2 py-2">
           <TrimmedText
             text={inputString(block.input, 'prompt') ?? JSON.stringify(block.input, null, 2)}
             source={promptSource}
@@ -222,7 +240,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
             <CardReport taskId={taskId} brief={brief} result={result} />
           </div>
         </div>
-      </details>
+      )}
     </div>
   )
 }
