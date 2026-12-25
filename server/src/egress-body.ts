@@ -40,13 +40,18 @@ export const identity = (headers: IncomingHttpHeaders) => {
   return encoding === '' || encoding === 'identity'
 }
 
-/** Up to `limit` bytes and whether that was all, or null when the client went away first. */
-export async function readUpTo(body: Readable, limit: number): Promise<{ head: Buffer; complete: boolean } | null> {
+/** Up to `limit` bytes and whether that was all; null when the client went away or `signal` fired. */
+export async function readUpTo(
+  body: Readable,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ head: Buffer; complete: boolean } | null> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0
     const finish = (result: { head: Buffer; complete: boolean } | null) => {
       body.off('data', onData).off('end', onEnd)
+      signal?.removeEventListener('abort', onClose)
       resolve(result)
     }
     const onData = (chunk: Buffer | string) => {
@@ -65,6 +70,10 @@ export async function readUpTo(body: Readable, limit: number): Promise<{ head: B
       finish(null)
     }
     body.on('data', onData).once('end', onEnd).once('close', onClose).once('error', onClose)
+    if (signal?.aborted === true) {
+      onClose()
+    }
+    signal?.addEventListener('abort', onClose, { once: true })
   })
 }
 

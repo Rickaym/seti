@@ -3760,9 +3760,10 @@ connections to one; NET-5 says how its reach shows that.
   agents, mods and paired devices a follow's title is empty, and audit records keep the ids alone.
   Without a title a follow reads as before, and a Slack follow keeps its channel name.
 - THR-18: Seti checks whether the host's sign-in to Google's Gmail MCP server can send threaded
-  replies through the Gmail REST API when the user presses Check, and once on its own when a reply
-  is allowed (THR-25) before any check ran since the server started, audited with actor `system`;
-  never on a timer or a read.
+  replies through the Gmail REST API when the user presses Check, and on its own when a reply is
+  allowed (THR-25) and no check ran since the server started, or the last one could not reach
+  Google (unreachable or a Google error) at least 10 minutes before, audited with actor `system`;
+  never on a timer or a read. A definite answer stands until a restart or a Check.
   Checks asked while one runs share it, and a result under 10 seconds old answers again without a
   new check or audit record.
   The control plane refreshes the token as THR-11's reads do, posts it in the body of a request to
@@ -3866,10 +3867,12 @@ connections to one; NET-5 says how its reach shows that.
 
   The agent's egress proxy reads each `application/json` POST to `gmailmcp.googleapis.com`
   without a content encoding, up to 40 MiB, one at a time per agent and at most 64 MiB across the
-  process; a body past either streams on unread. A body that is one JSON object naming
-  `tools/call` and a reply tool, whose arguments nest at most 64 levels, makes the proxy ask the
-  control plane `mail.deliver` with the tool and the hash, sending nothing to Google first; every
-  other request, a batch included, goes on as before, and a request the proxy fails on gets a 502.
+  process, released once the body is read and parsed; a body past either streams on unread, and a
+  body still arriving after 30 seconds is refused with a 408 and nothing sent. A body that is one
+  JSON object naming `tools/call` and a reply tool, with at most 10,000 `{` and `[` bytes, a string,
+  number or absent id, and arguments nested at most 64 levels, makes the proxy ask the control
+  plane `mail.deliver` with the tool and the hash, sending nothing to Google first; every other
+  request, a batch included, goes on as before, and a request the proxy fails on gets a 502.
   With a ticket and a plan, the control plane checks that the agent may still use the same Gmail
   sign-in the plan was made with, then sends exactly that plan once (THR-24), one delivery at a
   time and at most 60 an hour per agent, and the proxy answers the call itself with the

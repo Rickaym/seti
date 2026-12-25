@@ -250,3 +250,19 @@ describe('checkMailThreading', () => {
     await expect(failed).rejects.not.toThrow(TOKEN)
   })
 })
+
+describe('ensureMailThreading after a check', () => {
+  it('checks again on its own after Google was unreachable, at most every 10 minutes', async () => {
+    const offline = google('offline', 'offline')
+    expect((await checkMailThreading(tokens([LOGIN]), offline.fetcher)).detail?.reason).toBe('network')
+    expect((await ensureMailThreading(tokens([LOGIN]), offline.fetcher)).detail?.reason).toBe('network')
+    expect(offline.seen).toHaveLength(1)
+    vi.setSystemTime(Date.now() + 10 * 60_000)
+    const narrow = google(scopes('openid'), PROFILE_OK)
+    expect((await ensureMailThreading(tokens([LOGIN]), narrow.fetcher)).detail?.reason).toBe('scope_missing')
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toMatchObject({ actor: 'system' })
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await ensureMailThreading(tokens([LOGIN]), narrow.fetcher)
+    expect(narrow.seen).toHaveLength(2)
+  })
+})

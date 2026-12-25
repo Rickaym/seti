@@ -43,7 +43,7 @@ async function run(tokens: McpTokens, fetcher: Fetch, actor: 'user' | 'system'):
   const found = await probe(tokens, fetcher)
   last = { checked_at: now(), ...found }
   const verdict = found.reason === null ? 'ready' : `not ready, ${MAIL_THREADING_REASONS[found.reason]}`
-  const who = actor === 'user' ? 'Checked' : 'Seti checked, for a reply allowed before any Check,'
+  const who = actor === 'user' ? 'Checked' : 'Seti checked, for an allowed reply,'
   await audit.record({
     actor,
     kind: 'system.mail_readiness_checked',
@@ -82,15 +82,26 @@ export async function checkMailThreading(tokens: McpTokens = mcpTokens, fetcher:
   return mailThreading()
 }
 
+/** Reasons that may pass on their own, after which Seti's own check may run again. */
+const PASSING = new Set<MailThreadingDetail['reason']>(['network', 'google_error'])
+/** How long Seti waits before its own check runs again after such a reason. */
+const RETRY_MS = 10 * 60_000
+
+/** Whether Seti runs its own check: none ran since the start, or the last met a passing failure. */
+const due = () => last === null || (PASSING.has(last.reason) && Date.now() - Date.parse(last.checked_at) >= RETRY_MS)
+
 /**
- * The state for a reply Seti allowed: when no check ran since the server started, Seti runs the
- * same read-only check once on its own, audited as its own (THR-18); otherwise the last result.
+ * The state for a reply Seti allowed: when no check ran since the server started, or the last
+ * one could not reach Google at least 10 minutes ago, Seti runs the same read-only check on its
+ * own, audited as its own (THR-18); otherwise the last result, which a definite answer keeps.
  */
 export async function ensureMailThreading(tokens: McpTokens = mcpTokens, fetcher: Fetch = fetch) {
-  if (last === null) {
-    running ??= run(tokens, fetcher, 'system').finally(() => {
+  if (running === null && due()) {
+    running = run(tokens, fetcher, 'system').finally(() => {
       running = null
     })
+  }
+  if (running !== null) {
     await running
   }
   return mailThreading()

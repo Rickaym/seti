@@ -1126,7 +1126,8 @@ and a question that asks for a secret is declined (PERM-27).
 The Check button on the Gmail row of the Mail replies card, on the Channels page, finds out
 whether the host's sign-in to Google's Gmail MCP server also works on the Gmail REST API
 ([THR-18](protocol.md#10-inbound-events)). Seti runs it when you press Check, and once on its
-own for the first reply allowed after a restart. Its server, never an agent, a sandbox or another
+own for the first reply allowed after a restart or 10 minutes after a check that could not reach
+Google. Its server, never an agent, a sandbox or another
 node, sends the sign-in's access token to two Google addresses: in the
 body of a request to `oauth2.googleapis.com/tokeninfo`, which answers with the scopes the token
 carries, and in the `Authorization` header of a read of your Gmail profile at
@@ -1173,7 +1174,7 @@ stay in its memory for 10 minutes.
 Once the check reads ready, a Gmail reply you allow (or that Seti allows on its own decision)
 goes out through this path instead of Google's MCP server ([THR-25](protocol.md#10-inbound-events)).
 After a restart, the first such reply runs the same read-only check on Seti's own, audited as
-Seti's. The allow notes a ticket for those exact arguments, and Seti plans the reply straight
+Seti's, and so does a reply 10 minutes or more after a check that could not reach Google. The allow notes a ticket for those exact arguments, and Seti plans the reply straight
 away, only to a message the agent opened in full in the same turn. Until the request card shows
 the quote, Seti delivers only replies that go to people already on the answered message or to
 your own addresses, whoever chose them: a reply that reaches anyone else goes through Google's
@@ -1181,9 +1182,9 @@ server, unthreaded, as before. The agent's
 egress proxy reads the agent's JSON request to `gmailmcp.googleapis.com`, finds the reply in it,
 and asks Seti's server to deliver it instead of sending it on; the server checks that the same
 Gmail sign-in is still in use and sends exactly the planned message. The proxy and nodes never get
-the token for this. The proxy holds one such request per agent at a time and at most 64 MiB in
-all, streams anything else on unread, and answers a request it fails on with an error rather
-than stopping.
+the token for this. The proxy reads one such request per agent at a time and at most 64 MiB in
+all, parses only small bodies, refuses a body that takes over 30 seconds to arrive, streams
+anything else on unread, and answers a request it fails on with an error rather than stopping.
 
 A request with no matching ticket goes to Google as it does without this feature, and is audited
 as unthreaded, once per agent and reason every 10 minutes: a process in the sandbox that makes up

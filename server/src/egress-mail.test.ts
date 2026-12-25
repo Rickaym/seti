@@ -1,7 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { NodeAsk } from '@seti/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MailDeliver } from './egress-mail.js'
 import { bodyOf } from './egress-send.js'
 import { callHash } from './permission-grants.js'
@@ -120,7 +120,7 @@ describe('holding a Gmail reply in the proxy', () => {
     expect(asked).toEqual([])
   })
 
-  it('streams a body that is not JSON, and one sent while the proxy holds another, unread', async () => {
+  it('reads a second reply while the first waits on the control plane, so each meets its ticket', async () => {
     asked.length = 0
     host = GMAIL
     expect((await post(call('reply', REPLY), 'text/plain')).json).toEqual({ forwarded: 'streamed' })
@@ -135,10 +135,53 @@ describe('holding a Gmail reply in the proxy', () => {
     }
     const first = post(call('reply', REPLY, 1))
     await expect.poll(() => asked.length).toBe(1)
-    expect((await post(call('reply', REPLY, 2))).json).toEqual({ forwarded: 'streamed' })
+    const second = post(call('reply', REPLY, 2))
+    await expect.poll(() => asked.length).toBe(2)
     release()
     expect((await first).json).toHaveProperty('forwarded')
-    expect(asked).toHaveLength(1)
+    expect((await second).json).toHaveProperty('forwarded')
+  })
+
+  it('never parses a body with more objects and arrays than a reply has, nor holds an odd id', async () => {
+    asked.length = 0
+    host = GMAIL
+    deliver = answering({})
+    const crowded = call('reply', { ...REPLY, x: Array.from({ length: 20_000 }, () => ({})) })
+    expect((await post(crowded)).json).toEqual({ forwarded: JSON.stringify(crowded) })
+    for (const id of [{ nested: [[1]] }, [1], true]) {
+      expect((await post(call('reply', REPLY, id))).json).toHaveProperty('forwarded')
+    }
+    expect(asked).toEqual([])
+  })
+
+  it('refuses a body slower than 30 seconds, streaming other bodies unread while it waits', async () => {
+    asked.length = 0
+    host = GMAIL
+    deliver = answering({})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const slow = http.request({ host: '127.0.0.1', port, path: '/mcp/v1', method: 'POST' })
+      slow.setHeader('content-type', 'application/json')
+      const answered = new Promise<{ status: number; text: string }>((resolve) => {
+        slow.on('response', (res) => {
+          let text = ''
+          res.on('data', (chunk: Buffer) => (text += chunk.toString()))
+          res.on('end', () => {
+            resolve({ status: res.statusCode ?? 0, text })
+          })
+        })
+      })
+      slow.write('{"jsonrpc":"2.0","id":1,')
+      await vi.waitFor(async () => {
+        expect((await post(call('reply', REPLY))).json).toEqual({ forwarded: 'streamed' })
+      })
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(await answered).toMatchObject({ status: 408, text: expect.stringMatching(/nothing was sent/) as string })
+      slow.destroy()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect((await post(call('reply', REPLY))).json).toEqual({ jsonrpc: '2.0', id: 7, result: {} })
   })
 
   it('leaves every other call, a fresh send, a draft send and other hosts to the server', async () => {
