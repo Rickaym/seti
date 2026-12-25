@@ -6,7 +6,7 @@ import { keepCardEndInReach } from '@/lib/in-reach'
 import { cn } from '@/lib/utils'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 
-/** Whether the closed text runs past its fold: three lines, or the same height of blocks. */
+/** Whether the closed text runs past its fold: two lines, or the same height of blocks. */
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
 /** Keeps an opened bounded fold's card end, where its answer buttons sit, in reach. */
@@ -27,7 +27,7 @@ interface Props {
 }
 
 /**
- * A message another party put in the chat, cut to three lines with Show more until opened; a code
+ * A message another party put in the chat, cut to two lines with Show more until opened; a code
  * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
  * find, selection and copy see all of it.
  */
@@ -102,7 +102,7 @@ export function FoldedBody({ children, className, bounded }: Props) {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
         tabIndex={scrolls ? 0 : undefined}
         className={cn(
-          !open && 'line-clamp-3 max-h-[4.5lh] overflow-hidden',
+          !open && 'line-clamp-2 max-h-[3lh] overflow-hidden',
           scrolls && 'focus-ring max-h-[40vh] overflow-y-auto rounded-sm pointer-coarse:max-h-[30vh]',
         )}
       >

@@ -2,7 +2,7 @@ import { pickMore } from './support/calm-header.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { entryWith, expectFolded, seedFoldedChat, shownLines, TAILS, transcriptOf } from './support/folded-messages.js'
 
-test('long messages from other parties fold to three lines and open in place', async ({ page }) => {
+test('long messages from other parties fold to two lines and open in place', async ({ page }) => {
   const id = await seedFoldedChat(unique('Folds'))
   await page.goto(`/#agents/${id}`)
   const team = entryWith(page, 'Here is where the import stands')

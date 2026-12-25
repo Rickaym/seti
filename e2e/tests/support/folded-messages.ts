@@ -33,7 +33,7 @@ const LONG_TEAM = [
   TAILS.team,
 ].join('\n')
 
-/** A message that opens with a block taller than three lines: code, then a table. */
+/** A message that opens with a block taller than two lines: code, then a table. */
 const BLOCK_TEAM = [
   '```',
   ...Array.from({ length: 14 }, (_, i) => `step_${String(i + 1)}()`),
@@ -100,10 +100,10 @@ export async function shownLines(entry: Locator): Promise<{ lines: number; cut: 
   })
 }
 
-/** The message is cut to three lines of text, with Show more under it. */
+/** The message is cut to two lines of text, with Show more under it. */
 export async function expectFolded(entry: Locator): Promise<void> {
   await expect(entry.getByRole('button', { name: 'Show more' })).toHaveAttribute('aria-expanded', 'false')
   const shown = await shownLines(entry)
   expect(shown.cut, 'text runs past the fold').toBe(true)
-  expect(shown.lines, 'three lines show, with room for paragraph spacing').toBeLessThanOrEqual(5)
+  expect(shown.lines, 'two lines show, with room for paragraph spacing').toBeLessThanOrEqual(4)
 }
