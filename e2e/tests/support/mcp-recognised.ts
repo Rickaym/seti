@@ -46,9 +46,15 @@ export const recognisedTag = (main: Locator, name: string) =>
 export async function managedBridgeTag(page: Page, name: string) {
   const main = page.getByRole('main')
   await expect(recognisedTag(main, name)).toHaveCount(0)
+  await page.route('**/api/whatsapp/whatsapp/health', async (route) =>
+    route.fulfill({
+      json: { data: { connected: true, paired: true, outdated: false, checked_at: new Date().toISOString() } },
+    }),
+  )
   await page.goto('/#settings/integrations')
   const card = page.getByRole('region', { name: 'WhatsApp', exact: true })
-  await card.getByRole('button', { name: 'WhatsApp connection details' }).click()
+  await card.getByRole('button', { name: 'Manage WhatsApp' }).click()
+  await card.getByRole('button', { name: 'Advanced' }).click()
   await expect(card.getByRole('strong').filter({ hasText: name })).toHaveText(name)
   await expect(card.getByText('Managed by Integrations', { exact: true })).toBeVisible()
   return card.getByTestId('mcp-recognised')

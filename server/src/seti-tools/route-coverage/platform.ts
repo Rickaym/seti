@@ -154,6 +154,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
     'Read private server names, host grants and inbound messaging status',
   ),
   'GET /api/whatsapp/installed-client': user('security', 'Find the verified local WhatsApp client for guided setup'),
+  'GET /api/whatsapp/:name/health': user('security', 'Read linked device status without disclosing pairing codes'),
   'POST /api/whatsapp/:name/connection': user(
     'security',
     'Inspect the bridge and its private linked-device pairing code',
