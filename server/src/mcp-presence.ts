@@ -6,6 +6,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
 import { ownProjects } from './mcp-borrowed.js'
+import { withConfigWrite } from './mcp-write.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
 import { agentDirs, forgetMcpChoices, storedMcpNames } from './store/mcp.js'
 import { signalWorkspaces } from './workspace/dir.js'
@@ -140,18 +141,11 @@ async function forget(names: readonly string[], why: string): Promise<string[]> 
   return [...names]
 }
 
-let pruning: Promise<string[]> = Promise.resolve([])
-
-/** Drops the stored choices of servers gone from every config, one pass at a time. */
 export async function forgetGoneMcpServers(): Promise<string[]> {
-  const next = pruning
-    .catch(() => [])
-    .then(async () => {
-      const gone = await mcpGone()
-      return forget((await storedMcpNames()).filter(gone), 'MCP servers no longer configured')
-    })
-  pruning = next
-  return next
+  return withConfigWrite(async () => {
+    const gone = await mcpGone()
+    return forget((await storedMcpNames()).filter(gone), 'MCP servers no longer configured')
+  })
 }
 
 /** After Seti removes a server: drops its choices unless a config file still names it. */

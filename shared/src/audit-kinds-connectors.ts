@@ -1,0 +1,22 @@
+/** MCP sign-ins, server management and host decisions. */
+export const MCP_AUDIT_KINDS = [
+  'mcp.signin_started',
+  'mcp.signin_completed',
+  'mcp.signin_failed',
+  'mcp.signin_cancelled',
+  'mcp.server_added',
+  'mcp.server_removed',
+  'mcp.management_changed',
+  'mcp.server_reconnected',
+  'mcp.default_changed',
+  'mcp.choices_forgotten',
+  'mcp.signins_restored',
+  'mcp.host_changed',
+  'mcp.slack_client_changed',
+  'mcp.mark_changed',
+  'mcp.host_stopped',
+  'mcp.confirmation_answered',
+  'mcp.question_asked',
+  'mcp.question_refused',
+  'mcp.client_secret_set',
+] as const

@@ -27,7 +27,7 @@ const registerHint = (name: string) =>
 
 const REFUSED_HINT = 'A sign-in with your own OAuth client returns only to an address its provider accepts'
 
-function AddressLine({ name }: { name: string }) {
+export function AddressLine({ name }: { name: string }) {
   const address = useCallbackAddress()
   if (address === null) {
     return null

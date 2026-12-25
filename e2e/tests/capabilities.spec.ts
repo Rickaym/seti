@@ -19,7 +19,7 @@ test('renders the probe result without a Claude login', async ({ page, request }
   await expect(main.getByRole('heading', { name: 'MCP servers', level: 2 })).toBeVisible()
   await expect(main.getByText(PROBING)).toBeHidden({ timeout: PROBE_TIMEOUT_MS })
   if (probe.ok()) {
-    await expect(main.getByText('No MCP servers configured.')).toBeVisible()
+    await expect(main.getByText('No custom servers. Manage Gmail, Slack and WhatsApp in Integrations.')).toBeVisible()
     await expect(main.getByLabel('Search mcp servers')).toBeVisible()
   } else {
     const body = (await probe.json()) as ApiError

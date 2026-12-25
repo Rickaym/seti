@@ -14,7 +14,24 @@ Open Settings, Integrations to connect services and manage optional tools. The b
 [Gmail attachment](../mods/gmail-attachments/README.md) and [Slack thread](../mods/native-slack/README.md)
 mods start disabled. Their host implementations ship with Seti.
 
-For WhatsApp, start a compatible bridge before adding the MCP server. In its trusted host stdio
+Seti automatically manages verified Gmail and Slack endpoints, marked personal Slack clients
+and host-approved WhatsApp bridges. Each moves out of the custom MCP server list. Local and
+project servers stay separate, even when they share an account name.
+
+Use **Connection details** for tools, default access and host approval. Use **Agent access**
+to check or change an individual agent. The existing runtime definitions, credentials, tool
+names and webhooks stay in place. There is no second sign-in or copy of the credentials.
+Disabling replies leaves follows intact.
+
+To reverse the move, choose **Connection details** and **Switch to manual**. This returns the
+server to MCP servers and permits removal of its backing configuration or plugin. Choose
+**Manage in Integrations** to undo the switch. Switching management preserves access and
+history. Deleting the underlying configuration can interrupt agent tools and delivery.
+A changed command or endpoint requires a new management decision.
+
+For WhatsApp, start the bridge and choose Check phone link. Seti recognizes the standard
+local installation and verifies the running bridge before using its private token. For a
+custom deployment, in the trusted host stdio
 configuration, set `WHATSAPP_API_URL` to an explicit loopback endpoint such as
 `http://127.0.0.1:8080/api` and `WHATSAPP_BRIDGE_TOKEN` to the matching bearer token. Enable Host
 only for a command you trust. Check the connection in Integrations to see a fresh QR code when

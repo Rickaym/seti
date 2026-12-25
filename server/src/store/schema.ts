@@ -269,4 +269,13 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'ssh_fresh_connection',
     sql: 'ALTER TABLE ssh_host ADD COLUMN fresh_connection BOOLEAN NOT NULL DEFAULT false',
   },
+  {
+    version: 241,
+    name: 'integration_management',
+    sql: `CREATE TABLE integration_manual (
+      name TEXT PRIMARY KEY,
+      revision TEXT NOT NULL,
+      changed_at TEXT NOT NULL
+    )`,
+  },
 ]

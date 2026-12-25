@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { HttpError } from '../http.js'
 import { hostedEntries } from '../mcp-host.js'
 import { WHATSAPP_PROFILE } from '../messaging/profiles.js'
+import { localConnection, localToken } from './local-install.js'
 
 const MAX_REPLY = 16 * 1024
 const CONNECTION = z.object({
@@ -13,11 +14,15 @@ const CONNECTION = z.object({
   qrExpiresAt: z.string().max(64).nullish(),
 })
 
-/** Never search an agent directory for a token or send the token to an implicit default port. */
+/** Only pinned host entries can use either an explicit endpoint or the exact local layout. */
 async function target(name: string) {
   const entry = (await hostedEntries()).find((e) => e.name === name)
   if (!entry || !provesProgram(WHATSAPP_PROFILE.proof, [entry.command, ...entry.args].join(' '))) {
     throw new HttpError(403, 'Enable Host for this WhatsApp MCP server before managing its bridge.')
+  }
+  const local = await localToken(entry)
+  if (local !== null) {
+    return { base: null, token: local }
   }
   const { WHATSAPP_API_URL: base, WHATSAPP_BRIDGE_TOKEN: token } = entry.env
   const match = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):([1-9]\d{0,4})\/api\/?$/u.exec(base ?? '')
@@ -70,13 +75,20 @@ function pairingCode(code: string | null | undefined, expires: string | null | u
   return { code, expires: until }
 }
 
-async function check(base: string, token: string, reconnect: boolean) {
-  const response = await fetch(reconnect ? `${base}/reconnect` : base, {
+async function request(base: string | null, token: string, reconnect: boolean) {
+  if (base === null) {
+    return localConnection(token, reconnect)
+  }
+  return fetch(reconnect ? `${base}/reconnect` : base, {
     method: reconnect ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${token}` },
     redirect: 'error',
     signal: AbortSignal.timeout(5_000),
   })
+}
+
+async function check(base: string | null, token: string, reconnect: boolean) {
+  const response = await request(base, token, reconnect)
   if (!response.ok) {
     await response.body?.cancel()
     if (response.status === 401 || response.status === 403) {

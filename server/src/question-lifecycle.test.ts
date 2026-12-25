@@ -142,7 +142,9 @@ describe("an ask_question's life", () => {
 
   it('is named at the start of each turn and kept through compaction while it is open', async () => {
     const task = await newTask()
-    await asked(task.id, 'Ship')
+    // Equal timestamps sort by random group id. Make the order this test asserts explicit.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 1 })
+    await asked(task.id, 'Ship').finally(() => vi.useRealTimers())
     await asked(task.id, 'Tag')
     expect(await openQuestionsPreface(task.id)).toEqual({
       text:

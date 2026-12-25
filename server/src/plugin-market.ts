@@ -10,6 +10,8 @@ import {
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
+import { assertManualConnection } from './integration-registry.js'
+import { withConfigWrite } from './mcp-write.js'
 import {
   changeArgs,
   CHANGEABLE_SCOPES,
@@ -279,7 +281,15 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
     return serialized(async () => {
       const scope = await installedScope(id)
       const summary = `${done} Claude Code plugin ${id}`
-      return run({ kind, args: args(scope), subject: id, summary, detail: { id, scope } })
+      const change = async () => run({ kind, args: args(scope), subject: id, summary, detail: { id, scope } })
+      if (scope !== 'user' || (kind !== 'plugin.disabled' && kind !== 'plugin.uninstalled')) {
+        return change()
+      }
+      return withConfigWrite(async () => {
+        const prefix = `plugin:${id.split('@')[0] ?? ''}:`
+        await assertManualConnection((d) => d.source === 'plugin' && d.name.startsWith(prefix))
+        return change()
+      })
     })
   }
 

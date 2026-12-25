@@ -1,38 +1,38 @@
 import type { IntegrationStatus, McpConnector } from '@seti/shared'
-import { Hash, Mail, MessageCircle, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
-import { apiPost } from '@/api'
-import { SettingsLink } from '@/components/SettingsLink'
+import { Hash, Mail, MessageCircle, RefreshCw, ChevronDown } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
-import { createPolledResource } from '@/lib/polled'
-import { navigate } from '@/lib/route'
 import { relativeTime } from '@/lib/time'
-import { toast } from '@/lib/toast'
 import { HostSwitch } from '@/panels/capabilities/HostSwitch'
-import { McpServerDialog } from '@/panels/capabilities/McpServerDialog'
 import { useConnectors } from '@/panels/capabilities/useConnectors'
-import { NEXT_SESSION_NOTE, usePluginAction } from '@/panels/capabilities/usePluginAction'
-import { usePlugins } from '@/panels/capabilities/usePlugins'
 import { useMcpSelection } from '@/panels/mcp/selection'
+import { ConnectGmail } from './ConnectGmail'
+import { ConnectWhatsApp } from './ConnectWhatsApp'
+import { IntegrationAccess } from './IntegrationAccess'
+import { IntegrationAccount, SlackInstall } from './IntegrationAccount'
+import { IntegrationInventory } from './IntegrationInventory'
+import { IntegrationReplies } from './IntegrationReplies'
+import { SlackEditor } from './SlackEditor'
 import { WhatsAppBridge, WhatsAppSetup } from './WhatsAppBridge'
+import { statuses, refreshAccounts } from './integration-accounts'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
-import { ModToggle } from './mods/ModRow'
 import { useModChange } from './mods/use-mod-change'
 
-const statuses = createPolledResource<IntegrationStatus[]>('/mcp/integration-status', 60_000)
 const services = {
   gmail: {
     title: 'Gmail',
     icon: Mail,
-    setup: 'Add the Gmail server with a Google Cloud OAuth client, then sign in.',
+    setup: 'Connect Google to read mail and follow threads.',
   },
   slack: {
     title: 'Slack',
     icon: Hash,
-    setup: 'Install the official Claude Code plugin, then sign in to a Slack workspace.',
+    setup: 'Install the official plugin, then sign in to your workspace.',
   },
   whatsapp: {
     title: 'WhatsApp',
@@ -40,123 +40,53 @@ const services = {
     setup: 'Connect an existing local bridge to link your phone here.',
   },
 }
-const bridge: McpConnector = {
-  id: 'whatsapp',
-  name: 'whatsapp',
-  title: 'WhatsApp',
-  description: '',
-  icon: null,
-  source: 'common',
-  transport: 'stdio',
-  url: '',
-  command: '',
-  args: [],
-  fields: [],
-  oauth: null,
-  plugin: null,
-  homepage: null,
-  note: 'Use a trusted stdio command or argument containing whatsapp. Keep the token out of this form. Environment values can appear in the CLI process list. See Bridge setup in Integrations.',
+function refresh() {
+  statuses.refresh()
+  refreshAccounts()
 }
 
-function IntegrationMod({ gmail }: { gmail: boolean }) {
-  const id = gmail ? 'gmail-attachments' : 'native-slack'
-  const { data, error } = useMods()
-  const { toggle, busy } = useModChange()
-  const mod = data?.mods.find((m) => m.id === id && m.tier === 'bundled')
-  if (error !== null) {
-    return <p role="alert">{error}</p>
-  }
-  if (!mod) {
+function More({ title, label, children }: { title: string; label: string; children: ReactNode }) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button aria-label={label} size="sm" variant="ghost" className="group -ml-2">
+          {title}
+          <ChevronDown className="group-data-[state=open]:rotate-180" />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-3 pb-2 pt-1">{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+function AddService({
+  existing,
+  connector,
+  provider,
+}: {
+  existing: boolean
+  connector: McpConnector | undefined
+  provider: IntegrationStatus['provider']
+}) {
+  if (existing && provider !== 'gmail') {
     return null
   }
-  return (
-    <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-      <div>
-        <SettingsLink page="mods" detail={gmail ? mod.id : `${mod.id}/settings`}>
-          {gmail ? 'Gmail attachments' : 'Slack threads'}
-        </SettingsLink>
-        {gmail ? (
-          <p className="mt-1 text-muted-foreground">
-            Agents with Seti control and explicit Gmail access can save attachments from messages read this turn to
-            Downloads/Gmail. Requires Gmail API read access.
-          </p>
-        ) : (
-          <p className="mt-1 text-muted-foreground">
-            Read threads without the plugin. Open Slack threads to add a token, select agents and paste channel links.
-            File downloads are optional.
-          </p>
-        )}
-      </div>
-      <ModToggle mod={mod} busy={busy} onToggle={(on) => void toggle(mod.id, on)} />
-    </div>
-  )
-}
-
-function SlackInstall({ plugin }: { plugin: string }) {
-  const { listing, loading, error, reload } = usePlugins(0)
-  const { busy, run } = usePluginAction(() => {
-    reload()
-    statuses.refresh()
-  })
-  const installed = listing?.installed.find((p) => p.id === plugin)
-  if (installed !== undefined) {
-    return <SettingsLink page="plugins">{installed.enabled ? 'Manage plugin' : 'Enable plugin'}</SettingsLink>
+  if (provider === 'whatsapp') {
+    return <ConnectWhatsApp onChange={refresh} />
   }
-  const problem = error !== '' ? error : (listing?.installed_error ?? '')
-  if (problem !== '') {
-    return <p role="alert">{problem}</p>
+  if (!connector) {
+    return existing ? null : <span role="status">Loading setup...</span>
   }
-  return (
-    <Button
-      size="sm"
-      disabled={busy || loading}
-      onClick={() =>
-        void run(async () => apiPost('/plugins/installed', { id: plugin }), 'Installed Slack', NEXT_SESSION_NOTE)
-      }
-    >
-      Install Slack
-    </Button>
-  )
-}
-
-function AddService({ connector }: { connector: McpConnector }) {
-  const [adding, setAdding] = useState(false)
-  if (connector.plugin !== null) {
-    return <SlackInstall plugin={connector.plugin} />
+  if (provider === 'gmail') {
+    return <ConnectGmail existing={existing} connector={connector} onChange={statuses.refresh} />
   }
-  return (
-    <>
-      <Button
-        size="sm"
-        onClick={() => {
-          setAdding(true)
-        }}
-      >
-        Add {connector.title}
-      </Button>
-      {adding && (
-        <McpServerDialog
-          preset={connector}
-          onClose={() => {
-            setAdding(false)
-          }}
-          onSaved={(change) => {
-            setAdding(false)
-            statuses.refresh()
-            toast.success(`Added ${change.name}`)
-            navigate('settings', 'mcp')
-          }}
-        />
-      )}
-    </>
-  )
+  return connector.plugin !== null ? <SlackInstall plugin={connector.plugin} onChange={statuses.refresh} /> : null
 }
 
 function EnableHost({ names }: { names: string[] }) {
   const { entries, saveHost } = useMcpSelection()
   return (
     <div className="space-y-2">
-      <p>Enable Host for the MCP server that talks to your local bridge.</p>
+      <p>Turn on Host to use this WhatsApp bridge, then check the phone link.</p>
       {entries
         ?.filter((e) => names.includes(e.name) && e.host !== null)
         .map((entry) => (
@@ -173,77 +103,112 @@ function EnableHost({ names }: { names: string[] }) {
   )
 }
 
-function ReplyStatus({ status }: { status: IntegrationStatus }) {
-  const { provider, dms, groups, replies, last_event_at: last } = status
-  const groupsLabel = provider === 'slack' ? 'channel threads' : 'groups'
-  const sources = [dms ? 'direct messages' : null, groups ? groupsLabel : null].filter(Boolean)
-  const detail = sources.length === 0 ? 'on' : `on for ${sources.join(' and ')}`
+function AddOn({ gmail }: { gmail: boolean }) {
+  const { data, error } = useMods()
+  const { busy, toggle } = useModChange()
+  const id = gmail ? 'gmail-attachments' : 'native-slack'
+  const mod = data?.mods.find((m) => m.id === id && m.tier === 'bundled')
+  if (error !== null) {
+    return <p role="alert">{error}</p>
+  }
+  if (!mod) {
+    return null
+  }
+  const title = gmail ? 'Gmail attachments' : 'Slack thread access'
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-      <div>
-        Replies {replies ? detail : 'off'}
-        {last !== null && (
-          <span className="ml-2 text-muted-foreground">
-            Last {provider === 'gmail' ? 'read' : 'event'} {relativeTime(last)}
-          </span>
-        )}
+    <div className="space-y-2 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-medium">{title}</p>
+          <p className="text-meta text-muted-foreground">
+            {gmail
+              ? 'Let explicitly granted agents save attachments from emails they open.'
+              : 'Optional read-only access for selected agents and channels using a separate Slack token.'}
+          </p>
+        </div>
+        <SettingSwitch
+          label={title}
+          hint={mod.enabled ? 'Disable' : 'Enable'}
+          disabled={busy || (!mod.enabled && mod.problem !== null)}
+          checked={mod.enabled}
+          onCheckedChange={(on) => void toggle(id, on)}
+        />
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          navigate('settings', 'channels')
-        }}
-      >
-        Manage replies
-      </Button>
+      {mod.problem !== null && <p role="alert">{mod.problem}</p>}
+      {!gmail && mod.enabled && <SlackEditor />}
     </div>
   )
 }
-
+function replyLabel(status: IntegrationStatus) {
+  return status.replies ? 'Replies on' : 'Replies off'
+}
 function Service({ status, connector }: { status: IntegrationStatus; connector: McpConnector | undefined }) {
-  const { provider, servers, host_required: hosts } = status
+  const { provider, servers, host_required: hosts, last_event_at: last } = status
   const { title, icon, setup } = services[provider]
-  const configured = servers.length > 0
-  const existing = configured || hosts.length > 0
+  const names = [...servers, ...hosts]
+  const existing = names.length > 0
+  const active = replyLabel(status)
   return (
     <SettingsCard
       title={title}
       icon={<ServiceIcon icon={provider} fallback={icon} />}
-      actions={
-        existing ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              navigate('settings', 'mcp')
-            }}
-          >
-            Manage servers
-          </Button>
-        ) : (
-          connector && <AddService connector={connector} />
-        )
-      }
+      actions={<AddService existing={existing} provider={provider} connector={connector} />}
     >
-      <div className="px-4.5 pt-1 pb-3 text-ui">
-        {configured && provider !== 'whatsapp' && (
-          <p className="wrap-anywhere text-muted-foreground">Configured with {servers.join(', ')}</p>
-        )}
+      <div className="space-y-2 px-4.5 pb-3 text-ui">
         {!existing && <p className="text-muted-foreground">{setup}</p>}
         {hosts.length > 0 && <EnableHost names={hosts} />}
-        {provider === 'whatsapp' ? (
-          servers.map((name) => <WhatsAppBridge name={name} key={name} />)
-        ) : (
-          <IntegrationMod gmail={provider === 'gmail'} />
+        {servers.map((name) =>
+          provider === 'whatsapp' ? (
+            <WhatsAppBridge name={name} key={name} />
+          ) : (
+            <IntegrationAccount
+              location={provider === 'slack' && servers.length > 1 ? 'main' : 'all'}
+              key={name}
+              provider={provider}
+              name={name}
+            />
+          ),
         )}
-        {provider === 'whatsapp' && <WhatsAppSetup />}
-        {existing && <ReplyStatus status={status} />}
+        {existing && (
+          <div className="border-t border-border pt-2">
+            {last !== null && (
+              <p className="text-meta text-muted-foreground">
+                Last {provider === 'gmail' ? 'read' : 'event'} {relativeTime(last)}
+              </p>
+            )}
+            <IntegrationReplies
+              label={active}
+              provider={provider}
+              following={status.following}
+              onChange={statuses.refresh}
+            />
+            <More title="Agent access" label={`${title} agent access`}>
+              <IntegrationAccess names={names} provider={provider} />
+            </More>
+          </div>
+        )}
+        {provider === 'gmail' && existing && <AddOn gmail />}
+        {provider === 'slack' && (
+          <More title="Channel and file access" label="Slack channel and file access">
+            <AddOn gmail={false} />
+          </More>
+        )}
+        {provider === 'whatsapp' && !existing && <WhatsAppSetup />}
+        {existing && (
+          <More title="Connection details" label={`${title} connection details`}>
+            {provider === 'slack' &&
+              servers.length > 1 &&
+              servers.map((name) => (
+                <IntegrationAccount key={name} name={name} provider={provider} location="details" />
+              ))}
+            <IntegrationInventory key={JSON.stringify([servers, hosts])} provider={provider} onChange={refresh} />
+            {provider === 'whatsapp' && <WhatsAppSetup />}
+          </More>
+        )}
       </div>
     </SettingsCard>
   )
 }
-
 export function IntegrationsPage() {
   const { data, error } = usePolled(statuses)
   const { common, error: catalogError } = useConnectors('')
@@ -253,9 +218,9 @@ export function IntegrationsPage() {
       header={
         <SettingsHeader
           title="Integrations"
-          description="Connect mail and messaging tools, then choose which replies reach agents."
+          description="Your existing accounts and follows are here. Choose who can use each account."
           actions={
-            <Button variant="outline" size="sm" onClick={statuses.refresh}>
+            <Button variant="outline" size="sm" onClick={refresh}>
               <RefreshCw />
               Refresh
             </Button>
@@ -268,16 +233,8 @@ export function IntegrationsPage() {
         {catalogError !== '' && <p role="alert">{catalogError}</p>}
         {data === undefined && error === null && <p role="status">Checking integrations...</p>}
         {data?.map((status) => (
-          <Service
-            key={status.provider}
-            status={status}
-            connector={status.provider === 'whatsapp' ? bridge : common.find((c) => c.name === status.provider)}
-          />
+          <Service key={status.provider} status={status} connector={common.find((c) => c.name === status.provider)} />
         ))}
-        <p className="text-ui text-muted-foreground">
-          Check sign-in and defaults in <SettingsLink page="mcp">MCP servers</SettingsLink>. Choose an agent's servers
-          in its Access settings. Reply switches apply across the service.
-        </p>
       </div>
     </SettingsBody>
   )

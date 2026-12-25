@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { usePolled } from '@/hooks/usePolled'
 import { toast } from '@/lib/toast'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 import { useMarks } from '@/panels/mcp/marks'
 import { useMcpSelection } from '@/panels/mcp/selection'
+import { statuses } from '../settings/integration-accounts'
 import { ClientSecretNote } from './ClientSecretNote'
 import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
 import { HostSwitch } from './HostSwitch'
@@ -17,10 +19,10 @@ import { Section } from './Section'
 import { ServerActions } from './ServerActions'
 import { ServerList } from './ServerList'
 import { TreatAsButton } from './TreatAs'
-import type { ServerView } from './filter'
+import { manualServers, type ServerView } from './filter'
 
 export function McpSection({
-  views,
+  views: allViews,
   searching,
   onReload,
   onRefresh,
@@ -34,6 +36,11 @@ export function McpSection({
   const [adding, setAdding] = useState<'catalog' | { preset: McpConnector | undefined } | null>(null)
   const [signingIn, setSigningIn] = useState<McpServer | null>(null)
   const selection = useMcpSelection()
+  const { data, error } = usePolled(statuses)
+  const views = data === undefined ? [] : manualServers(allViews, data)
+  const empty = searching
+    ? 'No matching servers or tools.'
+    : 'No custom servers. Manage Gmail, Slack and WhatsApp in Integrations.'
   const marking = useMarks()
   const entries = new Map((selection.entries ?? []).map((entry) => [entry.name, entry]))
 
@@ -67,8 +74,8 @@ export function McpSection({
           </Hint>
         }
       >
-        {views.length === 0 ? (
-          <CardNote>{searching ? 'No matching servers or tools.' : 'No MCP servers configured.'}</CardNote>
+        {data === undefined || views.length === 0 ? (
+          <CardNote>{data === undefined ? (error ?? 'Checking managed accounts...') : empty}</CardNote>
         ) : (
           <ServerList
             views={views}
@@ -104,7 +111,7 @@ export function McpSection({
                     <HostSwitch
                       name={server.name}
                       state={host}
-                      onChange={(on) => void selection.saveHost(server.name, on)}
+                      onChange={(on) => void selection.saveHost(server.name, on).then(onReload)}
                     />
                   )}
                   <DefaultSwitch
@@ -135,6 +142,7 @@ export function McpSection({
             setAdding({ preset })
           }}
           onInstalled={() => {
+            statuses.refresh()
             setAdding(null)
             onRefresh()
           }}
@@ -147,6 +155,7 @@ export function McpSection({
             setAdding(null)
           }}
           onSaved={(change) => {
+            statuses.refresh()
             setAdding(null)
             toast.success(`Added ${change.name} to the ${change.scope} config`)
             onRefresh()
