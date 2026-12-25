@@ -144,3 +144,27 @@ export async function answerMailDeliver(taskId: string, ask: NodeAsk<'mail.deliv
   await auditMailUnthreaded(taskId, ask.tool, 'no_ticket')
   return PASS
 }
+
+/** Native replies cannot fall back to an unthreaded send, even after an approval. */
+export async function answerNativeMail(
+  taskId: string,
+  ask: NodeAsk<'mail.deliver'>,
+  account: { server: string; key: string },
+): Promise<Answer> {
+  const result = claimMailTicket(
+    taskId,
+    ask,
+    async (planned) => {
+      const ready = await planned
+      if (!ready.ok) {
+        return toolError(`Seti could not prepare a threaded reply (${ready.miss}). Nothing was sent.`)
+      }
+      if (ready.login !== account.key) {
+        return toolError('The Gmail account changed. Nothing was sent.')
+      }
+      return oneAtATime(taskId, async () => send({ taskId, tool: ask.tool, plan: ready.plan }, ready.login))
+    },
+    account.server,
+  )
+  return result ?? toolError('This exact Gmail reply needs approval. Nothing was sent.')
+}

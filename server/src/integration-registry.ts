@@ -10,7 +10,8 @@ import { enabledPluginServers } from './mcp-identity.js'
 import { markEntries, remoteHost } from './mcp-mark-entries.js'
 import { markedSlackClients } from './mcp-marks.js'
 import { withConfigWrite } from './mcp-write.js'
-import { GMAIL_PROFILE, SLACK_PROFILE, WHATSAPP_PROFILE } from './messaging/profiles.js'
+import { GMAIL_HOST, GMAIL_PROFILE, SLACK_PROFILE, WHATSAPP_PROFILE } from './messaging/profiles.js'
+import { supportsNativeWhatsApp } from './whatsapp/local-install.js'
 
 type Provider = IntegrationStatus['provider']
 type Driver = IntegrationDriver & { provider: Provider }
@@ -20,10 +21,11 @@ type Driver = IntegrationDriver & { provider: Provider }
 export async function integrationRegistry() {
   const host = readHostConfig()
   const entries = userStdioServers(host)
-  const [states, clients, rows] = await Promise.all([
+  const [states, clients, rows, native] = await Promise.all([
     hostStates(entries),
     markedSlackClients(markEntries(host)),
     sql<{ name: string; revision: string }[]>`SELECT name,revision FROM integration_manual`,
+    runtimePins(),
   ])
   const remotes = new Map(enabledPluginServers())
   if (isRecord(host.mcpServers)) {
@@ -51,7 +53,24 @@ export async function integrationRegistry() {
     const revision = createHash('sha256')
       .update(JSON.stringify([name, provider, source, pin.fingerprint]))
       .digest('hex')
-    drivers.push({ name, provider, source, revision, managed: manual.get(name) !== revision })
+    const managed = manual.get(name) !== revision
+    const config = remotes.get(name)
+    const entry = entries.get(name)
+    const eligible =
+      source === 'user' &&
+      managed &&
+      /^[a-zA-Z0-9_-]+$/u.test(name) &&
+      !name.includes('__') &&
+      ((provider === 'gmail' && nativeMailConfig(config)) ||
+        (provider === 'whatsapp' && entry !== undefined && supportsNativeWhatsApp(entry)))
+    drivers.push({
+      name,
+      provider,
+      source,
+      revision,
+      managed,
+      ...(eligible ? { native: native.some((row) => row.name === name && row.revision === revision) } : {}),
+    })
   }
   for (const name of servers('gmail')) {
     add(name, 'gmail')
@@ -88,6 +107,9 @@ export async function setIntegrationOwner(name: string, input: Pick<Driver, 'pro
     if (!driver) {
       throw new HttpError(409, 'This connection changed. Refresh Integrations and check the account.')
     }
+    if (driver.native === true) {
+      throw new HttpError(409, 'Switch back to connector tools before changing management.')
+    }
     if (input.managed) {
       await sql`DELETE FROM integration_manual WHERE name=${name} AND revision=${driver.revision}`
     } else {
@@ -117,5 +139,67 @@ export async function assertManualConnection(match: (driver: Driver) => boolean)
 }
 
 export async function forgetManualConnection(name: string) {
+  await sql`DELETE FROM integration_runtime WHERE name=${name}`
   await sql`DELETE FROM integration_manual WHERE name=${name}`
+}
+
+export const runtimePins = async () =>
+  sql<
+    { name: string; revision: string; provider: 'gmail' | 'whatsapp' }[]
+  >`SELECT name,revision,provider FROM integration_runtime ORDER BY name`
+
+/** Preserve the account name, grants, approval rules and follows across a switch. */
+export async function setIntegrationRuntime(name: string, input: { revision: string; native: boolean }) {
+  refuseDelegates('switch integration tools')
+  return withConfigWrite(async () => {
+    const { drivers } = await integrationRegistry()
+    const driver = drivers.find((d) => d.name === name && d.revision === input.revision)
+    if (driver?.native === undefined) {
+      throw new HttpError(409, 'Check this account and refresh Integrations before switching tools.')
+    }
+    if (input.native) {
+      await validateAccount(driver)
+      await sql`INSERT INTO integration_runtime(name,revision,provider) VALUES (${name},${driver.revision},${driver.provider}) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,provider=excluded.provider`
+    } else {
+      await sql`DELETE FROM integration_runtime WHERE name=${name}`
+    }
+    await audit.record({
+      actor: 'user',
+      kind: 'mcp.management_changed',
+      subject_type: 'mcp_server',
+      subject_id: name,
+      summary: `Use ${input.native ? 'native' : 'connector'} tools for ${name}`,
+      detail: { provider: driver.provider, native: input.native },
+    })
+    return { ...driver, native: input.native }
+  })
+}
+
+async function validateAccount(driver: Driver) {
+  const { name } = driver
+  if (driver.provider === 'gmail') {
+    if ((await runtimePins()).some((p) => p.provider === 'gmail' && p.name !== name)) {
+      throw new HttpError(409, 'Restore the previous Gmail account first. Follows use a single mailbox.')
+    }
+    const { gmailLogin } = await import('./gmail/grant.js')
+    const { checkMailThreading } = await import('./gmail/readiness.js')
+    if (gmailLogin()?.name !== name || (await checkMailThreading()).state !== 'ready') {
+      throw new HttpError(409, 'Check Gmail API access and the signed-in mailbox before switching tools.')
+    }
+  } else {
+    const { bridgeConnection } = await import('./whatsapp/bridge.js')
+    const state = await bridgeConnection(name, false)
+    if (!state.paired || !state.connected || state.outdated) {
+      throw new HttpError(409, 'Check the local WhatsApp bridge and phone link first.')
+    }
+  }
+}
+
+function nativeMailConfig(config: unknown) {
+  return (
+    isRecord(config) &&
+    config.type === 'http' &&
+    config.url === `https://${GMAIL_HOST}/mcp/v1` &&
+    config.headers === undefined
+  )
 }

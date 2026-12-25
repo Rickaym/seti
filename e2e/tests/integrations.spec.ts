@@ -245,7 +245,7 @@ test('adding Gmail keeps sign-in open across account refresh', async ({ page }) 
 })
 
 test('managed drivers leave the custom server list without losing tools or follows', async ({ page }) => {
-  const gmail = { name: 'gmail', managed: true, source: 'user', revision: 'a'.repeat(64) }
+  const gmail = { name: 'gmail', managed: true, native: false, source: 'user', revision: 'a'.repeat(64) }
   const rows = [
     { provider: 'gmail', drivers: [gmail] },
     {
@@ -304,6 +304,12 @@ test('managed drivers leave the custom server list without losing tools or follo
       },
     }),
   )
+  await page.route('**/api/mcp/integration-runtime/gmail', async (route) => {
+    const body = route.request().postDataJSON() as { native: boolean; revision: string }
+    expect(body.revision).toBe(gmail.revision)
+    gmail.native = body.native
+    await route.fulfill({ json: { data: gmail } })
+  })
   await page.route('**/api/mcp/integration-owner/gmail', async (route) => {
     expect(route.request().method()).toBe('PUT')
     gmail.managed = (route.request().postDataJSON() as { managed: boolean }).managed
@@ -320,6 +326,14 @@ test('managed drivers leave the custom server list without losing tools or follo
   await card.getByRole('button', { name: 'Gmail connection details' }).click()
   await card.getByText('1 tool', { exact: true }).click()
   await expect(card.getByText('read_mail')).toBeVisible()
+  for (const name of ['Use native tools', 'Restore connector tools']) {
+    await card.getByRole('button', { name }).click()
+    await page.getByRole('button', { name, exact: true }).last().click()
+    await expect(card.getByRole('button', { name: 'Switch to manual' })).toBeEnabled({
+      enabled: name === 'Restore connector tools',
+    })
+    await expect(card.getByText('7 active follows')).toBeVisible()
+  }
   await card.getByRole('button', { name: 'Switch to manual' }).click()
   await page.getByRole('button', { name: 'Switch to manual', exact: true }).last().click()
   await expect(card.getByText('Manual management', { exact: true })).toBeVisible()

@@ -1,5 +1,6 @@
 import type { IntegrationStatus } from '@seti/shared'
 import { sql } from './db.js'
+import { gmailLogin } from './gmail/grant.js'
 import { integrationRegistry } from './integration-registry.js'
 import { threadFollows } from './store/threads.js'
 
@@ -18,12 +19,20 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
     integrationRegistry(),
     activeFollows(),
   ])
+  const catalog = await driverTools(drivers)
   const connections = (provider: IntegrationStatus['provider']) => {
     const accounts = drivers.filter((d) => d.provider === provider)
     return {
       provider,
       servers: accounts.map((d) => d.name),
-      drivers: accounts.map(({ name, source, revision, managed }) => ({ name, source, revision, managed })),
+      drivers: accounts.map(({ name, source, revision, managed, native }) => ({
+        name,
+        source,
+        revision,
+        managed,
+        ...(native === undefined ? {} : { native }),
+        ...catalog.get(name),
+      })),
     }
   }
   return [
@@ -55,4 +64,30 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
       last_event_at: seen.whatsapp,
     },
   ]
+}
+
+/** Only return public tool names and a numeric project hint from the exact OAuth client. */
+async function driverTools(drivers: Awaited<ReturnType<typeof integrationRegistry>>['drivers']) {
+  const rows = new Map<string, { native_tools?: string[]; google_project?: string }>()
+  for (const driver of drivers) {
+    if (driver.native === undefined) {
+      continue
+    }
+    if (driver.provider === 'gmail') {
+      const login = gmailLogin()
+      const project =
+        login?.name === driver.name
+          ? /^(\d{5,20})-[\w-]+\.apps\.googleusercontent\.com$/u.exec(login.clientId ?? '')?.[1]
+          : undefined
+      const { nativeGmailTools } = await import('./gmail/native.js')
+      rows.set(driver.name, {
+        native_tools: nativeGmailTools.map((tool) => tool.name),
+        ...(project === undefined ? {} : { google_project: project }),
+      })
+    } else if (driver.provider === 'whatsapp') {
+      const { whatsappTools } = await import('./whatsapp/native.js')
+      rows.set(driver.name, { native_tools: whatsappTools.map((tool) => tool.name) })
+    }
+  }
+  return rows
 }

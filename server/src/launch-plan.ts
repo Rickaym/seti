@@ -14,10 +14,10 @@ import { agentTokenStamp } from './github-token.js'
 import { hostProxyEnv } from './host-proxy.js'
 import { launcherFrom, sandboxFrom } from './launcher.js'
 import { taskBorrowedServers } from './mcp-borrowed.js'
-import { hostedNames } from './mcp-host.js'
 import { effectiveCap } from './memory-cap.js'
 import type { ScopeKind } from './memory-scope.js'
 import { endpointOf } from './model-endpoints.js'
+import { relayedNames } from './native-runtime.js'
 import { pluginSources } from './plugin-sources.js'
 import { taskPluginConfigs } from './plugins.js'
 import { providerKeyConnection } from './provider-key.js'
@@ -200,7 +200,7 @@ export async function sandboxPlanFor(
     grant,
     denied: [...denied],
     borrowed: Object.keys(await taskBorrowedServers(task)),
-    hosted: await hostedNames(),
+    hosted: await relayedNames(),
     ssh: await sshPlan(await taskSsh(task.id)),
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,

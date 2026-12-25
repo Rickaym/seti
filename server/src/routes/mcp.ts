@@ -1,5 +1,6 @@
 import {
   integrationOwnerInput,
+  integrationRuntimeInput,
   mcpAuthCompleteInput,
   mcpClientSecretInput,
   mcpConnectorQuery,
@@ -20,7 +21,7 @@ import { fromEa, notEa, refuseEa, userOnly } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { ok, valid, validJson } from '../http.js'
 import { integrationDependencies } from '../integration-dependencies.js'
-import { setIntegrationOwner } from '../integration-registry.js'
+import { setIntegrationOwner, setIntegrationRuntime } from '../integration-registry.js'
 import { integrationStatus } from '../integration-status.js'
 import {
   addMcpServer,
@@ -49,6 +50,13 @@ export const mcpRoutes = new Hono()
     valid('param', mcpDefaultParams),
     validJson(integrationOwnerInput),
     async (c) => ok(c, await setIntegrationOwner(c.req.valid('param').name, c.req.valid('json'))),
+  )
+  .put(
+    '/integration-runtime/:name',
+    userOnly('switch integration tools'),
+    valid('param', mcpDefaultParams),
+    validJson(integrationRuntimeInput),
+    async (c) => ok(c, await setIntegrationRuntime(c.req.valid('param').name, c.req.valid('json'))),
   )
   .get('/integration-status', userOnly('check messaging integrations'), async (c) => ok(c, await integrationStatus()))
   .get('/integration-dependencies', userOnly('review integration access'), async (c) => {
