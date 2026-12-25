@@ -41,7 +41,7 @@ export function ProfileLoginsCard({ profile, onChanged }: { profile: CredentialP
   return (
     <SettingsCard title="Runtime accounts">
       {data === null ? (
-        <p className="text-sm text-muted-foreground">{error === '' ? 'Loading accounts...' : error}</p>
+        <p className="px-3 py-3 text-sm text-muted-foreground">{error === '' ? 'Loading accounts...' : error}</p>
       ) : (
         (['codex', 'claude'] as const).map((runtime) => {
           const codex = runtime === 'codex'
@@ -76,9 +76,8 @@ export function ProfileLoginsCard({ profile, onChanged }: { profile: CredentialP
           )
         })
       )}
-      <p className="text-xs text-muted-foreground">
-        Save accounts in runtime settings first. Changing a login can interrupt active calls for every agent using this
-        credential.
+      <p className="px-3 py-3 text-xs text-pretty text-muted-foreground">
+        Add accounts in Runtimes first. Changing a login can interrupt agents that use this credential.
       </p>
     </SettingsCard>
   )
