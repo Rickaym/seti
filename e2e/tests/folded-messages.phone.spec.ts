@@ -2,7 +2,7 @@ import { expect, test, unique } from './support/fixtures.js'
 import { entryWith, expectFolded, seedFoldedChat, shownLines, TAILS } from './support/folded-messages.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-test('a phone folds a long group chat message to three lines and a tap opens it in place', async ({ page }) => {
+test('a phone folds a long group chat message to two lines and a tap opens it in place', async ({ page }) => {
   const id = await seedFoldedChat(unique('Phone folds'))
   await page.goto(`/#agents/${id}`)
   const team = entryWith(page, 'Here is where the import stands')
