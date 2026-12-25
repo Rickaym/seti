@@ -1138,6 +1138,35 @@ word, in its memory only, until it restarts. It never stores or logs the token, 
 Google's answers. Each check is audited with whether it was ready, the reason and the scope names.
 The EA, agents and mods cannot run the check and see only whether the result was ready.
 
+### Composing threaded replies
+
+Seti's server can also plan and send a Gmail reply itself with the same sign-in, so that the
+reply carries `In-Reply-To`, `References`, the thread's subject and the quoted original, which
+Google's Gmail MCP server leaves out ([THR-20](protocol.md#10-inbound-events) to THR-24). No
+route, Seti tool, EA tool, mod or node ask reaches it, so nothing can make Seti send mail this way
+yet. The token stays in the server: it goes only in the `Authorization` header of requests to
+`gmail.googleapis.com`, never in a URL, and never to an agent, a sandbox or another node. Each
+request refuses redirects and stops at a time limit, and Seti reads a bounded amount of each
+answer.
+
+The answered message's HTML is someone else's content and the agent's HTML is not the user's, so
+Seti rebuilds both from scratch and keeps only formatting: nothing that runs, loads, overlays or
+hides survives, the agent's HTML loads no remote image and cannot dress itself up as a quote or a
+signature, and every fragment is closed by Seti, so none can swallow the next. Remote images in
+the quote keep the address the original had, so the reply loads nothing the original did not.
+Header values from the call or the answered message cannot carry a line break, so neither can add
+a header such as `Bcc`, and every address the call gives must be exactly one plain address.
+
+Seti does not yet send Bcc on these replies. Gmail removes the `Bcc` header from the copies it
+delivers when a message is sent through its API; that needs one live confirmation before this
+path carries Bcc, and until then a reply that names `bcc` is refused.
+
+A reply goes out at most once, exactly as planned. When Seti cannot tell whether Gmail sent it,
+such as after a timeout, it reports the outcome as unknown and only searches the mailbox for the
+reply's `Message-ID`; it never sends again, and an empty search is no proof that nothing went
+out. Seti stores and logs nothing it plans or reads. Your addresses, display name and signature
+stay in its memory for 10 minutes.
+
 ## Treating an MCP server as Slack, mail or WhatsApp
 
 Seti knows a messaging server by where it connects or what it runs, never by its name. For any
