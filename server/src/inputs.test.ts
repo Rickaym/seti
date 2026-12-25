@@ -478,7 +478,7 @@ describe('task inputs', () => {
     const id = await newTask('queue')
     const res = await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: 1 })
     expect(res.status).toBe(409)
-    expect(await res.json()).toMatchObject({ error: { title: 'No update is waiting for the agent' } })
+    expect(await res.json()).toMatchObject({ error: { title: 'No update waits that you can dismiss' } })
     expect((await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: 0 })).status).toBe(400)
     expect((await sendRaw('POST', `/${id}/inputs/dismiss`, {})).status).toBe(400)
   })

@@ -173,12 +173,15 @@ export const taskInputs = {
   /** Whether an update waits for the user's next message. */
   held: async (taskId: string): Promise<boolean> =>
     (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId)} AND ${HELD} LIMIT 1`).length > 0,
-  /** Marks the waiting updates up to `upTo` dismissed; returns their ids, oldest first. */
+  /**
+   * Marks the waiting updates up to `upTo` dismissed, except answers to the agent's questions,
+   * which always reach it; returns their ids, oldest first.
+   */
   dismiss: async (taskId: string, upTo: number, at: string): Promise<number[]> =>
     (
       await sql<{ id: number }[]>`UPDATE task_message
         SET payload = (payload::jsonb || jsonb_build_object('dismissed_at', ${at}::text))::text
-        WHERE ${waiting(taskId)} AND id <= ${upTo}
+        WHERE ${waiting(taskId)} AND id <= ${upTo} AND NOT (${ANSWERS})
         RETURNING id`
     )
       .map((row) => row.id)

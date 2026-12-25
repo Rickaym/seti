@@ -162,7 +162,10 @@ export async function deliverPending(taskId: string, actor: AuditActor, how: Han
   return count
 }
 
-/** Discards waiting updates up to `upTo`, the newest the caller saw; the transcript keeps them. */
+/**
+ * Discards waiting updates up to `upTo`, the newest the caller saw, except answers to the agent's
+ * questions; the transcript keeps them.
+ */
 export async function dismissPending(taskId: string, upTo: number, actor: AuditActor): Promise<InputsDismissed> {
   const task = await tasks.get(taskId)
   if (!task) {
@@ -174,7 +177,7 @@ export async function dismissPending(taskId: string, upTo: number, actor: AuditA
     return found.flatMap((row) => (row?.kind === 'input' ? [row] : []))
   })
   if (rows.length === 0) {
-    throw new HttpError(409, 'No update is waiting for the agent')
+    throw new HttpError(409, 'No update waits that you can dismiss')
   }
   for (const row of rows) {
     publish(taskId, { type: 'updated', row })

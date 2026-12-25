@@ -188,6 +188,11 @@ def queued_update_rows(messages: list[Any]) -> list[dict[str, Any]]:
     return queued
 
 
+def carries_answers(payload: Mapping[str, Any]) -> bool:
+    """Whether an update carries the user's answers to the agent's questions, which Seti never dismisses."""
+    return payload.get("source") == "seti" and payload.get("kind") == "answered"
+
+
 def context_file_name(f: Mapping[str, Any]) -> str:
     """A CLAUDE.md file as the user says it."""
     return "user-level CLAUDE.md" if f.get("key") == "user" else str(f.get("label") or f.get("key"))

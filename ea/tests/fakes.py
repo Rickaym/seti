@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from seti_ea.config import Settings
-from seti_ea.toolkit import queued_update_rows
+from seti_ea.toolkit import carries_answers, queued_update_rows
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
 SETI_TOKEN = "t" * 43
@@ -1859,7 +1859,11 @@ class FakeSeti:
                 return ok({**task, "status": "running"}) if task else err(404, "Task not found")
             case ["tasks", task_id, "inputs", "dismiss"]:
                 rows = self.task_messages.get(task_id, self.messages)
-                waiting = [r for r in queued_update_rows(rows) if r["id"] <= body["up_to"]]
+                waiting = [
+                    r
+                    for r in queued_update_rows(rows)
+                    if r["id"] <= body["up_to"] and not carries_answers(r["payload"])
+                ]
                 for row in waiting:
                     row["payload"]["dismissed_at"] = "2026-09-27T12:00:00.000Z"
                 sources = list(dict.fromkeys(r["payload"]["source"] for r in waiting))
