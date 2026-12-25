@@ -4,7 +4,7 @@ import { isRecord } from '@seti/shared'
 import { z } from 'zod'
 import { tasks } from '../db.js'
 import { listGmailAttachments, saveGmailAttachment } from '../gmail/download.js'
-import { seenMessage } from '../gmail/reads.js'
+import { seenAttachmentMessage } from '../gmail/reads.js'
 import { HttpError } from '../http.js'
 import { readHostConfig } from '../mcp-borrowed.js'
 import { GMAIL_HOST } from '../messaging/profiles.js'
@@ -38,7 +38,27 @@ export async function attachmentServers(taskId: string) {
     .map(([name]) => name)
 }
 
-async function run(action: 'list' | 'save', { caller, args }: ModCommandCall) {
+// Google returns JSON with base64 bodies. Bound memory before even reading message metadata.
+const busy = new Set<string>()
+const MAX_ACTIVE = 2
+
+async function run(action: 'list' | 'save', call: ModCommandCall) {
+  const id = call.caller.agent
+  if (id === null) {
+    throw new HttpError(403, 'Only an agent can request its own attachments.')
+  }
+  if (busy.has(id) || busy.size >= MAX_ACTIVE) {
+    throw new HttpError(429, 'Gmail attachments are busy. Try again after the current transfer finishes.')
+  }
+  busy.add(id)
+  try {
+    return await transfer(action, call)
+  } finally {
+    busy.delete(id)
+  }
+}
+
+async function transfer(action: 'list' | 'save', { caller, args }: ModCommandCall) {
   const { server, message, task } = target.parse(args)
   if (caller.source !== 'agent' || caller.agent !== task) {
     throw new HttpError(403, 'Only the calling agent can request its own attachments.')
@@ -54,7 +74,7 @@ async function run(action: 'list' | 'save', { caller, args }: ModCommandCall) {
     ) {
       throw new HttpError(403, 'This agent needs explicit access to the Gmail server.')
     }
-    if (!active || modCommands.get(key) !== active || seenMessage(task, server, message) === null) {
+    if (!active || modCommands.get(key) !== active || !seenAttachmentMessage(task, server, message)) {
       throw new HttpError(
         403,
         'Enable Gmail attachments and read the message with this server in the current turn first.',

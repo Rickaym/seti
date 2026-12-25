@@ -65,7 +65,24 @@ it('checks discovery, caller, current turn, explicit server access and revocatio
     },
   ] as RuntimeEvent[])
   expect((await callSetiTool(entry, taskId, { ...args, task: 'someone' })).isError).toBe(true)
-  expect((await callSetiTool(entry, taskId, args)).content[0]?.text).toContain('"files"')
+  let release: () => void = () => undefined
+  const pause = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  list.mockImplementationOnce(async () => {
+    await pause
+    return []
+  })
+  const pending = callSetiTool(entry, taskId, args)
+  try {
+    await vi.waitFor(() => {
+      expect(list).toHaveBeenCalledTimes(1)
+    })
+    expect((await callSetiTool(entry, taskId, args)).content[0]?.text).toContain('busy')
+  } finally {
+    release()
+  }
+  expect((await pending).content[0]?.text).toContain('"files"')
   expect(list).toHaveBeenCalledTimes(1)
   await taskMcpChoices.set(taskId, { work: false })
   expect((await callSetiTool(entry, taskId, args)).isError).toBe(true)

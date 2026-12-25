@@ -129,3 +129,32 @@ it('stops if the selected account disconnects while saving', async () => {
   ).rejects.toMatchObject({ status: 403 })
   expect(fs.readdirSync(files)).toEqual([])
 })
+
+it('rejects a replacement sign-in under the same server key', async () => {
+  const { access, list, save, files } = setup()
+  const id = (await list())[1]?.id ?? ''
+  await expect(
+    save(id, async () => {
+      access.tokens.logins = () => [{ ...login, accessToken: 'replaced' }]
+      return Promise.resolve()
+    }),
+  ).rejects.toMatchObject({ status: 403 })
+  expect(fs.readdirSync(files)).toEqual([])
+})
+
+it('cleans up a staged download when access changes during writing', async () => {
+  const { list, save, files } = setup()
+  const id = (await list())[0]?.id ?? ''
+  let count = 0
+  await expect(
+    save(id, async () => {
+      count += 1
+      if (count === 2) {
+        throw new Error('Revoked')
+      }
+      return Promise.resolve()
+    }),
+  ).rejects.toMatchObject({ status: 409 })
+  expect(count).toBe(2)
+  expect(fs.readdirSync(path.join(files, 'Downloads', 'Gmail'))).toEqual([])
+})

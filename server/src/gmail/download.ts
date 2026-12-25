@@ -64,6 +64,11 @@ async function read(server: string, message: string, { tokens, fetcher }: Access
   if (token === null || token === '') {
     throw new HttpError(403, 'Sign in to this Gmail connection again')
   }
+  // Refresh may rotate the saved credentials. Pin the resulting login through publication.
+  const refreshed = namedLogin(tokens, server)
+  if (refreshed.key !== login.key || (refreshed.accessToken !== token && refreshed.accessToken !== login.accessToken)) {
+    throw new HttpError(403, 'The Gmail connection changed. Read the message again.')
+  }
   const { root, message: answer } = await readPayload(token, message, fetcher)
   if (answer.id !== message) {
     throw new HttpError(502, 'Gmail returned a different message')
@@ -80,7 +85,12 @@ async function read(server: string, message: string, { tokens, fetcher }: Access
     return { part, info: { id, name, type, size } }
   })
   const verifyLogin = () => {
-    if (namedLogin(tokens, server).key !== login.key) {
+    const current = namedLogin(tokens, server)
+    if (
+      current.key !== refreshed.key ||
+      current.accessToken !== refreshed.accessToken ||
+      current.refreshToken !== refreshed.refreshToken
+    ) {
       throw new HttpError(403, 'The Gmail connection changed. Read the message again.')
     }
   }
@@ -108,13 +118,17 @@ export async function listGmailAttachments(
 }
 
 /** Pin each actual directory for the whole operation, rejecting links even between mkdir and open. */
-function inFolder<T>(dir: string, remaining: readonly string[], write: (folder: string) => T): T {
+async function inFolder<T>(
+  dir: string,
+  remaining: readonly string[],
+  write: (folder: string) => Promise<T>,
+): Promise<T> {
   const fd = fs.openSync(dir, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW)
   try {
     const pinned = `/proc/self/fd/${String(fd)}`
     const [name, ...rest] = remaining
     if (name === undefined) {
-      return write(pinned)
+      return await write(pinned)
     }
     const child = path.join(pinned, name)
     try {
@@ -124,26 +138,43 @@ function inFolder<T>(dir: string, remaining: readonly string[], write: (folder: 
         throw e
       }
     }
-    return inFolder(child, rest, write)
+    return await inFolder(child, rest, write)
   } finally {
     fs.closeSync(fd)
   }
 }
 
-function publish(task: AgentRef, name: string, bytes: Buffer) {
+async function publish(task: AgentRef, name: string, bytes: Buffer, authorize: () => Promise<void>) {
+  const root = agentPaths(task).files
   try {
-    return inFolder(agentPaths(task).files, FOLDERS, (dir) => {
+    return await inFolder(root, FOLDERS, async (dir) => {
       const temp = path.join(dir, `.${randomUUID()}.tmp`)
-      const fd = fs.openSync(temp, 'wx', 0o600)
+      const file = await fs.promises.open(temp, 'wx', 0o600)
       try {
-        fs.writeFileSync(fd, bytes)
+        await file.writeFile(bytes)
+        await authorize()
+        const actual = fs.fstatSync(file.fd)
+        const staged = fs.lstatSync(temp)
+        if (
+          actual.ino !== staged.ino ||
+          actual.dev !== staged.dev ||
+          fs.realpathSync(dir) !== path.join(fs.realpathSync(root), ...FOLDERS)
+        ) {
+          throw new HttpError(409, 'The download destination changed.')
+        }
         return moveInto(dir, name, temp)
       } finally {
-        fs.closeSync(fd)
-        fs.rmSync(temp, { force: true })
+        try {
+          await file.close()
+        } finally {
+          fs.rmSync(temp, { force: true })
+        }
       }
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof HttpError) {
+      throw e
+    }
     throw new HttpError(409, 'Cannot save into Downloads/Gmail. Check the workspace folders and available space.')
   }
 }
@@ -173,6 +204,9 @@ export async function saveGmailAttachment(
   }
   await recheck()
   verifyLogin()
-  const name = publish(task, info.name, bytes)
+  const name = await publish(task, info.name, bytes, async () => {
+    await recheck()
+    verifyLogin()
+  })
   return { path: path.join(...FOLDERS, name), name, type: info.type, size: info.size, sha256: sha256(bytes) }
 }
