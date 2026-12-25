@@ -5,6 +5,53 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.6.0 - 2026-12-25
+
+Mod API 1.58.0.
+
+### Features
+
+- questions: show a waiting question on an agent that is still working (#1035)
+- ui: unify terminal, diff and files in the agent panel (#1033)
+- questions: an agent keeps working while its question waits for you (#1034)
+- mail: compose and send a properly threaded reply through the Gmail API (#1029)
+- agents: show where an agent passed on your words (#1024)
+- mail: check whether Seti can send threaded replies with the Gmail sign-in (#1025)
+- security: scrub secrets from tool output Seti relays to agents, off by default (#1019)
+- agents: an agent can show another agent the user's own words, vouched for by Seti (#1021)
+- home: name a followed thread on the graph by its subject or group (#1022)
+- threads: name a followed thread by its subject or chat name (#1020)
+- home: the graph shows the channels and threads that wake each agent (#1009)
+- requests: show what a reply answers on its request card (#1018)
+- credentials: set a credential's GitHub App in Settings (#1017)
+- chat: attach the Slack message a pasted link points to (#1016)
+- credentials: sign agents in to GitHub as a GitHub App (#1014)
+- agents: agents in the group chat can see each other's status and wait for a turn to end (#1008)
+- harness: guard upgrades, recover pending resumes and rebalance sandbox resources (#995)
+- harness: inspect agent access, refresh instructions and compare provider reliability (#997)
+- credentials: assign saved Codex and Claude logins to profiles (#996)
+- agents: open each enabled desk in the agent workspace (#991)
+
+### Fixes
+
+- questions: dismissing queued updates keeps your answers (#1037)
+- requests: keep a request card to what you decide on, routine detail behind an info icon (#1031)
+- requests: an answered card leaves smoothly and the chat keeps its place (#1030)
+- agents: tell agents to cite the user's words and to ask for a receipt before asking again (#1028)
+- questions: an agent needs you for a question only once it has nothing else to do (#1026)
+- requests: show the whole message a reply answers, without repeating the card (#1023)
+- permissions: answer a server's confirmation from the user's Allow rule (#1015)
+- chat: show a queued message where the agent received it (#1013)
+- threads: follow modern Gmail conversation links (#1006)
+- ssh: allow fresh connections for SFTP gateways that stall on reuse (#1005)
+- retention: preserve worktrees when Git status cannot be verified (#1000)
+- harness: isolate access refresh failures and keep requests under user control (#993)
+- codex: handle unavailable nested delegation and verify account MCP access (#999)
+- codex: redirect denied calls and reconcile orphaned subagents (#994)
+- harness: refresh inherited tools, connections and context for running agents (#990)
+- sandbox: refresh SSH grants and trusted hosts during a running turn (#988)
+- sandbox: issue TLS certificates for long DNS names (#989)
+
 ## 0.5.0 - 2026-12-20
 
 Mod API 1.58.0.
