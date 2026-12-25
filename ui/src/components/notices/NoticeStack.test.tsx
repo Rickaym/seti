@@ -116,6 +116,15 @@ describe('request notifications', () => {
 })
 
 describe('the one notification stack', () => {
+  it('keeps three pending decisions visible ahead of newer completions for the same agent', () => {
+    toast('Finished work', { taskId: 't1', workspaceId: 'w1', at: '2026-12-01T10:01:00.000Z' })
+    const html = show([1, 2, 3].map((n) => call(n, { task_id: 't1' })))
+    expect(html).not.toContain('Finished work')
+    expect(html).toContain('make step-1')
+    expect(html).toContain('make step-2')
+    expect(html).toContain('make step-3')
+  })
+
   it('shows only the open workspace requests and notices, and what belongs to none', () => {
     const html = show([call(1), call(2)], (task) => (task === 't2' ? 'w2' : 'w1'))
     expect(html).toContain('make step-1')

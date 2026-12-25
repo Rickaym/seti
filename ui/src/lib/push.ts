@@ -46,6 +46,38 @@ function sameKey(subscription: PushSubscription, publicKey: string): boolean {
   return theirs.length === ours.length && theirs.every((byte, index) => byte === ours[index])
 }
 
+const expired = (subscription: PushSubscription) =>
+  typeof subscription.expirationTime === 'number' && subscription.expirationTime <= Date.now()
+
+export type LocalPush = 'missing' | 'expired' | 'changed key' | 'changed endpoint' | 'active' | 'unavailable'
+
+/** Inspection never prompts, subscribes or sends a browser endpoint to the server. */
+export async function inspectPush(publicKey: string | null, endpointHash?: string): Promise<LocalPush> {
+  try {
+    const current = await navigator.serviceWorker.getRegistration()
+    const subscription = await current?.pushManager.getSubscription()
+    if (!subscription) {
+      return 'missing'
+    }
+    if (expired(subscription)) {
+      return 'expired'
+    }
+    if (publicKey !== null && !sameKey(subscription, publicKey)) {
+      return 'changed key'
+    }
+    if (endpointHash !== undefined) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(subscription.endpoint))
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+      if (hash !== endpointHash) {
+        return 'changed endpoint'
+      }
+    }
+    return 'active'
+  } catch {
+    return 'unavailable'
+  }
+}
+
 function deviceInput(subscription: PushSubscription): PushDeviceInput {
   const json = subscription.toJSON()
   return {
@@ -58,21 +90,20 @@ function deviceInput(subscription: PushSubscription): PushDeviceInput {
 }
 
 /** Asks for permission, subscribes with Seti's key and saves the subscription for this device. */
-export async function enablePush(publicKey: string): Promise<NotificationStatus> {
+export async function enablePush(publicKey: string, renew = false): Promise<NotificationStatus> {
   // Safari asks only within the tap, so nothing may be awaited before this.
-  const permission = await Notification.requestPermission()
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   if (permission !== 'granted') {
     throw new Error('Notifications are blocked for Seti in this browser')
   }
   const { pushManager } = await registration()
-  const existing = await pushManager.getSubscription()
-  if (existing !== null && !sameKey(existing, publicKey)) {
+  let existing = await pushManager.getSubscription()
+  if (existing !== null && (renew || expired(existing) || !sameKey(existing, publicKey))) {
     await existing.unsubscribe()
+    existing = null
   }
   const subscription =
-    existing !== null && sameKey(existing, publicKey)
-      ? existing
-      : await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
+    existing ?? (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }))
   const input = deviceInput(subscription)
   return withStepUp(async () => apiPut<NotificationStatus>(`/notifications/devices/${deviceId()}`, input))
 }

@@ -1,4 +1,5 @@
 import {
+  deviceId as deviceSchema,
   awayInput,
   notifyScopeInput,
   notificationFocusInput,
@@ -8,8 +9,10 @@ import {
   testNotificationInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { awayState, setAway } from '../away.js'
 import { currentBrowserSession } from '../browser-session.js'
+import { seeDecision, testDecision } from '../decision-push.js'
 import { refuseAgent, userOnly } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import { requireStepUpWhileEnforced } from '../mods/consent-guard.js'
@@ -73,7 +76,14 @@ export const notificationRoutes = new Hono()
     userOnly(PUSH_DEVICES),
     valid('param', pushDeviceParams),
     validJson(notifyScopeInput),
-    async (c) => ok(c, await changeNotifyScope(c.req.valid('param').device_id, c.req.valid('json'))),
+    async (c) => {
+      const id = c.req.valid('param').device_id
+      const change = c.req.valid('json')
+      if (change.requests !== undefined || change.private_requests !== undefined || change.all_requests !== undefined) {
+        await stepUpUnlessOwn(id)
+      }
+      return ok(c, await changeNotifyScope(id, change))
+    },
   )
   .put('/focus', validJson(notificationFocusInput), (c) => {
     const report = c.req.valid('json')
@@ -88,6 +98,27 @@ export const notificationRoutes = new Hono()
     return ok(c, await awayState())
   })
   .put('/away', validJson(awayInput), async (c) => ok(c, await setAway(c.req.valid('json'))))
-  .post('/test', validJson(testNotificationInput), async (c) =>
-    ok(c, await sendTestNotification(c.req.valid('json').device_id)),
+  .post(
+    '/requests/seen',
+    userOnly('report a request seen'),
+    validJson(
+      z.object({
+        tag: z.string().regex(/^(decision-[A-Za-z0-9_-]{43}|test-[a-f0-9-]{36})$/),
+        device_id: deviceSchema.optional(),
+        opened: z.boolean().optional(),
+      }),
+    ),
+    async (c) => {
+      const { tag, opened, device_id } = c.req.valid('json')
+      await seeDecision(tag, opened === true, device_id)
+      return c.body(null, 204)
+    },
   )
+  .post('/test', validJson(testNotificationInput), async (c) => {
+    const input = c.req.valid('json')
+    if (input.request === true) {
+      refuseAgent('test a request notification')
+      return ok(c, await testDecision(input.device_id))
+    }
+    return ok(c, await sendTestNotification(input.device_id))
+  })

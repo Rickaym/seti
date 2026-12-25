@@ -157,7 +157,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
   const choice = question.multi ? MultiChoice : SingleChoice
   const Control = question.kind === 'yes_no' ? YesNo : choice
   const heading = useId()
-  const seen = useSeenCard<HTMLElement>(questionCardKey(question.id))
+  const seen = useSeenCard<HTMLElement>(questionCardKey(question.id), `questions:${question.group_id}`)
   const server = question.server
   const ownWords = server === null || question.options.length === 0
   const dismiss =

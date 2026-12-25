@@ -30,7 +30,8 @@ function toastShows(notice: ToastNotice, scope: AttentionScope, onScreen: Readon
   return scope.hearsTask(notice.taskId) && scope.hears(notice.workspaceId)
 }
 
-/** Everything the stack holds now, oldest first, so the newest sits at the bottom. */
+/** The last entries get the desktop slots and the phone bar. Prioritize open decisions over
+ * every toast, then persistent notices over transients, oldest first within each group. */
 export function stackItems({ wanted, answered, toasts, scope, onScreen }: StackInput): StackItem[] {
   const keys = new Set(wanted.map((item) => item.key))
   const requests = [...wanted, ...answered.filter((item) => !keys.has(item.key))].map((item): StackItem => ({
@@ -42,7 +43,17 @@ export function stackItems({ wanted, answered, toasts, scope, onScreen }: StackI
   const notices = toasts
     .filter((notice) => toastShows(notice, scope, onScreen))
     .map((notice): StackItem => ({ type: 'toast', key: notice.key, at: notice.at, notice }))
-  return [...requests, ...notices].toSorted((a, b) => a.at.localeCompare(b.at))
+  const settled = new Set(answered.map((item) => item.key))
+  const priority = (item: StackItem): number => {
+    if (item.type === 'request') {
+      return settled.has(item.key) ? 1 : 2
+    }
+    return item.notice.leavesAt === null ? 1 : 0
+  }
+  return [...requests, ...notices].toSorted((a, b) => {
+    const difference = priority(a) - priority(b)
+    return difference === 0 ? a.at.localeCompare(b.at) : difference
+  })
 }
 
 const TONE_LABELS: Record<NoticeTone, string> = {

@@ -145,6 +145,16 @@ export interface Question {
   unread_by_agent?: true
 }
 
+/** What Seti puts before the runtime's call id on the questions of an ask_question call. */
+export const ASK_ID_PREFIX = 'ask_question:'
+
+/**
+ * Whether the question is an agent's ask_question: its call returned at once, no call ever
+ * waits on it, and its answers reach the agent as Seti's update. Its group id is not marked.
+ */
+export const isAsyncAsk = (question: Pick<Question, 'kind' | 'server' | 'tool_use_id'>): boolean =>
+  question.kind !== 'secret' && question.server === null && question.tool_use_id.startsWith(ASK_ID_PREFIX)
+
 const NO = new Set(['no', 'nope'])
 const YES = new Set(['yes', 'yep'])
 

@@ -146,7 +146,14 @@ describe('the since-you-left brief', () => {
     expect(briefSentence(1, 1, 1)).toBe('One agent finished, one update came in and one needs you.')
   })
 
+  it('leaves completed work out of the brief by default', async () => {
+    const since = new Date().toISOString()
+    await newTask('Done', { closing_line: 'Shipped', updated_at: justAfter(since) })
+    expect(await buildBrief(since, new Date().toISOString())).toBeNull()
+  })
+
   it('lists needs-you first, then one line per agent in its own words, and nothing when quiet', async () => {
+    await notificationSettings.set({ ...DEFAULT_TIERS, finished: 'brief' })
     const since = new Date().toISOString()
     expect(await buildBrief(since, new Date().toISOString())).toBeNull()
     const old = await newTask('Older', { closing_line: 'Done long ago', updated_at: '2020-01-01T00:00:00.000Z' })
@@ -180,6 +187,7 @@ describe('the since-you-left brief', () => {
     { name: 'a turn the user started, not the EA', muted: false, ended: 'after', origin: 'ea', listed: false },
     { name: 'a turn with a recorded origin', muted: false, ended: 'after', origin: null, listed: false },
   ] as const)('lists an agent as finished only for $name', async ({ muted, ended, origin, listed }) => {
+    await notificationSettings.set({ ...DEFAULT_TIERS, finished: 'brief', active: 'off' })
     const since = new Date().toISOString()
     const fields = {
       closing_line: 'Done',
@@ -220,14 +228,15 @@ describe('the since-you-left brief', () => {
     const since = new Date().toISOString()
     const watched = await newTask('Watched', { closing_line: 'Shipped', updated_at: justAfter(since) })
     await eaWatches.add(watched.id, '', since)
-    await notificationSettings.set({ ...DEFAULT_TIERS, digest: 'off' })
+    await notificationSettings.set({ ...DEFAULT_TIERS, digest: 'off', finished: 'brief' })
     expect(await buildBrief(since, new Date().toISOString())).toBeNull()
-    await notificationSettings.set(DEFAULT_TIERS)
+    await notificationSettings.set({ ...DEFAULT_TIERS, finished: 'brief' })
     expect((await buildBrief(since, new Date().toISOString()))?.changed).toHaveLength(1)
     await eaWatches.remove(watched.id)
   })
 
   it('waits for the user to come back, shows on every page, and goes once dismissed or told', async () => {
+    await notificationSettings.set({ ...DEFAULT_TIERS, finished: 'notify' })
     const left = Date.now() - 2 * AWAY_MS
     resetPresence(left)
     await newTask('Billing', { closing_line: 'Fixed the rounding bug' })

@@ -9,6 +9,12 @@ const AWAY_MS = 2000
 
 export const BRIEF_ENV = { ...FAKE_CLAUDE_ENV, SETI_AWAY_MS: String(AWAY_MS) }
 
+/** Opt completion scenarios in explicitly. The default keeps them out of both surfaces. */
+export async function setFinished(request: APIRequestContext, finished: 'brief' | 'silent' | 'notify') {
+  const response = await request.put('/api/notifications/settings', { data: { finished } })
+  expect(response.ok(), 'set Finished preference').toBe(true)
+}
+
 /** Shows or hides the page as switching apps does; the page reports its focus either way. */
 async function setVisible(page: Page, visible: boolean): Promise<void> {
   const reported = page.waitForRequest((req) => req.url().endsWith('/api/notifications/focus'))

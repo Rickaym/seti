@@ -45,6 +45,9 @@ export function noteLaunch(url: URL): void {
   app = appHold(url, tabStorage()) ?? app
 }
 
+/** Native notification permission at launch, independent of the site's push permission. */
+export const androidNotificationPermission = (): boolean | null => app?.notifies ?? null
+
 /** Notifications as they really are: in the app, its own permission, which the page cannot see. */
 export function notifications(hold: AppHold | null = app): NotificationPermission | 'unsupported' {
   if (hold !== null && hold.notifies !== null) {

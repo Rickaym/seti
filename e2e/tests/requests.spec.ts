@@ -134,7 +134,7 @@ test('the status bar opens Requests while each agent that needs you has a reques
   await archiveOtherWaiting(request, [asker.id])
   await page.goto('/#home')
   const item = needsYouItem(page)
-  await expect(item).toHaveText('1 need you')
+  await expect(item).toHaveText(/Needs you \u00b7 1\s*Review/)
   await item.hover()
   await expect(page.getByRole('tooltip')).toContainText('Click to answer them in Requests.')
   await item.click()
@@ -142,7 +142,7 @@ test('the status bar opens Requests while each agent that needs you has a reques
   await expect(requestsGroup(page, asker.title)).toBeVisible()
 
   const failed = await seedAgent(unique('Failed elsewhere'), { status: 'error' })
-  await expect(item).toHaveText('2 need you')
+  await expect(item).toHaveText(/Needs you \u00b7 2\s*Review/)
   await item.click()
   await expect(page).toHaveURL(/#agents$/)
   await expect(needsYouList(page).locator(`[data-task-id="${failed}"]`)).toBeVisible()

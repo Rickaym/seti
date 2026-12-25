@@ -3,6 +3,7 @@ import {
   ASKED_IN_REPLY,
   ATTENTION_TIERS,
   classifyFailure,
+  failed,
   needsYou,
   NO_CLOSING_LINE,
   STEP_UP_REFUSAL,
@@ -23,6 +24,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { firstLine } from './closing-line.js'
 import { tasks } from './db.js'
+import { handlesDecision } from './decision-push.js'
 import { eaCarries, routeAttention } from './ea-attention.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
@@ -101,8 +103,18 @@ interface AgentPush {
   body: () => Promise<string>
 }
 
+function turnPreference(task: Task, kind: AgentNotifyKind) {
+  if (kind === 'finished') {
+    return { turn: 'finished' as const }
+  }
+  return failed(task.status) ? { turn: 'failure' as const } : {}
+}
+
 async function pushAgent(task: Task, push: AgentPush, at: number): Promise<number> {
   if (task.notifications_muted || task.archived_at !== null || !firstTime(task, push.mark)) {
+    return 0
+  }
+  if (push.kind === 'needs_you' && !failed(task.status) && (await handlesDecision(task.id))) {
     return 0
   }
   if (push.mark === 'needs_you' && !(await reasonIsNews(task))) {
@@ -113,6 +125,7 @@ async function pushAgent(task: Task, push: AgentPush, at: number): Promise<numbe
   }
   const event = {
     tier: 'active',
+    ...turnPreference(task, push.kind),
     needsYou: push.kind === 'needs_you',
     workspaceId: task.workspace_id,
   } as const
@@ -126,7 +139,7 @@ async function pushAgent(task: Task, push: AgentPush, at: number): Promise<numbe
   const payload: NotificationPayload = {
     title: task.title,
     body: await push.body(),
-    tag: task.id,
+    tag: push.kind === 'finished' ? `finished-${task.id}` : task.id,
     url: agentUrl(task.id),
     kind: push.kind,
     badge: await needsYouCount(),
@@ -134,7 +147,7 @@ async function pushAgent(task: Task, push: AgentPush, at: number): Promise<numbe
   const delivery: Delivery = {
     ttl: TURN_TTL_S,
     urgency: push.kind === 'needs_you' ? 'high' : 'normal',
-    topic: topicOf(task.id),
+    topic: topicOf(payload.tag),
   }
   return deliveredCount(await deliverAll(targets, payload, delivery))
 }
@@ -233,7 +246,11 @@ export async function changeNotificationSettings(
 ): Promise<NotificationStatus> {
   const before = await notificationSettings.get()
   const next: NotificationSettings = { ...before, ...change }
-  if (ATTENTION_TIERS.some((tier) => next[tier] !== before[tier])) {
+  if (
+    next.finished !== before.finished ||
+    next.failures !== before.failures ||
+    ATTENTION_TIERS.some((tier) => next[tier] !== before[tier])
+  ) {
     await notificationSettings.set(next, write.db)
     await write.after(async () =>
       audit.record({
@@ -342,6 +359,14 @@ export async function pushEaItem(item: EaInboxItem, at = Date.now()): Promise<nu
   const taskId = item.task_id
   const task = taskId === null ? undefined : await tasks.get(taskId)
   if (task?.notifications_muted === true) {
+    return 0
+  }
+  if (
+    task !== undefined &&
+    item.kind === 'watch_event' &&
+    item.event === 'needs_you' &&
+    (await handlesDecision(task.id))
+  ) {
     return 0
   }
   const targets = task === undefined ? await pushDevices.targets() : await agentTargets(task, at)

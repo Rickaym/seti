@@ -46,15 +46,12 @@ function useReturned(awayMs: number): () => boolean {
 }
 
 /**
- * Raises a notice with the closing line of each agent that finished a turn off screen, and
- * plays a short sound for those and for agents that need you, whose notices FailureToasts raises.
- * Agents
- * the EA reports on are left to its inbox, so each event surfaces once, and agents in a workspace
- * this device is not notified about stay quiet.
+ * Plays one chime for the highest-priority event in a batch. Only an explicit Finished opt-in
+ * raises a closing line here. FailureToasts and the pending requests queue own recovery actions.
  */
 export function TurnNotices({ route }: { route: Route }) {
   const { tasks, loaded } = useTasks()
-  const { settings, subscribed } = useNotifications()
+  const { settings, subscribed, status } = useNotifications()
   const { eaTasks, awayMs } = useAttention()
   const shownList = useShownAgents(route)
   useFocusReport(shownList)
@@ -67,7 +64,7 @@ export function TurnNotices({ route }: { route: Route }) {
   const tookReturn = useReturned(awayMs)
 
   useEffect(() => {
-    if (!loaded) {
+    if (!loaded || status === undefined) {
       return
     }
     if (tookReturn()) {
@@ -85,7 +82,6 @@ export function TurnNotices({ route }: { route: Route }) {
           source: task.title,
           taskId: task.id,
           workspaceId: task.workspace_id,
-          phoneQuiet: true,
           actions: toastActions(FINISHED, {
             open: () => {
               navigate('agents', task.id)
@@ -98,7 +94,7 @@ export function TurnNotices({ route }: { route: Route }) {
     if (loudest !== undefined && soundOn() && (document.hasFocus() || !subscribed)) {
       playSound(loudest)
     }
-  }, [tasks, loaded, since, settings, shown, subscribed, eaTasks, hears, tookReturn])
+  }, [tasks, loaded, since, settings, status, shown, subscribed, eaTasks, hears, tookReturn])
 
   return null
 }

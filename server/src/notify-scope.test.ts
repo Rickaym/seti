@@ -59,7 +59,8 @@ beforeAll(async () => {
   b = (await send('POST', '/workspaces', { name: 'Scope B' })).data as Workspace
 })
 
-beforeEach(() => {
+beforeEach(async () => {
+  await send('PUT', '/notifications/settings', { finished: 'notify' })
   pushed = []
   resetAttention()
   resetPresence()

@@ -233,3 +233,14 @@ last seen time in Settings, Sign-in moves with each accepted request (at most on
   such as Cloudflare Access fronts Seti, let these two paths and `assetlinks.json` through without a
   browser session; Seti checks the device proof itself.
 - Agent links: the UI routes by hash, so the app opens `/agent/<id>` links as `/#agents/<id>`.
+
+## Request notifications
+
+Allow Android notifications when opening the paired app. In Seti, open **Settings > Notifications**,
+enable **Push** and grant the browser permission if asked. Use **Test request** and tap the
+notification to check the full path. The test opens settings and cannot approve anything.
+If you also use the installed Windows PWA, repeat the setup there. Each installation has its
+own subscription and workspace preferences. **Repair** reconnects a missing subscription.
+A push service can accept a message even when the OS silences it.
+
+The app asks for microphone permission separately when starting a call.

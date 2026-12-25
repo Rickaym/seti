@@ -1,5 +1,6 @@
 import { failed, type Task } from '@seti/shared'
 import { tasks } from './db.js'
+import { acknowledgeQuestions } from './decision-push.js'
 import { isAsyncAsk } from './question-calls.js'
 import { questions } from './store/questions.js'
 import { restartCuts } from './store/restart.js'
@@ -44,9 +45,11 @@ export async function noteToldAtStart(): Promise<void> {
  * questions count as told, and the stop pushes nothing about them.
  */
 export async function noteToldOnStop(taskId: string): Promise<void> {
-  for (const question of await questions.openList(taskId)) {
-    markPushed(question.group_id)
+  const groups = new Set((await questions.openList(taskId)).map((question) => question.group_id))
+  for (const group of groups) {
+    markPushed(group)
   }
+  await acknowledgeQuestions(groups)
 }
 
 /**

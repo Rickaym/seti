@@ -1,9 +1,9 @@
 import type { PermissionRequest, Question } from '@seti/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { entryLine, phoneSplit, type StackItem } from '@/lib/notice-stack'
+import { entryLine, phoneSplit, stackItems, type StackItem } from '@/lib/notice-stack'
 import { toast, toastNotices } from '@/lib/toast'
 
-const asks = (agent: string, prompt: string): StackItem => ({
+const asks = (agent: string, prompt: string): Extract<StackItem, { type: 'request' }> => ({
   type: 'request',
   key: `question:${agent}`,
   at: '2026-12-02T10:00:00.000Z',
@@ -25,6 +25,19 @@ beforeEach(() => {
 })
 
 describe('a phone', () => {
+  it('keeps decisions first in the bar and sheet even when a persistent toast arrives', () => {
+    toast.error('Disk full', { at: '2026-12-03T11:00:00.000Z' })
+    const decision = asks('Atlas', 'Ship now?')
+    const sorted = stackItems({
+      wanted: [decision.item],
+      answered: [],
+      toasts: toastNotices.get(),
+      onScreen: new Set(),
+      scope: { hearsTask: () => true, hears: () => true },
+    })
+    expect(phoneSplit(sorted).waiting.at(-1)?.key).toBe(decision.key)
+  })
+
   it('waits with requests, failures and notices that stay, and passes the rest', () => {
     toast.success('Saved')
     toast.error('Push failed')

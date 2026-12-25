@@ -269,4 +269,16 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'ssh_fresh_connection',
     sql: 'ALTER TABLE ssh_host ADD COLUMN fresh_connection BOOLEAN NOT NULL DEFAULT false',
   },
+  {
+    version: 242,
+    name: 'decision_push',
+    sql: `
+    ALTER TABLE notify_scope ADD COLUMN preferences JSONB NOT NULL DEFAULT '{}';
+    CREATE TABLE decision_push (
+      tag TEXT NOT NULL, device_id TEXT NOT NULL, due_at BIGINT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0, accepted_at BIGINT, opened_at BIGINT,
+      seen_at BIGINT, resolved_at BIGINT,
+      PRIMARY KEY(tag,device_id)
+    );`,
+  },
 ]

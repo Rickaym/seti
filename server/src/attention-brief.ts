@@ -5,7 +5,8 @@ import {
   NO_CLOSING_LINE,
   type AttentionBrief,
   type AttentionBriefLine,
-  type AttentionTiers,
+  failed,
+  type NotificationSettings,
   type EaInboxItem,
   type Task,
 } from '@seti/shared'
@@ -69,7 +70,7 @@ interface Changed {
  * Agents whose turn the user started or took part in ended since the user left, and EA items
  * about anything else, newest first. A muted agent has no line of either kind.
  */
-async function changedSince(since: string, skip: ReadonlySet<string>, tiers: AttentionTiers): Promise<Changed> {
+async function changedSince(since: string, skip: ReadonlySet<string>, tiers: NotificationSettings): Promise<Changed> {
   const [list, carried, items, ended] = await Promise.all([
     tasks.list(),
     eaTaskIds(),
@@ -78,14 +79,18 @@ async function changedSince(since: string, skip: ReadonlySet<string>, tiers: Att
   ])
   const watched = new Set(carried)
   const muted = new Set(list.filter((task) => task.notifications_muted).map((task) => task.id))
+  const includeFinished = tiers.finished === 'brief' || tiers.finished === 'notify'
   const finished = list
     .filter((task) => !skip.has(task.id) && !muted.has(task.id) && ended.has(task.id))
     .filter((task) => task.status === 'idle' && announcesFinished(task.turn_origin))
-    .filter((task) => tiers[watched.has(task.id) ? 'digest' : 'active'] !== 'off')
+    .filter((task) => includeFinished && (!watched.has(task.id) || tiers.digest !== 'off'))
     .map((task) => agentLine(task, task.closing_line ?? NO_CLOSING_LINE))
   const listed = new Set([...skip, ...finished.flatMap((line) => (line.task_id === null ? [] : [line.task_id]))])
   const updates: AttentionBriefLine[] = []
   for (const item of items) {
+    if (item.kind === 'watch_event' && item.event === 'turn_finished' && (!includeFinished || tiers.digest === 'off')) {
+      continue
+    }
     if (item.task_id === null || (!listed.has(item.task_id) && !muted.has(item.task_id))) {
       updates.push(itemLine(item))
       if (item.task_id !== null) {
@@ -102,11 +107,13 @@ async function changedSince(since: string, skip: ReadonlySet<string>, tiers: Att
  */
 export async function buildBrief(since: string, at: string): Promise<AttentionBrief | null> {
   const [waiting, tiers] = await Promise.all([needsYouTasks(), notificationSettings.get()])
-  const needing = waiting.filter((task) => !task.notifications_muted)
+  const needing = waiting.filter(
+    (task) => !task.notifications_muted && (tiers.failures !== false || !failed(task.status)),
+  )
   const needs_you = await Promise.all(
     needing.slice(0, NEEDS_YOU_LISTED).map(async (task) => agentLine(task, await notifyBody(task, 'needs_you'))),
   )
-  const { finished, updates } = await changedSince(since, new Set(needing.map((task) => task.id)), tiers)
+  const { finished, updates } = await changedSince(since, new Set(waiting.map((task) => task.id)), tiers)
   const dreams = await dreamBriefLines(since, at)
   const changed = [...dreams, ...finished, ...updates]
   if (needing.length === 0 && changed.length === 0) {

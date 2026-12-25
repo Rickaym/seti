@@ -1,5 +1,6 @@
 import { SHARE_TARGET_PATH } from '@seti/shared/attachment-limits'
 import { EA_CALL_NOTICE_TAG, eaCallActionMessage } from '@seti/shared/ea-call-notice'
+import { noticeUrl } from './notification'
 import { fitsKind, isHashed, passesThrough, planPrecache, type Precache } from './precache'
 import { receiveShare } from './share-inbox'
 
@@ -144,12 +145,11 @@ function readNotice(data: PushMessageData | null): Notice {
     parsed = null
   }
   const fields = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {}
-  const url = text(fields.url, '/')
   return {
     title: text(fields.title, 'Seti'),
     body: text(fields.body, ''),
     tag: text(fields.tag, 'seti'),
-    url: url.startsWith('/') ? url : '/',
+    url: noticeUrl(fields.url),
     badge: typeof fields.badge === 'number' && fields.badge >= 0 ? Math.floor(fields.badge) : null,
   }
 }
@@ -181,14 +181,17 @@ self.addEventListener('push', (event) => {
 /** Focuses an open Seti and has it show the agent, or opens Seti there. */
 async function openSeti(url: string): Promise<void> {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-  const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
+  const open = windows.find((client) => {
+    const target = new URL(client.url)
+    return target.origin === self.location.origin && target.pathname === '/' && client.frameType !== 'nested'
+  })
   if (open === undefined) {
     await self.clients.openWindow(url)
     return
   }
-  open.postMessage({ type: 'seti:open', url })
   try {
     await open.focus()
+    open.postMessage({ type: 'seti:open', url })
   } catch {
     await self.clients.openWindow(url)
   }
@@ -215,7 +218,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data: unknown = event.notification.data
   const url = typeof data === 'object' && data !== null && 'url' in data ? text(data.url, '/') : '/'
-  event.waitUntil(openSeti(url.startsWith('/') ? url : '/'))
+  event.waitUntil(openSeti(noticeUrl(url)))
 })
 
 self.addEventListener('fetch', (event) => {

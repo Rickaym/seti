@@ -142,6 +142,10 @@ export const apiRequest = async <T>(
   path: string,
   body?: unknown,
 ): Promise<T> => data<T>(await send(method, path, body))
+/** A POST whose successful response has no body, such as a notification receipt. */
+export const apiPostEmpty = async (path: string, body: unknown): Promise<void> => {
+  await send('POST', path, body)
+}
 export const apiDelete = async (path: string): Promise<void> => {
   await send('DELETE', path)
 }

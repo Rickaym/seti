@@ -12,7 +12,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.androidbrowserhelper.trusted.SharingUtils
 import dev.seti.android.api.ApiException
 import dev.seti.android.api.UnauthorizedException
-import dev.seti.android.call.MicAsk
 import dev.seti.android.data.SetiStore
 import dev.seti.android.pairing.Pairer
 import dev.seti.android.pairing.QrScanner
@@ -33,9 +32,9 @@ import java.security.GeneralSecurityException
 class MainActivity : ComponentActivity() {
     private val crashLog by lazy { CrashLog(this) }
     private var crash by mutableStateOf<String?>(null)
-    private var afterMicAsk: HttpUrl? = null
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        afterMicAsk?.let(::open)
+    private var afterNotificationAsk: HttpUrl? = null
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        afterNotificationAsk?.let(::open)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,16 +70,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Asks once for what a call needs to hold the microphone in the background, then opens Seti. */
+    /** Continue to Seti whether the user allows or declines notifications. */
     private fun openAfterAsking(url: HttpUrl) {
-        val due = MicAsk.due(this)
-        if (due.isEmpty()) {
+        if (!NotificationAsk.due(this)) {
             open(url)
             return
         }
-        MicAsk.mark(this, due)
-        afterMicAsk = url
-        askMic.launch(due.toTypedArray())
+        NotificationAsk.mark(this)
+        afterNotificationAsk = url
+        askNotifications.launch(NotificationAsk.PERMISSION)
     }
 
     private fun open(url: HttpUrl) {
@@ -99,11 +97,11 @@ class MainActivity : ComponentActivity() {
 
             override suspend fun pair(baseUrl: HttpUrl, code: String) {
                 pairOrExplain(baseUrl, code)
-                open(SetiRoutes.url(baseUrl, SetiRoutes.HOME))
+                openAfterAsking(SetiRoutes.url(baseUrl, SetiRoutes.HOME))
             }
 
             override fun openSeti() {
-                pairedBase?.let { open(SetiRoutes.url(it, SetiRoutes.HOME)) }
+                pairedBase?.let { openAfterAsking(SetiRoutes.url(it, SetiRoutes.HOME)) }
             }
         }
         setContent {

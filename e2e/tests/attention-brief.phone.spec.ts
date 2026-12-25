@@ -1,10 +1,18 @@
-import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief } from './support/attention.js'
+import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief, setFinished } from './support/attention.js'
 import { briefOnlyForOwnTurn } from './support/finished-origin.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { showNotices } from './support/request-notices.js'
 
 test.use({ serverEnv: BRIEF_ENV })
+
+test.beforeEach(async ({ request }) => {
+  await setFinished(request, 'brief')
+})
+
+test.afterEach(async ({ request }) => {
+  await setFinished(request, 'silent')
+})
 
 const BRIEF_MS = 15_000
 

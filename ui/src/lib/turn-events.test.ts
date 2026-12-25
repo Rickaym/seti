@@ -97,11 +97,29 @@ describe('wantedEvents', () => {
     { task: task('failed', 'error', SINCE), kind: 'needs_you' },
   ]
 
-  it('skips agents on screen, muted agents, agents the EA reports on and quiet tiers', () => {
+  it('keeps a burst of ten completions silent by default and in Brief mode', () => {
+    const burst = Array.from({ length: 10 }, (_, index): TurnEvent => ({
+      task: task(String(index), 'idle', SINCE),
+      kind: 'finished',
+    }))
+    const shown = new Set<string>()
+    expect(wantedEvents(burst, { settings: DEFAULT_TIERS, shown })).toEqual([])
+    expect(wantedEvents(burst, { settings: { ...DEFAULT_TIERS, finished: 'brief' }, shown })).toEqual([])
+  })
+
+  it('can silence failures without silencing decisions', () => {
+    const waiting: TurnEvent = { task: task('waiting', 'running', SINCE), kind: 'needs_you' }
+    expect(
+      wantedEvents([...events, waiting], { settings: { ...DEFAULT_TIERS, failures: false }, shown: new Set() }),
+    ).toEqual([waiting])
+  })
+
+  it('honors opt-in independently of Active and skips agents on screen, muted or reported by the EA', () => {
     const shown = new Set(['shown'])
-    const settings = DEFAULT_TIERS
+    const settings = { ...DEFAULT_TIERS, finished: 'notify' as const }
     expect(kinds(wantedEvents(events, { settings, shown }))).toEqual(['done:finished', 'failed:needs_you'])
     expect(kinds(wantedEvents(events, { settings: { ...settings, active: 'brief' }, shown }))).toEqual([
+      'done:finished',
       'failed:needs_you',
     ])
     expect(kinds(wantedEvents(events, { settings, shown, eaTasks: new Set(['done']) }))).toEqual(['failed:needs_you'])

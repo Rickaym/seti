@@ -7,6 +7,7 @@ import {
   type Question,
 } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
+import { decisionTag, linkedRequest } from '@/lib/decision-link'
 import { middleTruncate, noticeItems, noticeText, wantedNotices } from '@/lib/request-notices'
 
 const AT = '2026-11-30T10:00:00.000Z'
@@ -73,6 +74,27 @@ const filter = {
 }
 
 describe('noticeItems', () => {
+  it('opens only the question group that generated the push, preserving field order', async () => {
+    const tag = await decisionTag('questions:\u00e7\u6771\u4eac')
+    expect(tag).toBe('decision-zeFJaWvFmX-0LXbHdlilm4q3v3sQQbmtDQnRo3ig05o')
+    const first = question('q1', '\u00e7\u6771\u4eac', 0)
+    const second = question('q2', '\u00e7\u6771\u4eac', 1)
+    const call = permission('p1', 't3')
+    const requests = { ...NO_REQUESTS, questions: [second, first, question('q3', 'other', 0)], permissions: [call] }
+    expect(await linkedRequest(requests, tag)).toEqual({ ...NO_REQUESTS, questions: [first, second] })
+    expect(await linkedRequest(requests, await decisionTag('permission:p1'))).toEqual(pendingWith([call]))
+    expect(await linkedRequest(requests, await decisionTag('permission:gone'))).toBeNull()
+  })
+
+  it('keeps an asynchronous ask quiet until its agent stops working', () => {
+    const questions = [question('q1', 'ask_question:1', 0), question('q2', 'blocking', 0)]
+    const items = noticeItems({ ...NO_REQUESTS, questions })
+    expect(wantedNotices(items, { ...filter, working: () => true }).map((item) => item.key)).toEqual([
+      'questions:blocking',
+    ])
+    expect(wantedNotices(items, { ...filter, working: () => false })).toEqual(items)
+  })
+
   it('gives one notification per tool call and per question call', () => {
     const asked: Question[] = [question('q1', 'g1', 0), question('q2', 'g1', 1), question('q3', 'g2', 0)]
     const pending: PendingRequests = { ...NO_REQUESTS, permissions: [permission('p1', 't1')], questions: asked }
@@ -118,6 +140,12 @@ describe('a held share notification', () => {
     name: 'report.md',
     held: { reason: 'report.md does not exist', sha256: null, findings: [], at: AT },
   }
+
+  it('does not open a later version of the same share for a stale tap', async () => {
+    const requests = { ...NO_REQUESTS, shares: [held] }
+    expect(await linkedRequest(requests, await decisionTag(`share:s1:${AT}`))).toEqual(requests)
+    expect(await linkedRequest(requests, await decisionTag('share:s1:previous'))).toBeNull()
+  })
 
   it('says what changed and why, and shows while its agent is on screen', () => {
     const items = noticeItems({ ...NO_REQUESTS, shares: [held] })

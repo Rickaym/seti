@@ -15,17 +15,17 @@ import { cn } from '@/lib/utils'
 import { SettingRow, SettingsCard } from './layout'
 import { sendTestPush } from './push-actions'
 
-/** When push last got through to the device, when it last failed and why, and when it was open. */
+/** When the provider last accepted a push, when it last failed and why, and when it was open. */
 function DeviceLines({ device }: { device: PushDevice }) {
   const failing = device.failing_since !== null
   return (
     <span className="flex flex-col">
       <span>
         {device.delivered_at === null ? (
-          'No push delivered yet'
+          'No push accepted yet'
         ) : (
           <>
-            Last push delivered <RelativeTime iso={device.delivered_at} />
+            Last push accepted by provider <RelativeTime iso={device.delivered_at} />
           </>
         )}
       </span>

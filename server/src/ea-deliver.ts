@@ -12,7 +12,19 @@ const SWEEP_BATCH = 50
 /** An item as the router reads it, with the workspace of the agent it is about. */
 async function eventOf(item: EaInboxItem): Promise<AttentionEvent> {
   const workspaceId = item.task_id === null ? undefined : (await tasks.get(item.task_id))?.workspace_id
-  return workspaceId === undefined ? { tier: tierOfItem(item) } : { tier: tierOfItem(item), workspaceId }
+  const event: AttentionEvent = { tier: tierOfItem(item) }
+  if (workspaceId !== undefined) {
+    event.workspaceId = workspaceId
+  }
+  if (item.kind === 'watch_event') {
+    if (item.event === 'turn_finished') {
+      event.turn = 'finished'
+    }
+    if (item.event === 'turn_errored' || (item.event === 'stopped' && item.urgent)) {
+      event.turn = 'failure'
+    }
+  }
+  return event
 }
 
 /**

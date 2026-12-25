@@ -1,6 +1,7 @@
 package dev.seti.android.call
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -42,8 +43,9 @@ object HoldCall {
 
     /** Seti's notifications come from the app, so the call's notification needs this permission. */
     fun notifies(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     /** The service needs the microphone; without notifications it still runs, unseen. */
     fun allowed(context: Context): Boolean =

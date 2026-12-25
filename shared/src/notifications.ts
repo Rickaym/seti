@@ -29,9 +29,15 @@ export function turnAttention(
 }
 
 /** Where each attention tier reaches the user, for every device. */
-export type NotificationSettings = AttentionTiers
+export type NotificationSettings = AttentionTiers & {
+  finished?: 'silent' | 'brief' | 'notify'
+  failures?: boolean
+}
 
-export const notificationSettingsInput = attentionTiersInput
+export const notificationSettingsInput = attentionTiersInput.extend({
+  finished: z.enum(['silent', 'brief', 'notify']).optional(),
+  failures: z.boolean().optional(),
+})
 
 /** A browser's own id for itself, which it keeps in storage and sends with its subscription. */
 export const deviceId = z
@@ -63,6 +69,9 @@ export interface NotifyScope {
   workspace_id: string | null
   /** True notifies the device only about agents in its open workspace. */
   workspace_only: boolean
+  requests?: boolean
+  private_requests?: boolean
+  all_requests?: boolean
 }
 
 /** A device Seti has not heard from: it has no open workspace, so it hears about every agent. */
@@ -72,6 +81,9 @@ export const DEFAULT_NOTIFY_SCOPE: NotifyScope = Object.freeze({ workspace_id: n
 export const notifyScopeInput = z.object({
   workspace_id: workspaceId.optional(),
   workspace_only: z.boolean().optional(),
+  requests: z.boolean().optional(),
+  private_requests: z.boolean().optional(),
+  all_requests: z.boolean().optional(),
 })
 export type NotifyScopeInput = z.input<typeof notifyScopeInput>
 
@@ -96,10 +108,11 @@ export const notificationFocusInput = z.object({
 export type NotificationFocusInput = z.input<typeof notificationFocusInput>
 
 /** Leave out the device to send the test to every device. */
-export const testNotificationInput = z.object({ device_id: deviceId.optional() })
+export const testNotificationInput = z.object({ request: z.boolean().optional(), device_id: deviceId.optional() })
 
 /** A device that receives push notifications, never its endpoint or keys. */
 export interface PushDevice {
+  endpoint_hash?: string
   device_id: string
   label: string
   created_at: string

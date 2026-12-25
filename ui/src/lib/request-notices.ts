@@ -1,4 +1,12 @@
-import { changeTitle, cutAfter, cutBefore, isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
+import {
+  isAsyncAsk,
+  changeTitle,
+  cutAfter,
+  cutBefore,
+  isPlanRequest,
+  type PendingRequests,
+  type Question,
+} from '@seti/shared'
 import { createDismissals } from '@/lib/dismissals'
 import type { RequestNotice } from '@/lib/request-weight'
 import { toolLabel } from '@/lib/tool-label'
@@ -87,6 +95,7 @@ export interface NoticeFilter {
   shown: ReadonlySet<string>
   /** Whether this device hears about the agent: its workspace, and notifications not muted. */
   hears: (taskId: string) => boolean
+  working?: (taskId: string) => boolean
 }
 
 /** The requests to notify about, oldest first. */
@@ -97,6 +106,11 @@ export function wantedNotices(items: readonly NoticeItem[], filter: NoticeFilter
       (item) =>
         Date.parse(item.at) > since &&
         (item.notice.kind === 'share' || !filter.shown.has(item.taskId)) &&
+        !(
+          item.notice.kind === 'question' &&
+          item.notice.questions.every(isAsyncAsk) &&
+          filter.working?.(item.taskId) === true
+        ) &&
         !filter.dismissed.has(item.key) &&
         !item.cards.some((card) => filter.dismissed.has(card)) &&
         filter.hears(item.taskId),
