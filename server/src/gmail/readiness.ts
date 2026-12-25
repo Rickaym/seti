@@ -4,7 +4,7 @@ import { now } from '../db.js'
 import { fromDelegate, refuseDelegates } from '../ea-guard.js'
 import type { Fetch, McpTokens } from '../mcp-oauth.js'
 import { mcpTokens } from '../sandbox-mcp.js'
-import { gmailLogin } from '../threads/gmail-client.js'
+import { gmailLogin } from './grant.js'
 import { probeGmailToken, unreached, type GmailProbe } from './rest.js'
 
 /** What only the user does, as refusals name it. */

@@ -1,20 +1,15 @@
 import type { ChannelInfo, IntegrationStatus, MailReplies, WebhookChannelInfo, WebhookThreads } from '@seti/shared'
-import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
 
 type Provider = IntegrationStatus['provider']
 interface Props {
   provider: Provider
-  label?: string
-  following?: number
   onChange: () => void
 }
-const labels = { gmail: 'Gmail', slack: 'Slack', whatsapp: 'WhatsApp' }
 const mailPath = '/channels/mail-replies'
 
 interface Hook {
@@ -44,7 +39,7 @@ function MailControl({ mail, busy, save }: { mail: MailReplies; busy: boolean; s
     <div className="flex items-start gap-4">
       <div className="min-w-0 flex-1">
         <p>
-          Read followed Gmail threads every few minutes and send new replies to the agents following them. This lets
+          Check followed email threads every few minutes and pass new messages to the agents following them. This lets
           Seti confirm Google&apos;s prompt to read external mail.
         </p>
         {mail.on && !mail.signed_in && <p className="mt-1">Sign in to the Gmail server to start reading replies.</p>}
@@ -53,7 +48,7 @@ function MailControl({ mail, busy, save }: { mail: MailReplies; busy: boolean; s
           <p className="mt-1 wrap-anywhere text-destructive">{mail.error}</p>
         )}
       </div>
-      <Switch aria-label="Gmail replies" checked={mail.on} disabled={busy} onCheckedChange={save} />
+      <Switch aria-label="Check followed email threads" checked={mail.on} disabled={busy} onCheckedChange={save} />
     </div>
   )
 }
@@ -90,14 +85,14 @@ function WebhookControl({ hook, busy, save }: { hook: Hook; busy: boolean; save:
               save({ dms })
             }}
           />
-          {slack ? 'DMs' : 'Chats'}
+          {slack ? 'Direct messages' : 'Direct chats'}
         </span>
       </div>
     </div>
   )
 }
 
-function ReplyControls({ provider, onChange }: Props) {
+export function IntegrationReplies({ provider, onChange }: Props) {
   const [controls, setControls] = useState<Controls>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -150,7 +145,7 @@ function ReplyControls({ provider, onChange }: Props) {
     )
   }
   if (!controls) {
-    return <p role="status">Loading reply settings...</p>
+    return <p role="status">Loading incoming messages...</p>
   }
   if ('mail' in controls) {
     return (
@@ -183,7 +178,7 @@ function ReplyControls({ provider, onChange }: Props) {
     <>
       <p>
         {provider === 'slack'
-          ? 'Deliver followed thread replies to agents. DMs include new messages for 24 hours after an agent writes.'
+          ? 'The Threads switch forwards replies in followed threads. Direct messages include new messages for 24 hours after an agent writes.'
           : 'Deliver group replies and direct chats to following agents, even when inbox filters hide them. Kept chats include all messages.'}
       </p>
       {hooks.map((hook) => (
@@ -195,34 +190,5 @@ function ReplyControls({ provider, onChange }: Props) {
         />
       ))}
     </>
-  )
-}
-
-/** Load channel controls only on expansion. A delivery switch never edits an agent's follows. */
-export function IntegrationReplies({ provider, label, following, onChange }: Props) {
-  return (
-    <Collapsible className="w-full">
-      <div className="flex w-full items-center justify-between gap-2">
-        <CollapsibleTrigger asChild>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={`Manage ${labels[provider]} replies`}
-            className="group -ml-2"
-          >
-            {label} <ChevronDown className="group-data-[state=open]:rotate-180" />
-          </Button>
-        </CollapsibleTrigger>
-        {following !== undefined && (
-          <span className="text-xs text-muted-foreground">
-            {following} active {following === 1 ? 'follow' : 'follows'}
-          </span>
-        )}
-      </div>
-      <CollapsibleContent className="pt-1 text-xs leading-relaxed text-muted-foreground">
-        <ReplyControls key={provider} provider={provider} onChange={onChange} />
-      </CollapsibleContent>
-    </Collapsible>
   )
 }

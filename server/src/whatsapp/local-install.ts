@@ -20,7 +20,7 @@ const port = 8080
 const invalid = () => new HttpError(409, 'Check the local WhatsApp installation and its private bridge token file.')
 
 /** Only the exact original user-scope launcher, with no overrides, can use this layout. */
-function matches(entry: HostEntry, home: string) {
+export function supportsNativeWhatsApp(entry: HostEntry, home = os.homedir()) {
   const args = ['--directory', path.join(home, repo, client), 'run', 'main.py']
   return (
     entry.command === path.join(home, launcher) &&
@@ -153,7 +153,7 @@ export async function installedClient(home = os.homedir()) {
 }
 
 export async function localToken(entry: HostEntry, home = os.homedir(), lookup = getent) {
-  if (!matches(entry, home)) {
+  if (!supportsNativeWhatsApp(entry, home)) {
     return null
   }
   try {
@@ -203,7 +203,11 @@ export function ownsPeer(localPort: number, proc = new Proc(), home = os.homedir
   )
 }
 
-async function send(socket: net.Socket, token: string, reconnect: boolean, signal: AbortSignal) {
+type BridgeRequest =
+  | { path: '/api/connection' | '/api/connection/reconnect'; body?: never }
+  | { path: '/api/send' | '/api/react' | '/api/mark-read'; body: string }
+
+async function send(socket: net.Socket, token: string, request: BridgeRequest, signal: AbortSignal) {
   return new Promise<Response>((resolve, reject) => {
     const req = http.request(
       {
@@ -211,9 +215,9 @@ async function send(socket: net.Socket, token: string, reconnect: boolean, signa
         port,
         createConnection: () => socket,
         signal,
-        path: reconnect ? '/api/connection/reconnect' : '/api/connection',
-        method: reconnect ? 'POST' : 'GET',
-        headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
+        path: request.path,
+        method: request.path === '/api/connection' ? 'GET' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, Connection: 'close', 'Content-Type': 'application/json' },
       },
       (response) => {
         const status = response.statusCode ?? 502
@@ -226,12 +230,12 @@ async function send(socket: net.Socket, token: string, reconnect: boolean, signa
       },
     )
     req.on('error', reject)
-    req.end()
+    req.end(request.body)
   })
 }
 
 /** Never reconnect between verification and sending. No HTTP bytes until the peer is known. */
-export async function localConnection(token: string, reconnect: boolean) {
+export async function localRequest(token: string, request: BridgeRequest) {
   const signal = AbortSignal.timeout(5_000)
   const socket = net.createConnection({ host: '127.0.0.1', port })
   socket.on('error', () => socket.destroy())
@@ -239,7 +243,7 @@ export async function localConnection(token: string, reconnect: boolean) {
     await once(socket, 'connect', { signal })
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (!socket.destroyed && socket.localPort !== undefined && ownsPeer(socket.localPort)) {
-        return await send(socket, token, reconnect, signal)
+        return await send(socket, token, request, signal)
       }
       await wait(25, undefined, { signal })
     }
@@ -248,4 +252,8 @@ export async function localConnection(token: string, reconnect: boolean) {
     socket.destroy()
     throw e
   }
+}
+
+export async function localConnection(token: string, reconnect: boolean) {
+  return localRequest(token, { path: reconnect ? '/api/connection/reconnect' : '/api/connection' })
 }

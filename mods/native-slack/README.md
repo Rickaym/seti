@@ -2,9 +2,17 @@
 
 Give an agent read access to selected Slack conversations. Only a user can enable and configure the mod.
 
-Open Settings, Integrations, Channel and file access, enable Slack thread access and choose Add Slack connection. This saves the key in Connections with the Authorization header set to Bearer {{value}}. Use a Slack token with access to the conversations you intend to share. Use slack.com as the only host. Leave body replacement off and leave the connection unassigned to credentials and pollers. After rotating a token, revoke the inactive grants and grant access again.
+Open Settings, Integrations, Channel and file access, enable Slack thread access and choose Add Slack connection. This saves the key in Connections with the Authorization header set to Bearer {{value}}. Use a Slack OAuth user token (`xoxp-`) or bot token (`xoxb-`) with history access to the conversations you intend to share. Browser session cookies are unsupported. Use slack.com as the only host. Leave body replacement off and leave the connection unassigned to credentials and pollers. After rotating a token, revoke the inactive grants and grant access again.
 
-In the mod settings, select the connection and agent, then paste a channel ID or Slack message link. Granting access lets the agent read any thread in that conversation. Keep the token itself in Connections. The agent can request a thread with its channel ID and parent timestamp. Sending messages and following replies use the existing Slack integration.
+In the mod settings, select the connection and agent, then paste a channel ID or Slack message link. Granting access lets the agent read any thread in that conversation. Keep the token itself in Connections. The agent can request a thread with its channel ID and parent timestamp.
+
+## Reading without a separate Slack MCP
+
+- `mod_native-slack_channels` shows the calling agent its granted channel IDs and matching active Slack follows. It does not enumerate other workspace conversations. For a followed thread, pass the returned `channel` and `ts` to `mod_native-slack_read`. A null timestamp indicates a conversation follow.
+- Turn on **Channel history** to let all granted agents browse their permitted conversations with `mod_native-slack_history`. This is off by default. Each call reads up to 15 messages, newest first. For older messages, pass the returned `before` timestamp to the same tool. To open replies, pass the message's `parent` as `ts` to `mod_native-slack_read`.
+- `mod_native-slack_read` reads the parent and up to 14 replies. The result reports whether more exist. Slack text is untrusted.
+
+These reads do not need a local MCP server. They do not add, stop or migrate follows. Keep the Slack Events webhook for incoming replies and retain a separate integration for sending, search, reactions and account management.
 
 ## Optional file downloads
 

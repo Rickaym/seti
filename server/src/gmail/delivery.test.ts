@@ -6,8 +6,9 @@ import type { McpLogin, McpTokens } from '../mcp-oauth.js'
 import { callHash } from '../permission-grants.js'
 import { auditEvents } from '../store/audit.js'
 import { gmailSentIn } from '../threads/gmail-send.js'
-import { answerMailDeliver } from './delivery.js'
+import { answerMailDeliver, answerNativeMail } from './delivery.js'
 import { forgetIdentities } from './identity.js'
+import { callNativeGmail } from './native.js'
 import { noteGmailReads } from './reads.js'
 import {
   ANSWERED_HEADERS,
@@ -142,6 +143,38 @@ afterEach(() => {
 })
 
 describe('delivering an allowed Gmail reply', () => {
+  it('uses the approved plan once across native retries and returns the original thread', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const taskId = await allowed()
+    const first = await callNativeGmail('reply', REPLY, 'gmail', taskId)
+    expect(first).toMatchObject({ structuredContent: { id: SENT_ID, threadId: THREAD_ID } })
+    expect(await callNativeGmail('reply', REPLY, 'gmail', taskId)).toEqual(first)
+    expect(sends(fake.seen)).toHaveLength(1)
+  })
+
+  it('a native ticket is bound to the approved account, server and exact reply', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const taskId = await allowed()
+    const account = { server: 'gmail', key: LOGIN.key }
+    const changed = await answerNativeMail(taskId, ask({ ...REPLY, body: 'New words' }), account)
+    expect(changed).toMatchObject({ kind: 'answer', result: { isError: true } })
+    const other = await answerNativeMail(taskId, ask(), { ...account, server: 'other' })
+    expect(other).toMatchObject({ kind: 'answer', result: { isError: true } })
+    const switched = await answerNativeMail(taskId, ask(), { ...account, key: 'other|2' })
+    expect(switched).toMatchObject({ kind: 'answer', result: { isError: true } })
+    expect(sends(fake.seen)).toHaveLength(0)
+  })
+
+  it('fails closed on a native approval for a message that was never opened', async () => {
+    const taskId = await newTask()
+    noteMailTicket(taskId, TOOL, REPLY)
+    const answer = await answerNativeMail(taskId, ask(), { server: 'gmail', key: LOGIN.key })
+    expect(answer).toMatchObject({ kind: 'answer', result: { isError: true } })
+    expect(JSON.stringify(answer)).toContain('not_read')
+  })
+
   it('sends the planned reply once and answers as the connector, also to a repeat', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)

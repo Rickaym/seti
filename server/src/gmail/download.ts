@@ -3,9 +3,9 @@ import { MAIL_SEND_REASONS } from '@seti/shared'
 import type { AgentRef } from '../agent-paths.js'
 import { HttpError } from '../http.js'
 import type { Fetch, McpTokens } from '../mcp-oauth.js'
-import { GMAIL_HOST } from '../messaging/profiles.js'
 import { mcpTokens } from '../sandbox-mcp.js'
 import { publishDownload, safeName } from '../workspace/download.js'
+import { pinGmailLogin } from './grant.js'
 import { encodedPart, MailFailure, readPayload } from './message.js'
 import { contentId, isAttachment, type GmailPart } from './parts.js'
 
@@ -31,31 +31,8 @@ function attachments(root: GmailPart) {
   return found
 }
 
-function namedLogin(tokens: Access['tokens'], server: string) {
-  const matches = tokens
-    .logins()
-    .filter((login) => login.name === server && login.url.href === `https://${GMAIL_HOST}/mcp/v1`)
-  const [login] = matches
-  if (login === undefined || matches.length !== 1) {
-    throw new HttpError(403, 'Choose a single signed-in Gmail connection')
-  }
-  return login
-}
-
 async function read(server: string, message: string, { tokens, fetcher }: Access) {
-  const login = namedLogin(tokens, server)
-  const token = await tokens.tokenFor(
-    login.url,
-    (one) => one.key === login.key && one.name === server && one.url.href === login.url.href,
-  )
-  if (token === null || token === '') {
-    throw new HttpError(403, 'Sign in to this Gmail connection again')
-  }
-  // Refresh may rotate the saved credentials. Pin the resulting login through publication.
-  const refreshed = namedLogin(tokens, server)
-  if (refreshed.key !== login.key || (refreshed.accessToken !== token && refreshed.accessToken !== login.accessToken)) {
-    throw new HttpError(403, 'The Gmail connection changed. Read the message again.')
-  }
+  const { login, token, verifyLogin } = await pinGmailLogin(tokens, server)
   const { root, message: answer } = await readPayload(token, message, fetcher)
   if (answer.id !== message) {
     throw new HttpError(502, 'Gmail returned a different message')
@@ -71,16 +48,6 @@ async function read(server: string, message: string, { tokens, fetcher }: Access
     const id = sha256(JSON.stringify([login.key, message, index, name, type, size]))
     return { part, info: { id, name, type, size } }
   })
-  const verifyLogin = () => {
-    const current = namedLogin(tokens, server)
-    if (
-      current.key !== refreshed.key ||
-      current.accessToken !== refreshed.accessToken ||
-      current.refreshToken !== refreshed.refreshToken
-    ) {
-      throw new HttpError(403, 'The Gmail connection changed. Read the message again.')
-    }
-  }
   verifyLogin()
   return { entries, reading: { message, token, fetcher }, verifyLogin }
 }

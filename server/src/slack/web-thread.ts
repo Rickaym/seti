@@ -7,7 +7,7 @@ import { attachedFiles, fetchFile, type SlackFile } from './files.js'
 const MAX_BYTES = 512 * 1024
 const PAGE = 15
 const MAX_TEXT = 640
-const invalid = () => new HttpError(502, 'Slack did not return a readable thread within 512 KB.')
+const invalid = () => new HttpError(502, 'Slack did not return readable messages within 512 KB.')
 
 function failure(error: unknown) {
   switch (error) {
@@ -21,9 +21,9 @@ function failure(error: unknown) {
     case 'not_in_channel':
     case 'channel_not_found':
     case 'thread_not_found':
-      return new HttpError(404, 'The Slack thread is missing or inaccessible to this connection.')
+      return new HttpError(404, 'The Slack conversation or thread is missing or inaccessible to this connection.')
     case 'ratelimited':
-      return new HttpError(429, 'Slack is rate limiting thread reads. Try again later.')
+      return new HttpError(429, 'Slack is rate limiting reads. Try again later.')
     default:
       return invalid()
   }
@@ -58,13 +58,13 @@ function nextPage(meta: unknown) {
   return isRecord(meta) && typeof meta.next_cursor === 'string' && meta.next_cursor !== ''
 }
 
-/** Read one page only. Keep authenticated download URLs private to the host. */
-async function thread({ channel, ts }: Thread, token: string, fetcher: typeof fetch, files?: SlackFile[]) {
-  if (!isConversation(channel) || channel.length > 21 || !isSlackTs(ts)) {
-    throw new HttpError(400, 'Use a Slack channel ID and a parent timestamp.')
-  }
-  const query = new URLSearchParams({ channel, ts, limit: String(PAGE) })
-  const response = await fetcher(`https://slack.com/api/conversations.replies?${query.toString()}`, {
+async function conversation(
+  method: 'history' | 'replies',
+  query: URLSearchParams,
+  token: string,
+  fetcher: typeof fetch,
+) {
+  const response = await fetcher(`https://slack.com/api/conversations.${method}?${query.toString()}`, {
     method: 'GET',
     headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
     redirect: 'error',
@@ -79,6 +79,72 @@ async function thread({ channel, ts }: Thread, token: string, fetcher: typeof fe
   if (!response.ok || body.ok !== true) {
     throw failure(body.error)
   }
+  return body
+}
+
+interface History {
+  channel: string
+  before?: string | undefined
+}
+
+/** The channel grant covers this conversation only. Broadcasts refer back to the real parent. */
+function historyMessage(item: unknown, channel: string, token: string) {
+  if (!isRecord(item) || !isSlackTs(item.ts)) {
+    throw invalid()
+  }
+  const parent = item.thread_ts === undefined ? item.ts : item.thread_ts
+  if (!isSlackTs(parent)) {
+    throw invalid()
+  }
+  const entry = message(item, { channel, ts: parent }, token)
+  const replies =
+    typeof item.reply_count === 'number' && Number.isSafeInteger(item.reply_count) && item.reply_count > 0
+      ? item.reply_count
+      : 0
+  return { ...entry, parent, replies }
+}
+
+function oldest(messages: readonly { ts: string }[], before: string | undefined) {
+  let previous = before
+  for (const entry of messages) {
+    if (previous !== undefined && entry.ts >= previous) {
+      throw invalid()
+    }
+    previous = entry.ts
+  }
+  return previous
+}
+
+/** One bounded page, newest first. The next request only accepts a timestamp, never a URL. */
+export async function readSlackHistory({ channel, before }: History, token: string, fetcher: typeof fetch = fetch) {
+  if (!isConversation(channel) || channel.length > 21 || (before !== undefined && !isSlackTs(before))) {
+    throw new HttpError(400, 'Use a Slack channel ID and an optional before timestamp.')
+  }
+  const query = new URLSearchParams({ channel, limit: String(PAGE) })
+  if (before !== undefined) {
+    query.set('latest', before)
+    query.set('inclusive', 'false')
+  }
+  const body = await conversation('history', query, token, fetcher)
+  if (!Array.isArray(body.messages)) {
+    throw invalid()
+  }
+  const messages = body.messages.slice(0, PAGE).map((item: unknown) => historyMessage(item, channel, token))
+  const previous = oldest(messages, before)
+  const more = body.has_more === true || body.messages.length > PAGE || nextPage(body.response_metadata)
+  if (more && messages.length === 0) {
+    throw invalid()
+  }
+  return { channel, messages, before: more ? previous : null }
+}
+
+/** Read one page only. Keep authenticated download URLs private to the host. */
+async function thread({ channel, ts }: Thread, token: string, fetcher: typeof fetch, files?: SlackFile[]) {
+  if (!isConversation(channel) || channel.length > 21 || !isSlackTs(ts)) {
+    throw new HttpError(400, 'Use a Slack channel ID and a parent timestamp.')
+  }
+  const query = new URLSearchParams({ channel, ts, limit: String(PAGE) })
+  const body = await conversation('replies', query, token, fetcher)
   if (!Array.isArray(body.messages) || body.messages.length === 0) {
     throw invalid()
   }

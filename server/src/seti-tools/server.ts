@@ -7,7 +7,7 @@ import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
 import { attachmentServers } from '../mods/gmail-attachments.js'
-import { canReadSlack } from '../mods/native-slack.js'
+import { slackToolNames } from '../mods/native-slack.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
 import { MutedRefusal } from '../team-mute.js'
@@ -93,14 +93,9 @@ const isAttachmentTool = (entry: SetiTool) => entry.name.startsWith('mod_gmail-a
 /** Keep account tools out of the model's catalog unless an explicit grant backs them. */
 async function visibleTools(task: Task, tools: readonly SetiTool[]) {
   const hideGmail = tools.some(isAttachmentTool) && (await attachmentServers(task.id)).length === 0
-  const hideSlack = tools.some(isSlackTool) && !(await canReadSlack(task.id))
-  const save = 'mod_native-slack_save'
-  const hideSave = !hideSlack && tools.some((entry) => entry.name === save) && !(await canReadSlack(task.id, true))
+  const slack = tools.some(isSlackTool) ? await slackToolNames(task.id) : new Set<string>()
   return tools.filter(
-    (entry) =>
-      !(hideGmail && isAttachmentTool(entry)) &&
-      !(hideSlack && isSlackTool(entry)) &&
-      !(hideSave && entry.name === save),
+    (entry) => !(hideGmail && isAttachmentTool(entry)) && (!isSlackTool(entry) || slack.has(entry.name)),
   )
 }
 

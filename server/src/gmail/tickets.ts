@@ -9,6 +9,7 @@ const TICKET_MS = 10 * 60_000
 type Answer = NodeAnswer<'mail.deliver'>
 
 interface Ticket {
+  server: string
   at: number
   planned: Promise<Planned>
   /** The delivery once the proxy claimed the ticket; a repeat or a re-allow gets the same. */
@@ -50,7 +51,7 @@ export function noteMailTicket(taskId: string, name: string, input: unknown): vo
   }
   const read = readAnswerable(taskId, server, args)
   const planned = planTicket(taskId, server, args, read).catch(() => miss('plan_error'))
-  tickets.set(key, { at: now, planned, outcome: null })
+  tickets.set(key, { server, at: now, planned, outcome: null })
 }
 
 /**
@@ -62,10 +63,11 @@ export function claimMailTicket(
   taskId: string,
   call: { tool: string; hash: string },
   deliver: (planned: Promise<Planned>) => Promise<Answer>,
+  server?: string,
 ): Promise<Answer> | null {
   prune(Date.now())
   const ticket = tickets.get(keyOf(taskId, call.tool, call.hash))
-  if (ticket === undefined) {
+  if (ticket === undefined || (server !== undefined && ticket.server !== server)) {
     return null
   }
   if (ticket.outcome === null) {
