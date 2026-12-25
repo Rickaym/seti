@@ -1,5 +1,6 @@
 import type { IntegrationStatus, McpServer } from '@seti/shared'
 import { Fold } from '@/components/Fold'
+import { RecognisedTag } from '@/panels/capabilities/RecognisedTag'
 import { RuntimeTag } from '@/panels/capabilities/RuntimeTag'
 import { matchesAccount } from './account-status'
 
@@ -19,6 +20,7 @@ export function IntegrationTools({ server, provider }: { server: McpServer; prov
   }
   return (
     <div className="flex flex-wrap items-start gap-x-3">
+      <RecognisedTag recognised={server.recognised_as} />
       <RuntimeTag usable={server.runtimes} />
       <Fold summary={`${String(server.tools.length)} ${server.tools.length === 1 ? 'tool' : 'tools'}`}>
         <ul

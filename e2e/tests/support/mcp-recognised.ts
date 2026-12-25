@@ -41,3 +41,15 @@ export async function openMcpSettings(page: Page): Promise<Locator> {
 /** The label of what Seti recognises the server in the named row as. */
 export const recognisedTag = (main: Locator, name: string) =>
   main.getByRole('listitem').filter({ hasText: name }).getByTestId('mcp-recognised')
+
+/** The bridge moves to Integrations while custom servers stay on the MCP page. */
+export async function managedBridgeTag(page: Page, name: string) {
+  const main = page.getByRole('main')
+  await expect(recognisedTag(main, name)).toHaveCount(0)
+  await page.goto('/#settings/integrations')
+  const card = page.getByRole('region', { name: 'WhatsApp', exact: true })
+  await card.getByRole('button', { name: 'WhatsApp connection details' }).click()
+  await expect(card.getByRole('strong').filter({ hasText: name })).toHaveText(name)
+  await expect(card.getByText('Managed by Integrations', { exact: true })).toBeVisible()
+  return card.getByTestId('mcp-recognised')
+}
