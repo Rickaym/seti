@@ -38,7 +38,7 @@ export function BranchFooter() {
   return (
     <button
       type="button"
-      className="focus-ring-inset flex h-9 shrink-0 items-center gap-2 border-t border-border px-3 text-meta text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="focus-ring-inset flex h-9 shrink-0 items-center gap-2 border-t pointer-coarse:h-11 border-border px-3 text-meta text-muted-foreground hover:bg-accent hover:text-foreground"
       onClick={() => {
         panel.openDiff(null)
       }}
