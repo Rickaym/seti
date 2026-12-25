@@ -25,6 +25,7 @@ import { startViewTestMod, viewTestMod } from './frames/view-test.js'
 import { gmailAttachments } from './gmail-attachments.js'
 import { ModHost } from './host.js'
 import { installedMods, pinProblem } from './installed.js'
+import { nativeSlack } from './native-slack.js'
 
 /** Every mod in mods/ that ships with Seti, by its server half or, with none, its manifest. */
 export const BUNDLED_MODS: readonly ModDefinition[] = [
@@ -35,6 +36,7 @@ export const BUNDLED_MODS: readonly ModDefinition[] = [
   gmailAttachments,
   gridServer,
   { manifest: htmlPreview },
+  nativeSlack,
   pollerTemplatesServer,
   prPreviewsServer,
   { manifest: previews },

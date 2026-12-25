@@ -17,6 +17,7 @@ import { useConnectors } from '@/panels/capabilities/useConnectors'
 import { NEXT_SESSION_NOTE, usePluginAction } from '@/panels/capabilities/usePluginAction'
 import { usePlugins } from '@/panels/capabilities/usePlugins'
 import { useMcpSelection } from '@/panels/mcp/selection'
+import { WhatsAppBridge } from './WhatsAppBridge'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 import { ModToggle } from './mods/ModRow'
 import { useModChange } from './mods/use-mod-change'
@@ -36,7 +37,7 @@ const services = {
   whatsapp: {
     title: 'WhatsApp',
     icon: MessageCircle,
-    setup: 'Pair a local WhatsApp bridge with your phone first. Add its MCP command here, then enable Host.',
+    setup: 'Start the local WhatsApp bridge, add its MCP command and enable Host. Then link your phone here.',
   },
 }
 const bridge: McpConnector = {
@@ -54,13 +55,14 @@ const bridge: McpConnector = {
   oauth: null,
   plugin: null,
   homepage: null,
-  note: 'Enter the MCP server command for your paired bridge. Include whatsapp in the command or its arguments so Seti can recognize it.',
+  note: 'Use a command or argument containing whatsapp. To link from Seti, the host MCP configuration needs WHATSAPP_API_URL with an explicit loopback port and /api path, and WHATSAPP_BRIDGE_TOKEN.',
 }
 
-function Attachments() {
+function IntegrationMod({ gmail }: { gmail: boolean }) {
+  const id = gmail ? 'gmail-attachments' : 'native-slack'
   const { data, error } = useMods()
   const { toggle, busy } = useModChange()
-  const mod = data?.mods.find((m) => m.id === 'gmail-attachments' && m.tier === 'bundled')
+  const mod = data?.mods.find((m) => m.id === id && m.tier === 'bundled')
   if (error !== null) {
     return <p role="alert">{error}</p>
   }
@@ -71,12 +73,19 @@ function Attachments() {
     <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
       <div>
         <SettingsLink page="mods" detail={mod.id}>
-          Gmail attachments
+          {gmail ? 'Gmail attachments' : 'Slack threads'}
         </SettingsLink>
-        <p className="mt-1 text-muted-foreground">
-          Agents with Seti control and explicit Gmail access can save attachments from messages read this turn to
-          Downloads/Gmail. Requires Gmail API read access.
-        </p>
+        {gmail ? (
+          <p className="mt-1 text-muted-foreground">
+            Agents with Seti control and explicit Gmail access can save attachments from messages read this turn to
+            Downloads/Gmail. Requires Gmail API read access.
+          </p>
+        ) : (
+          <p className="mt-1 text-muted-foreground">
+            Read threads in selected channels without the plugin. Add a dedicated Slack token in{' '}
+            <SettingsLink page="connections">Connections</SettingsLink>, then choose agents and channels in the mod.
+          </p>
+        )}
       </div>
       <ModToggle mod={mod} busy={busy} onToggle={(on) => void toggle(mod.id, on)} />
     </div>
@@ -147,7 +156,7 @@ function EnableHost({ names }: { names: string[] }) {
   const { entries, saveHost } = useMcpSelection()
   return (
     <div className="space-y-2">
-      <p>Enable Host for the MCP server that talks to your paired bridge.</p>
+      <p>Enable Host for the MCP server that talks to your local bridge.</p>
       {entries
         ?.filter((e) => names.includes(e.name) && e.host !== null)
         .map((entry) => (
@@ -218,10 +227,16 @@ function Service({ status, connector }: { status: IntegrationStatus; connector: 
       }
     >
       <div className="px-4.5 pt-1 pb-3 text-ui">
-        {configured && <p className="wrap-anywhere text-muted-foreground">Configured with {servers.join(', ')}</p>}
+        {configured && provider !== 'whatsapp' && (
+          <p className="wrap-anywhere text-muted-foreground">Configured with {servers.join(', ')}</p>
+        )}
         {!existing && <p className="text-muted-foreground">{setup}</p>}
         {hosts.length > 0 && <EnableHost names={hosts} />}
-        {provider === 'gmail' && <Attachments />}
+        {provider === 'whatsapp' ? (
+          servers.map((name) => <WhatsAppBridge name={name} key={name} />)
+        ) : (
+          <IntegrationMod gmail={provider === 'gmail'} />
+        )}
         {provider === 'whatsapp' && !existing && (
           <a
             className="relative mt-2 inline-flex min-h-11 items-center text-primary underline underline-offset-2"

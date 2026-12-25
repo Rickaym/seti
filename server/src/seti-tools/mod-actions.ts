@@ -47,5 +47,7 @@ export function modActionTools(level: SetiControlLevel): SetiTool[] {
   return modCommands
     .list()
     .filter((entry) => entry.command.for.includes('agents') && (level === 'full' || entry.command.level === 'self'))
-    .map((entry) => toolOf(entry, level !== 'full' || entry.mod === 'gmail-attachments'))
+    .map((entry) =>
+      toolOf(entry, level !== 'full' || entry.mod === 'gmail-attachments' || entry.mod === 'native-slack'),
+    )
 }

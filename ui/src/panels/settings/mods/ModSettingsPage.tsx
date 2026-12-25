@@ -6,6 +6,7 @@ import { SettingSwitch } from '@/components/SettingSwitch'
 import { Input } from '@/components/ui/input'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from '../layout'
 import type { SettingsViewProps } from '../pages'
+import { SlackSettings } from './SlackSettings'
 import { modOfSettingsKey } from './mod-settings-key'
 import { useModSettingsSave, type Save } from './use-mod-settings-save'
 
@@ -79,21 +80,25 @@ export function ModSettingsCards({
 }) {
   return (
     <div className="space-y-4">
-      {detail.settings.length > 0 && (
-        <SettingsCard title="Settings">
-          {detail.settings.map(({ key, field, value }) => (
-            <SettingRow
-              key={key}
-              id={settingRowId(key)}
-              marked={key === target}
-              label={field.title}
-              description={field.description}
-              stack
-            >
-              <ModSettingControl name={key} field={field} value={value} save={save} />
-            </SettingRow>
-          ))}
-        </SettingsCard>
+      {detail.id === 'native-slack' ? (
+        <SlackSettings detail={detail} save={save} />
+      ) : (
+        detail.settings.length > 0 && (
+          <SettingsCard title="Settings">
+            {detail.settings.map(({ key, field, value }) => (
+              <SettingRow
+                key={key}
+                id={settingRowId(key)}
+                marked={key === target}
+                label={field.title}
+                description={field.description}
+                stack
+              >
+                <ModSettingControl name={key} field={field} value={value} save={save} />
+              </SettingRow>
+            ))}
+          </SettingsCard>
+        )
       )}
       {detail.notifications.length > 0 && (
         <SettingsCard title="Notifications">

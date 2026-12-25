@@ -7,6 +7,7 @@ import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
 import { attachmentServers } from '../mods/gmail-attachments.js'
+import { canReadSlack } from '../mods/native-slack.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
 import { MutedRefusal } from '../team-mute.js'
@@ -86,14 +87,14 @@ export async function callSetiTool(
   }
 }
 
+const isSlackTool = (entry: SetiTool) => entry.name.startsWith('mod_native-slack_')
 const isAttachmentTool = (entry: SetiTool) => entry.name.startsWith('mod_gmail-attachments_')
 
 /** Keep account tools out of the model's catalog unless an explicit grant backs them. */
 async function visibleTools(task: Task, tools: readonly SetiTool[]) {
-  if (!tools.some(isAttachmentTool) || (await attachmentServers(task.id)).length > 0) {
-    return tools
-  }
-  return tools.filter((entry) => !isAttachmentTool(entry))
+  const hideGmail = tools.some(isAttachmentTool) && (await attachmentServers(task.id)).length === 0
+  const hideSlack = tools.some(isSlackTool) && !(await canReadSlack(task.id))
+  return tools.filter((entry) => !(hideGmail && isAttachmentTool(entry)) && !(hideSlack && isSlackTool(entry)))
 }
 
 export async function sessionTools(task: Task): Promise<readonly SetiTool[]> {
@@ -127,7 +128,14 @@ export async function setiToolSets(task: Task) {
   const leading = await leadingOf(task)
   const desk = await deskToolsOf(task.id)
   const full = await visibleTools(task, [...toolsForAgent(task, leading), ...desk])
-  return { full, lean: [...leanToolsForAgent(task, leading), ...desk, ...full.filter(isAttachmentTool)] }
+  return {
+    full,
+    lean: [
+      ...leanToolsForAgent(task, leading),
+      ...desk,
+      ...full.filter((entry) => isAttachmentTool(entry) || isSlackTool(entry)),
+    ],
+  }
 }
 
 const ASK_AT_ONCE =

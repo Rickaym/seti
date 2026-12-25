@@ -1,0 +1,112 @@
+import { provesProgram } from '@seti/shared'
+import { z } from 'zod'
+import { HttpError } from '../http.js'
+import { hostedEntries } from '../mcp-host.js'
+import { WHATSAPP_PROFILE } from '../messaging/profiles.js'
+
+const MAX_REPLY = 16 * 1024
+const CONNECTION = z.object({
+  state: z.string().max(40),
+  connected: z.boolean(),
+  paired: z.boolean(),
+  qrCode: z.string().max(1024).nullish(),
+  qrExpiresAt: z.string().max(64).nullish(),
+})
+
+/** Never search an agent directory for a token or send the token to an implicit default port. */
+async function target(name: string) {
+  const entry = (await hostedEntries()).find((e) => e.name === name)
+  if (!entry || !provesProgram(WHATSAPP_PROFILE.proof, [entry.command, ...entry.args].join(' '))) {
+    throw new HttpError(403, 'Enable Host for this WhatsApp MCP server before managing its bridge.')
+  }
+  const { WHATSAPP_API_URL: base, WHATSAPP_BRIDGE_TOKEN: token } = entry.env
+  const match = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):([1-9]\d{0,4})\/api\/?$/u.exec(base ?? '')
+  if (!match || Number(match[2]) > 65535 || token === undefined || !/^\S{16,1024}$/u.test(token)) {
+    throw new HttpError(
+      409,
+      'Set WHATSAPP_API_URL to the local bridge URL with an explicit port and /api path, and WHATSAPP_BRIDGE_TOKEN to its bearer token in the host MCP configuration.',
+    )
+  }
+  const host = match[1] === '[::1]' ? '[::1]' : '127.0.0.1'
+  return { base: `http://${host}:${String(match[2])}/api/connection`, token }
+}
+
+async function bodyOf(response: Response) {
+  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = response.body?.getReader()
+  if (!reader) {
+    throw new HttpError(502, 'The bridge returned no status.')
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (let result = await reader.read(); !result.done; result = await reader.read()) {
+    size += result.value.byteLength
+    if (size > MAX_REPLY) {
+      await reader.cancel()
+      throw new HttpError(502, 'The bridge status was too large.')
+    }
+    chunks.push(result.value)
+  }
+  return CONNECTION.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+}
+
+/** Render only fresh linked-device codes. Older bridges omit the URL prefix. */
+function pairingCode(code: string | null | undefined, expires: string | null | undefined) {
+  const until = Date.parse(expires ?? '')
+  const now = Date.now()
+  if (code === null || code === undefined || !(until > now && until <= now + 120_000)) {
+    return null
+  }
+  const payload = code.replace(/^https:\/\/wa\.me\/settings\/linked_devices#/u, '')
+  const fields = payload.split(',')
+  if (fields.length < 4 || fields.length > 5 || !fields.every((part) => /^[A-Za-z0-9+/@=_-]+$/u.test(part))) {
+    return null
+  }
+  return { code, expires: until }
+}
+
+async function check(base: string, token: string, reconnect: boolean) {
+  const response = await fetch(reconnect ? `${base}/reconnect` : base, {
+    method: reconnect ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(5_000),
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    if (response.status === 401 || response.status === 403) {
+      throw new HttpError(502, 'The bridge rejected authentication. Check its token.')
+    }
+    if (response.status === 404) {
+      throw new HttpError(502, 'Update the WhatsApp bridge to a release with connection management.')
+    }
+    throw new HttpError(502, 'The WhatsApp bridge could not report its status.')
+  }
+  const status = await bodyOf(response)
+  const pairing =
+    status.state === 'pairing' && !status.connected && !status.paired
+      ? pairingCode(status.qrCode, status.qrExpiresAt)
+      : null
+  return { connected: status.connected, paired: status.paired, outdated: status.state === 'outdated', pairing }
+}
+
+/** No server-provided error, account identifier or token ever reaches the browser. */
+export async function bridgeConnection(name: string, reconnect: boolean) {
+  const before = await target(name)
+  let result
+  try {
+    result = await check(before.base, before.token, reconnect)
+  } catch (e) {
+    if (e instanceof HttpError) {
+      throw e
+    }
+    throw new HttpError(
+      502,
+      'Could not read the WhatsApp connection. Check that the local bridge is running and supports pairing.',
+    )
+  }
+  const after = await target(name)
+  if (before.base !== after.base || before.token !== after.token) {
+    throw new HttpError(409, 'Bridge settings changed. Check again.')
+  }
+  return result
+}

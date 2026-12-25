@@ -51,3 +51,40 @@ test('Gmail attachment access is opt-in and managed by the same mod', async ({ p
   await card.getByRole('link', { name: 'Gmail attachments' }).click()
   await expect(page).toHaveURL(/#settings\/mods\/gmail-attachments$/u)
 })
+
+test('WhatsApp checks the selected bridge only on request and clears its pairing code when closed', async ({
+  page,
+}) => {
+  const status: IntegrationStatus = {
+    provider: 'whatsapp',
+    servers: ['team-chat'],
+    host_required: [],
+    replies: false,
+    dms: false,
+    groups: false,
+    last_event_at: null,
+  }
+  await page.route('**/api/mcp/integration-status', async (route) => route.fulfill({ json: { data: [status] } }))
+  let checks = 0
+  const offline = { connected: false, paired: false, pairing: null, outdated: false }
+  await page.route('**/api/whatsapp/team-chat/connection', async (route) => {
+    checks += 1
+    await route.fulfill({ json: { data: offline } })
+  })
+  await page.route('**/api/whatsapp/team-chat/reconnect', async (route) =>
+    route.fulfill({
+      json: { data: { ...offline, pairing: { code: '2@ref,test,invalid,code', expires: Date.now() + 60_000 } } },
+    }),
+  )
+  await page.goto('/#settings/integrations')
+  await page.getByRole('button', { name: 'Link or reconnect' }).click()
+  const dialog = page.getByRole('dialog', { name: 'WhatsApp bridge' })
+  await expect(dialog).toContainText('team-chat')
+  expect(checks).toBe(0)
+  await dialog.getByRole('button', { name: 'Check connection' }).click()
+  await dialog.getByRole('button', { name: 'Request QR code' }).click()
+  const code = page.getByRole('img', { name: 'WhatsApp pairing code' })
+  await expect(code).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(code).toHaveCount(0)
+})

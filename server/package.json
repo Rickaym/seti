@@ -46,6 +46,7 @@
     "@seti/mod-gmail-attachments": "workspace:*",
     "@seti/mod-grid": "workspace:*",
     "@seti/mod-html-preview": "workspace:*",
+    "@seti/mod-native-slack": "workspace:*",
     "@seti/mod-poller-templates": "workspace:*",
     "@seti/mod-pr-previews": "workspace:*",
     "@seti/mod-previews": "workspace:*",
