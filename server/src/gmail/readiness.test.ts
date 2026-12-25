@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpLogin, McpTokens } from '../mcp-oauth.js'
 import { auditEvents } from '../store/audit.js'
-import { checkMailThreading, mailThreading } from './readiness.js'
+import { checkMailThreading, ensureMailThreading, mailThreading } from './readiness.js'
 
 const TOKEN = ['ya29', 'fake-access-for-readiness-tests-only'].join('.')
 const ADDRESS = 'owner@example.com'
@@ -81,6 +81,20 @@ afterAll(() => {
 describe('checkMailThreading', () => {
   it('reads as not checked until the user asks', () => {
     expect(mailThreading()).toEqual({ state: 'not_checked', detail: null })
+  })
+
+  it('checks once on its own for an allowed reply when nothing was checked since the start', async () => {
+    const fake = google(FULL, PROFILE_OK)
+    const [first, second] = await Promise.all([
+      ensureMailThreading(tokens([LOGIN]), fake.fetcher),
+      ensureMailThreading(tokens([LOGIN]), fake.fetcher),
+    ])
+    expect(first.state).toBe('ready')
+    expect(second).toEqual(first)
+    later()
+    expect((await ensureMailThreading(tokens([LOGIN]), fake.fetcher)).state).toBe('ready')
+    expect(fake.seen.map((one) => one.url)).toEqual([TOKENINFO, PROFILE])
+    expect(await auditEvents.latest('system.mail_readiness_checked')).toMatchObject({ actor: 'system' })
   })
 
   it('is ready with full mail access and a working profile, keeping only scope names', async () => {

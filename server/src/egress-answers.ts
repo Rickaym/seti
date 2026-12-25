@@ -76,16 +76,19 @@ export const unlessLate =
 /** An unreadable value counts as none, unless it is late. */
 export const noValue = unlessLate(null)
 
-/** Runs a request or a WebSocket handshake; one whose value came too late gets a 503 to retry. */
+/**
+ * Runs a request or a WebSocket handshake; one whose value came too late gets a 503 to retry, and
+ * any other failure a 502, so no request can take the proxy down.
+ */
 export async function answerLate(to: ServerResponse | Duplex, run: () => Promise<void>): Promise<void> {
   await run().catch((e: unknown) => {
-    if (!(e instanceof ControlLate)) {
-      throw e
-    }
+    const late = e instanceof ControlLate
+    const [status, reason] = late ? [503, 'Service Unavailable'] : [502, 'Bad Gateway']
+    const text = late ? e.message : 'Seti sandbox proxy could not handle this request.'
     if (to instanceof ServerResponse) {
-      answer(to, 503, e.message)
+      answer(to, status, text)
     } else {
-      refuseSocket(to, 503, 'Service Unavailable', e.message)
+      refuseSocket(to, status, reason, text)
     }
   })
 }

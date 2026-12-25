@@ -1,14 +1,14 @@
 import { MAIL_SEND_REASONS, type NodeAnswer, type NodeAsk } from '@seti/shared'
 import { mcpTokens } from '../sandbox-mcp.js'
-import { gmailLogin } from '../threads/gmail-client.js'
 import { checkUnknownSend, connectorAnswer, sendReply, type Delivery } from './deliver.js'
 import { auditMailFailed, auditMailSent, auditMailUnthreaded, type FailReason, type Sending } from './mail-audit.js'
-import { claimMailTicket, type Planned } from './tickets.js'
+import { usableLogin, type Planned } from './ticket-plan.js'
+import { claimMailTicket } from './tickets.js'
 
 type Answer = NodeAnswer<'mail.deliver'>
 type Tool = NodeAsk<'mail.deliver'>['tool']
 
-/** The most threaded replies Seti sends in an hour, over every agent. */
+/** The most threaded replies Seti sends in an hour for one agent. */
 const HOURLY = 60
 const HOUR_MS = 60 * 60_000
 
@@ -24,17 +24,17 @@ const sentAnswer = (sent: { id: string; threadId: string }): Answer => ({
   result: connectorAnswer(sent),
 })
 
-/** When each send of the last hour started, oldest first. */
-const attempts: number[] = []
+/** When each of an agent's sends of the last hour started, oldest first. */
+const attempts = new Map<string, number[]>()
 
-function takeHourSlot(now: number): boolean {
-  while (attempts.length > 0 && now - (attempts[0] ?? now) > HOUR_MS) {
-    attempts.shift()
-  }
-  if (attempts.length >= HOURLY) {
+/** Spends one of the agent's sends of the hour; false when none is left. */
+function takeHourSlot(taskId: string, now: number): boolean {
+  const recent = (attempts.get(taskId) ?? []).filter((at) => now - at <= HOUR_MS)
+  if (recent.length >= HOURLY) {
+    attempts.set(taskId, recent)
     return false
   }
-  attempts.push(now)
+  attempts.set(taskId, [...recent, now])
   return true
 }
 
@@ -54,16 +54,24 @@ async function oneAtATime<T>(taskId: string, run: () => Promise<T>): Promise<T> 
   }
 }
 
-async function freshToken(): Promise<string | null> {
-  const login = gmailLogin(mcpTokens)
-  return login === undefined ? null : mcpTokens.tokenFor(login.url, (one) => one.key === login.key)
+const OWN_REASONS = {
+  seti_error: 'an error in Seti stopped it',
+  sign_in_changed: 'the Gmail sign-in changed or was turned off for this agent',
 }
 
 function failureText(reason: FailReason): string {
-  if (reason === 'seti_error') {
-    return 'Seti could not send this reply because of an error in Seti. Nothing was sent.'
+  const why = reason === 'seti_error' || reason === 'sign_in_changed' ? OWN_REASONS[reason] : MAIL_SEND_REASONS[reason]
+  return `Seti could not send this reply: ${why}. Nothing was sent.`
+}
+
+/** A token of the sign-in the plan was made with, read now; why not when that cannot be. */
+async function tokenAtSend(taskId: string, planned: string): Promise<{ token: string } | { failed: FailReason }> {
+  const login = await usableLogin(taskId)
+  if (login?.key !== planned) {
+    return { failed: 'sign_in_changed' }
   }
-  return `Seti could not send this reply: ${MAIL_SEND_REASONS[reason]}. Nothing was sent.`
+  const token = await mcpTokens.tokenFor(login.url, (one) => one.key === login.key)
+  return token === null ? { failed: 'token_refused' } : { token }
 }
 
 const UNCONFIRMED =
@@ -88,14 +96,15 @@ async function settleUnknown(sending: Sending, token: string, delivery: Extract<
   return toolError(UNCONFIRMED)
 }
 
-/** Sends exactly the plan made when the user allowed the reply, once. */
-async function send(sending: Sending): Promise<Answer> {
-  if (!takeHourSlot(Date.now())) {
-    return notSent(sending, 'hourly_limit')
+/** Sends exactly the plan made when the user allowed the reply, once, with the same sign-in. */
+async function send(sending: Sending, login: string): Promise<Answer> {
+  const read = await tokenAtSend(sending.taskId, login).catch(() => ({ failed: 'token_refused' as const }))
+  if ('failed' in read) {
+    return notSent(sending, read.failed)
   }
-  const token = await freshToken().catch(() => null)
-  if (token === null) {
-    return notSent(sending, 'token_refused')
+  const { token } = read
+  if (!takeHourSlot(sending.taskId, Date.now())) {
+    return notSent(sending, 'hourly_limit')
   }
   let delivery: Delivery
   try {
@@ -119,7 +128,7 @@ async function deliverPlanned(taskId: string, tool: Tool, planned: Promise<Plann
     await auditMailUnthreaded(taskId, tool, ready.miss)
     return PASS
   }
-  return oneAtATime(taskId, async () => send({ taskId, tool, plan: ready.plan }))
+  return oneAtATime(taskId, async () => send({ taskId, tool, plan: ready.plan }, ready.login))
 }
 
 /**

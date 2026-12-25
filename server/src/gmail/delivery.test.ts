@@ -35,24 +35,28 @@ const LOGIN: McpLogin = {
   metadataUrl: undefined,
 }
 
-const state = vi.hoisted((): { threading: MailThreading['state'] } => ({ threading: 'ready' }))
+const state = vi.hoisted((): { threading: MailThreading['state']; login: string } => ({
+  threading: 'ready',
+  login: 'gmail|test',
+}))
 
 vi.mock('./readiness.js', () => ({
-  mailThreading: (): MailThreading => ({
-    state: state.threading,
-    detail:
-      state.threading === 'ready'
-        ? {
-            checked_at: new Date().toISOString(),
-            reason: null,
-            scopes: ['mail.google.com'],
-            send: true,
-            read: true,
-            settings: true,
-            profile: '2xx',
-          }
-        : null,
-  }),
+  ensureMailThreading: async (): Promise<MailThreading> =>
+    Promise.resolve({
+      state: state.threading,
+      detail:
+        state.threading === 'ready'
+          ? {
+              checked_at: new Date().toISOString(),
+              reason: null,
+              scopes: ['mail.google.com'],
+              send: true,
+              read: true,
+              settings: true,
+              profile: '2xx',
+            }
+          : null,
+    }),
 }))
 
 vi.mock('../mcp-identity.js', () => ({
@@ -62,7 +66,7 @@ vi.mock('../mcp-identity.js', () => ({
 vi.mock('../sandbox-mcp.js', async (original) => ({
   ...(await original<object>()),
   mcpTokens: {
-    logins: () => [LOGIN],
+    logins: () => [{ ...LOGIN, key: state.login }],
     tokenFor: async () => Promise.resolve(FAKE_TOKEN),
     state: () => 'ok',
     expiredFor: () => null,
@@ -105,11 +109,11 @@ async function newTask(): Promise<string> {
 }
 
 /** The agent read the answered message this turn, through the Gmail server. */
-function readMessage(taskId: string): void {
-  const call = { callId: 'read-1', kind: 'mcp', name: 'mcp__gmail__get_message', input: {} }
+function readMessage(taskId: string, tool = 'get_message'): void {
+  const call = { callId: 'read-1', kind: 'mcp', name: `mcp__gmail__${tool}`, input: {} }
   const message = { id: MESSAGE_ID, threadId: THREAD_ID, subject: 'Quarterly plan', from: 'ada@example.org' }
   noteGmailReads(taskId, [
-    { type: 'tool.started', call: { ...call, mcp: { server: 'gmail', tool: 'get_message' } } } as RuntimeEvent,
+    { type: 'tool.started', call: { ...call, mcp: { server: 'gmail', tool } } } as RuntimeEvent,
     { type: 'tool.ended', callId: 'read-1', status: 'ok', result: { text: JSON.stringify(message), images: 0 } },
   ] as RuntimeEvent[])
 }
@@ -121,8 +125,17 @@ const latest = async (taskId: string) =>
 
 beforeEach(() => {
   state.threading = 'ready'
+  state.login = LOGIN.key
   forgetIdentities()
 })
+
+/** A task that read the answered message and had this reply allowed. */
+async function allowed(input: Record<string, unknown> = REPLY): Promise<string> {
+  const taskId = await newTask()
+  readMessage(taskId)
+  noteMailTicket(taskId, TOOL, input)
+  return taskId
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -182,25 +195,75 @@ describe('delivering an allowed Gmail reply', () => {
     expect(fake.seen).toHaveLength(0)
   })
 
-  it('answers a thread only through a message the agent read, and plans a doubly noted allow once', async () => {
-    const newer = '18c0ffee00000009'
+  it('passes a reply naming its own recipients, and a search snippet as a read, untouched', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const named = await newTask()
+    readMessage(named)
+    const send = { to: ['ada@example.org'], replyToMessageId: MESSAGE_ID, body: 'Thanks' }
+    noteMailTicket(named, 'mcp__gmail__send_message', send)
+    const hash = callHash('send_message', send)
+    expect(await answerMailDeliver(named, { tool: 'send_message', hash })).toEqual({ kind: 'pass' })
+    expect((await latest(named))[0]).toMatchObject({ detail: { reason: 'own_recipients' } })
+    const searched = await newTask()
+    readMessage(searched, 'search_threads')
+    noteMailTicket(searched, TOOL, REPLY)
+    expect(await answerMailDeliver(searched, ask())).toEqual({ kind: 'pass' })
+    expect((await latest(searched))[0]).toMatchObject({ detail: { reason: 'not_read' } })
+    expect(fake.seen).toHaveLength(0)
+  })
+
+  it('keeps one outcome for an identical reply allowed again after it went, and plans it once', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const taskId = await allowed()
+    noteMailTicket(taskId, TOOL, REPLY)
+    const first = await answerMailDeliver(taskId, ask())
+    noteMailTicket(taskId, TOOL, { body: REPLY.body, messageId: MESSAGE_ID })
+    expect(await answerMailDeliver(taskId, ask())).toEqual(first)
+    expect(sends(fake.seen)).toHaveLength(1)
+    expect(fake.seen.filter((one) => one.url.includes(`/messages/${MESSAGE_ID}`))).toHaveLength(1)
+  })
+
+  it('refuses to send when the Gmail sign-in changed between the allow and the send', async () => {
     const fake = fakeGoogle((url) => {
-      if (url.pathname.includes('/threads/')) {
-        return Response.json({ messages: [{ id: newer, internalDate: '9', labelIds: ['INBOX'] }] })
+      if (url.pathname.endsWith('/settings/sendAs')) {
+        state.login = 'gmail|other'
+        return Response.json({ sendAs: [{ sendAsEmail: 'owner@example.com', isDefault: true }] })
       }
-      return Response.json({ ...MESSAGE, id: newer })
+      return url.pathname === SEND_PATH ? Response.json({ id: SENT_ID, threadId: THREAD_ID }) : Response.json(MESSAGE)
     })
+    vi.stubGlobal('fetch', fake.fetcher)
+    const taskId = await allowed()
+    const answer = await answerMailDeliver(taskId, ask())
+    expect(JSON.stringify(answer)).toMatch(/sign-in changed.*Nothing was sent/)
+    expect(sends(fake.seen)).toHaveLength(0)
+    expect((await latest(taskId))[0]).toMatchObject({ detail: { reason: 'sign_in_changed' } })
+  })
+
+  it('records unthreaded replies once per agent and reason in a window', async () => {
+    const taskId = await newTask()
+    for (const body of ['one', 'two', 'three']) {
+      expect(await answerMailDeliver(taskId, ask({ ...REPLY, body }))).toEqual({ kind: 'pass' })
+    }
+    expect((await latest(taskId)).filter((one) => one.kind === 'task.mail_unthreaded')).toHaveLength(1)
+  })
+
+  it('sends at most 60 replies an hour for one agent, leaving other agents their own', async () => {
+    const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
     const taskId = await newTask()
     readMessage(taskId)
-    const send = { to: ['ada@example.org'], replyThreadId: THREAD_ID, body: 'Thanks' }
-    noteMailTicket(taskId, 'mcp__gmail__send_message', send)
-    noteMailTicket(taskId, 'mcp__gmail__send_message', send)
-    const answer = await answerMailDeliver(taskId, { tool: 'send_message', hash: callHash('send_message', send) })
-    expect(answer).toEqual({ kind: 'pass' })
-    expect((await latest(taskId))[0]).toMatchObject({ detail: { reason: 'not_read' } })
-    expect(fake.seen.filter((one) => one.url.includes('/threads/'))).toHaveLength(1)
-    expect(sends(fake.seen)).toHaveLength(0)
+    const answers = []
+    for (let at = 0; at < 61; at++) {
+      const input = { ...REPLY, body: `Reply ${String(at)}` }
+      noteMailTicket(taskId, TOOL, input)
+      answers.push(await answerMailDeliver(taskId, ask(input)))
+    }
+    expect(sends(fake.seen)).toHaveLength(60)
+    expect(JSON.stringify(answers.at(-1))).toMatch(/at most 60 threaded replies an hour/)
+    expect(await answerMailDeliver(await allowed(), ask())).toMatchObject({ result: { structuredContent: {} } })
+    expect(sends(fake.seen)).toHaveLength(61)
   })
 
   it('passes a reply the plan refuses, such as one with Bcc, before anything is sent', async () => {

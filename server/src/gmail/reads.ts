@@ -9,10 +9,20 @@ const KEPT = 200
 /** The most characters of message text a task keeps for a turn, about 600 KB; oldest go first. */
 export const TEXT_BUDGET = 300_000
 
-/** Each task's running reads: the call's id, and the server it reads. */
-const reading = new Map<string, Map<string, string>>()
+/** The reads that return whole messages, rather than a search's snippets. */
+const FULL_READS = new Set(['get_message', 'get_thread'])
+
+interface Reading {
+  server: string
+  full: boolean
+}
+
+/** Each task's running reads: the call's id, the server it reads and whether it reads in full. */
+const reading = new Map<string, Map<string, Reading>>()
 /** What each task's reads said, by the server that answered and the message's id. */
 const seen = new Map<string, Map<string, SeenMessage>>()
+/** The messages each task read in full this turn, by server and id. */
+const readFully = new Map<string, Set<string>>()
 
 const keyOf = (server: string, messageId: string) => `${server}\n${messageId}`
 
@@ -69,7 +79,7 @@ function messagesIn(value: unknown, found: Map<string, SeenMessage>, depth = 0, 
 /** The server a call reads mail from; null for any call that is not a Gmail read. */
 const readServer = (call: ToolCall) => (call.mcp !== undefined && READS.has(call.mcp.tool) ? call.mcp.server : null)
 
-function keep(taskId: string, server: string, text: string): void {
+function keep(taskId: string, { server, full }: Reading, text: string): void {
   let answer: unknown
   try {
     answer = JSON.parse(text)
@@ -79,10 +89,15 @@ function keep(taskId: string, server: string, text: string): void {
   const found = new Map<string, SeenMessage>()
   messagesIn(answer, found)
   const messages = seen.get(taskId) ?? new Map<string, SeenMessage>()
+  const fully = readFully.get(taskId) ?? new Set<string>()
   for (const [id, facts] of found) {
     messages.delete(keyOf(server, id))
     messages.set(keyOf(server, id), facts)
+    if (full) {
+      fully.add(keyOf(server, id))
+    }
   }
+  readFully.set(taskId, fully)
   let chars = [...messages.values()].reduce((sum, one) => sum + (one.excerpt?.text.length ?? 0), 0)
   for (const [key, one] of messages) {
     if (messages.size <= KEPT && chars <= TEXT_BUDGET) {
@@ -94,27 +109,28 @@ function keep(taskId: string, server: string, text: string): void {
   seen.set(taskId, messages)
 }
 
-function step(taskId: string, calls: Map<string, string>, event: RuntimeEvent): void {
+function step(taskId: string, calls: Map<string, Reading>, event: RuntimeEvent): void {
   if (event.type === 'tool.started') {
     const server = readServer(event.call)
     if (server !== null) {
-      calls.set(event.call.callId, server)
+      calls.set(event.call.callId, { server, full: FULL_READS.has(event.call.mcp?.tool ?? '') })
     }
   } else if (event.type === 'tool.ended') {
-    const server = calls.get(event.callId)
+    const read = calls.get(event.callId)
     calls.delete(event.callId)
-    if (server !== undefined && event.status === 'ok') {
-      keep(taskId, server, event.result.text)
+    if (read !== undefined && event.status === 'ok') {
+      keep(taskId, read, event.result.text)
     }
   } else if (event.type === 'turn.ended') {
     calls.clear()
     seen.delete(taskId)
+    readFully.delete(taskId)
   }
 }
 
 /** Notes what the agent's Gmail reads said of each message, by server, until its turn ends. */
 export function noteGmailReads(taskId: string, events: readonly RuntimeEvent[]): void {
-  const calls = reading.get(taskId) ?? new Map<string, string>()
+  const calls = reading.get(taskId) ?? new Map<string, Reading>()
   for (const event of events) {
     step(taskId, calls, event)
   }
@@ -129,6 +145,7 @@ export function noteGmailReads(taskId: string, events: readonly RuntimeEvent[]):
 export function forgetGmailReads(taskId: string): void {
   reading.delete(taskId)
   seen.delete(taskId)
+  readFully.delete(taskId)
 }
 
 const timeOf = (message: SeenMessage) => {
@@ -156,12 +173,18 @@ export function newestInThread(taskId: string, server: string, threadId: string)
   return newest
 }
 
-/** The ids of the messages a read of this turn from `server` placed in the thread. */
-export function seenInThread(taskId: string, server: string, threadId: string): ReadonlySet<string> {
+/** Whether a `get_message` or `get_thread` of this turn from `server` returned the message. */
+export const readInFull = (taskId: string, server: string, messageId: string): boolean =>
+  readFully.get(taskId)?.has(keyOf(server, messageId)) === true
+
+/** The ids of the messages of the thread that a full read of this turn from `server` returned. */
+export function readInThread(taskId: string, server: string, threadId: string): ReadonlySet<string> {
   const prefix = keyOf(server, '')
+  const fully = readFully.get(taskId)
   const ids = new Set<string>()
   for (const [key, message] of seen.get(taskId) ?? []) {
-    if (key.startsWith(prefix) && (message.thread === threadId || key === keyOf(server, threadId))) {
+    const inThread = message.thread === threadId || key === keyOf(server, threadId)
+    if (key.startsWith(prefix) && inThread && fully?.has(key) === true) {
       ids.add(key.slice(prefix.length))
     }
   }

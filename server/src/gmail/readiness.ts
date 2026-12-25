@@ -39,16 +39,17 @@ async function probe(tokens: McpTokens, fetcher: Fetch): Promise<GmailProbe> {
   return token === null ? unreached('token_refused') : probeGmailToken(token, fetcher)
 }
 
-async function run(tokens: McpTokens, fetcher: Fetch): Promise<void> {
+async function run(tokens: McpTokens, fetcher: Fetch, actor: 'user' | 'system'): Promise<void> {
   const found = await probe(tokens, fetcher)
   last = { checked_at: now(), ...found }
   const verdict = found.reason === null ? 'ready' : `not ready, ${MAIL_THREADING_REASONS[found.reason]}`
+  const who = actor === 'user' ? 'Checked' : 'Seti checked, for a reply allowed before any Check,'
   await audit.record({
-    actor: 'user',
+    actor,
     kind: 'system.mail_readiness_checked',
     subject_type: 'system',
     subject_id: 'gmail',
-    summary: `Checked whether the Gmail sign-in can send threaded replies: ${verdict}`,
+    summary: `${who} whether the Gmail sign-in can send threaded replies: ${verdict}`,
     detail: {
       ready: found.reason === null,
       reason: found.reason,
@@ -71,11 +72,25 @@ const fresh = () => last !== null && Date.now() - Date.parse(last.checked_at) < 
 export async function checkMailThreading(tokens: McpTokens = mcpTokens, fetcher: Fetch = fetch) {
   refuseDelegates(MAIL_CHECK)
   if (running === null && !fresh()) {
-    running = run(tokens, fetcher).finally(() => {
+    running = run(tokens, fetcher, 'user').finally(() => {
       running = null
     })
   }
   if (running !== null) {
+    await running
+  }
+  return mailThreading()
+}
+
+/**
+ * The state for a reply Seti allowed: when no check ran since the server started, Seti runs the
+ * same read-only check once on its own, audited as its own (THR-18); otherwise the last result.
+ */
+export async function ensureMailThreading(tokens: McpTokens = mcpTokens, fetcher: Fetch = fetch) {
+  if (last === null) {
+    running ??= run(tokens, fetcher, 'system').finally(() => {
+      running = null
+    })
     await running
   }
   return mailThreading()

@@ -44,11 +44,14 @@ afterAll(async () => {
   })
 })
 
-async function post(body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+async function post(
+  body: unknown,
+  type = 'application/json',
+): Promise<{ status: number; json: Record<string, unknown> }> {
   const res = await fetch(`http://127.0.0.1:${String(port)}/mcp/v1`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: { 'content-type': type },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
   })
   return { status: res.status, json: (await res.json()) as Record<string, unknown> }
 }
@@ -97,14 +100,45 @@ describe('holding a Gmail reply in the proxy', () => {
     expect(JSON.stringify(json)).toMatch(/Check Sent in Gmail/)
   })
 
-  it('refuses a batch that holds a reply and lets any other batch through', async () => {
+  it('lets a batch through unread, since only a lone call is held', async () => {
+    asked.length = 0
     host = GMAIL
     deliver = answering({})
-    const refused = await post([call('reply', REPLY, 1), call('list_labels', {}, 2)])
-    expect(refused.status).toBe(400)
-    expect(refused.json).toMatchObject({ id: null, error: { code: -32600 } })
-    const listed = await post([call('list_labels', {}, 1)])
-    expect(listed.json).toHaveProperty('forwarded')
+    const batch = await post([call('reply', REPLY, 1), call('list_labels', {}, 2)])
+    expect(batch.json).toHaveProperty('forwarded')
+    expect(asked).toEqual([])
+  })
+
+  it('passes arguments nested past the limit through without hashing them or failing', async () => {
+    asked.length = 0
+    host = GMAIL
+    deliver = answering({})
+    const deep = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"reply","arguments":{"messageId":"${MESSAGE_ID}","x":${'['.repeat(20_000)}${']'.repeat(20_000)}}}}`
+    const { status, json } = await post(deep)
+    expect(status).toBe(200)
+    expect(json).toHaveProperty('forwarded')
+    expect(asked).toEqual([])
+  })
+
+  it('streams a body that is not JSON, and one sent while the proxy holds another, unread', async () => {
+    asked.length = 0
+    host = GMAIL
+    expect((await post(call('reply', REPLY), 'text/plain')).json).toEqual({ forwarded: 'streamed' })
+    let release = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    deliver = async (ask) => {
+      asked.push(ask)
+      await gate
+      return { kind: 'pass' }
+    }
+    const first = post(call('reply', REPLY, 1))
+    await expect.poll(() => asked.length).toBe(1)
+    expect((await post(call('reply', REPLY, 2))).json).toEqual({ forwarded: 'streamed' })
+    release()
+    expect((await first).json).toHaveProperty('forwarded')
+    expect(asked).toHaveLength(1)
   })
 
   it('leaves every other call, a fresh send, a draft send and other hosts to the server', async () => {

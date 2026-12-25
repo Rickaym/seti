@@ -2,10 +2,10 @@ import type { MailSendReason } from '@seti/shared'
 import { audit } from '../audit.js'
 import { tasks } from '../db.js'
 import type { ReplyPlan } from './plan.js'
-import type { MissReason } from './tickets.js'
+import type { MissReason } from './ticket-plan.js'
 
 /** Why a delivery did not send: Gmail's or the plan's reason, or a fault in Seti itself. */
-export type FailReason = MailSendReason | 'seti_error'
+export type FailReason = MailSendReason | 'seti_error' | 'sign_in_changed'
 
 /** A delivery under way: the agent, the connector tool it called and the plan the user allowed. */
 export interface Sending {
@@ -61,8 +61,35 @@ export async function auditMailFailed(
   })
 }
 
-/** Records an allowed Gmail reply Seti left to the connector, which sends it unthreaded. */
+/** How long one agent's unthreaded replies for one reason make one record. */
+const COALESCE_MS = 10 * 60_000
+
+/** When each agent's last unthreaded record for each reason was made. */
+const lastUnthreaded = new Map<string, number>()
+
+/** Whether this agent's miss for this reason is the first in its window, noting it if so. */
+function firstInWindow(taskId: string, reason: MissReason, now: number): boolean {
+  for (const [key, at] of lastUnthreaded) {
+    if (now - at > COALESCE_MS) {
+      lastUnthreaded.delete(key)
+    }
+  }
+  const key = `${taskId}\n${reason}`
+  if (lastUnthreaded.has(key)) {
+    return false
+  }
+  lastUnthreaded.set(key, now)
+  return true
+}
+
+/**
+ * Records an allowed Gmail reply Seti left to the connector, which sends it unthreaded: one
+ * record per agent and reason every 10 minutes, so an agent cannot grow the log unbounded.
+ */
 export async function auditMailUnthreaded(taskId: string, tool: string, reason: MissReason): Promise<void> {
+  if (!firstInWindow(taskId, reason, Date.now())) {
+    return
+  }
   const title = await titleOf(taskId)
   await audit.record({
     actor: 'system',
