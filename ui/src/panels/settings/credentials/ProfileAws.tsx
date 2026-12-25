@@ -2,6 +2,7 @@ import { awsSettingsInput, type AwsSettingsInput, type CredentialProfile } from 
 import { Save } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
@@ -71,7 +72,7 @@ function Code({ label, text }: { label: string; text: string }) {
 /** The IAM role to create, for the user to pass on to whoever administers the AWS account. */
 function IamSetup({ hostRole, externalId }: { hostRole: string | null; externalId: string }) {
   return (
-    <details className="border-t border-border">
+    <Details className="border-t border-border">
       <summary className="cursor-pointer px-3 py-2 font-medium">IAM setup</summary>
       <div className="space-y-2 px-3 pb-3 text-muted-foreground">
         <p>
@@ -89,7 +90,7 @@ function IamSetup({ hostRole, externalId }: { hostRole: string | null; externalI
         </p>
         <Code label="Deny policy" text={denyPolicy()} />
       </div>
-    </details>
+    </Details>
   )
 }
 

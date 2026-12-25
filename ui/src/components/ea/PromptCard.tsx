@@ -7,6 +7,8 @@ import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { SettingsCard } from '@/panels/settings/layout'
 import { chars, matchCount, partOpen, pieces, sizeText } from './prompt-parts'
 
@@ -63,7 +65,7 @@ function PartSection({ part, query, open, onToggle }: PartProps) {
       <section aria-label={part.label} className="border-t border-border">
         <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-3 text-left font-medium hover:bg-muted/40">
           <ChevronRight
-            className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+            className={cn('size-3.5 shrink-0 group-data-[state=open]:rotate-90', CHEVRON_TURN)}
             aria-hidden
           />
           <span className="min-w-0 flex-1">{part.label}</span>

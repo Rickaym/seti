@@ -3,6 +3,7 @@ import { Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut } from '@/api'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -38,7 +39,7 @@ function SelfBuiltApp({
   const certs = prints.split(/[\s,]+/).filter((print) => print !== '')
   const override = name.trim() === '' && certs.length === 0 ? null : { package_name: name.trim(), cert_sha256: certs }
   return (
-    <details>
+    <Details>
       <summary className="cursor-pointer px-3 py-2.5 text-muted-foreground select-none">
         Self-built app
         {settings.override !== null && <span className="ml-2 font-mono">{settings.override.package_name}</span>}
@@ -104,7 +105,7 @@ function SelfBuiltApp({
           </Button>
         </div>
       </form>
-    </details>
+    </Details>
   )
 }
 

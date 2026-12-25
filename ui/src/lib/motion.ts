@@ -7,6 +7,9 @@ export const UNFOLD_MS = 200
 /** The calm transition of a part that unfolds or folds, for inline `style`. */
 export const UNFOLD_STYLE = { transitionDuration: `${String(UNFOLD_MS)}ms`, transitionTimingFunction: CALM_EASE }
 
+/** A chevron's turn as its fold opens or closes, in the same time and ease as the fold. */
+export const CHEVRON_TURN = 'transition-transform duration-200 ease-calm motion-reduce:transition-none'
+
 /** How long the message box takes to settle into its place under the chat. */
 export const DOCK_MS = 400
 

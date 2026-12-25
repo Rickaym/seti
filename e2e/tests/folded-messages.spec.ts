@@ -1,6 +1,13 @@
 import { pickMore } from './support/calm-header.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { entryWith, expectFolded, seedFoldedChat, shownLines, TAILS, transcriptOf } from './support/folded-messages.js'
+import {
+  entryWith,
+  expectFolded,
+  expectOpened,
+  seedFoldedChat,
+  TAILS,
+  transcriptOf,
+} from './support/folded-messages.js'
 
 test('long messages from other parties fold to two lines and open in place', async ({ page }) => {
   const id = await seedFoldedChat(unique('Folds'))
@@ -32,7 +39,7 @@ test('long messages from other parties fold to two lines and open in place', asy
   await team.getByRole('button', { name: 'Show more' }).click()
   await expect(team.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
   expect((await team.boundingBox())?.y, 'opening keeps the top in place').toBe(top)
-  expect((await shownLines(team)).cut).toBe(false)
+  await expectOpened(team)
   await expect(team.getByText(TAILS.team)).toBeVisible()
 
   await team.getByRole('button', { name: 'Show less' }).focus()

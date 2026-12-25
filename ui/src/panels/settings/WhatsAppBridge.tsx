@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { renderSVG } from 'uqr'
 import { apiPost, errorText } from '@/api'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useNow } from '@/hooks/useNow'
@@ -180,7 +181,7 @@ export function WhatsAppBridge({ name }: { name: string }) {
 
 export function WhatsAppSetup() {
   return (
-    <details className="mt-1 wrap-anywhere">
+    <Details className="mt-1 wrap-anywhere">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Bridge setup</summary>
       <p>
         The standard local WhatsApp installation uses its existing link and private token. Try Check phone link first.
@@ -228,6 +229,6 @@ export function WhatsAppSetup() {
           the agents you choose.
         </li>
       </ol>
-    </details>
+    </Details>
   )
 }

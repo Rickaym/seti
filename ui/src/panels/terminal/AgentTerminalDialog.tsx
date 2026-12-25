@@ -1,6 +1,8 @@
 import { ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { TerminalAliasesEditor } from './TerminalAliasesEditor'
 import { TerminalFoldersEditor } from './TerminalFoldersEditor'
 
@@ -26,7 +28,12 @@ function Guide() {
   return (
     <Collapsible className="group/guide border-y border-border">
       <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 text-left text-ui font-medium focus-ring">
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/guide:rotate-90" />
+        <ChevronRight
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground group-data-[state=open]/guide:rotate-90',
+            CHEVRON_TURN,
+          )}
+        />
         Where things go
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2 text-meta text-muted-foreground">

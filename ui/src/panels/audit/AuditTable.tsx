@@ -2,9 +2,11 @@ import type { AuditEvent } from '@seti/shared'
 import { AlertTriangle, AudioLines, ChevronRight, Globe } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useNarrow } from '@/hooks/useMedia'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -65,7 +67,7 @@ function SummaryToggle({
     >
       <ChevronRight
         aria-hidden
-        className={cn('mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+        className={cn('mt-0.5 size-3.5 shrink-0 text-muted-foreground', CHEVRON_TURN, open && 'rotate-90')}
       />
       <span className={wrap ? 'wrap-anywhere' : 'truncate'}>{event.summary}</span>
     </button>
@@ -224,7 +226,11 @@ function EventItem({ event, now }: { event: AuditEvent; now: number }) {
           }}
         />
       )}
-      {sent !== null && open && <SentDetails event={event} sent={sent} />}
+      {sent !== null && (
+        <Reveal open={open}>
+          <SentDetails event={event} sent={sent} />
+        </Reveal>
+      )}
       <EventLinks event={event} />
     </li>
   )

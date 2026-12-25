@@ -4,6 +4,7 @@ import { LinkIcon } from '@/components/links/LinkPill'
 import { AsReadAt, NotRead, VerifiedMark } from '@/components/references/source-marks'
 import { useSourceMatch } from '@/components/references/source-match'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { useSourceLabel } from '@/lib/references/reference-label'
 import type { Reference } from '@/lib/references/reference-set'
 import { cn } from '@/lib/utils'
@@ -73,7 +74,7 @@ export function SourcesList({ refs }: { refs: readonly Reference[] }) {
         >
           <Library className="size-3.5" aria-hidden />
           {refs.length} {refs.length === 1 ? 'source' : 'sources'}
-          <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+          <ChevronDown className={cn('size-3.5', CHEVRON_TURN, open && 'rotate-180')} aria-hidden />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <Rows refs={refs} />

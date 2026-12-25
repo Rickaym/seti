@@ -11,13 +11,16 @@ import { Bot, ChevronRight, Square } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useNow } from '@/hooks/useNow'
 import { useSubtaskStream } from '@/hooks/useSubtaskStream'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { subtaskElapsed } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 import { StatusPill } from '@/panels/tasks/StatusPill'
 import { SubtaskPrs } from '@/panels/tasks/TaskPrs'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
@@ -101,14 +104,14 @@ function QuietWorker({ stream, subtask }: { stream: ReturnType<typeof useSubtask
 
 function PromptDetails({ prompt }: { prompt: string }) {
   return (
-    <details className="group text-xs">
+    <Details className="group text-xs">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground">
-        <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Prompt
+        <ChevronRight className={cn('size-3.5 group-open:rotate-90', CHEVRON_TURN)} /> Prompt
       </summary>
       <pre className="mt-1 max-h-48 overflow-auto border-border whitespace-pre-wrap rounded-lg border bg-code px-3 py-2.5">
         {prompt}
       </pre>
-    </details>
+    </Details>
   )
 }
 

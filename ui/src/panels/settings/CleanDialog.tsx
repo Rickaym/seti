@@ -3,6 +3,7 @@ import { BrushCleaning } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { refreshStorage } from '@/hooks/useStorage'
@@ -73,7 +74,7 @@ function PlanBody({ plan }: { plan: CleanPlan }) {
         ))}
       </ul>
       {plan.kept.length > 0 && (
-        <details className="text-xs text-muted-foreground">
+        <Details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">{folders(plan.kept.length)} stay</summary>
           <ul className="mt-1 space-y-0.5">
             {plan.kept.map((kept) => (
@@ -84,7 +85,7 @@ function PlanBody({ plan }: { plan: CleanPlan }) {
               </Hint>
             ))}
           </ul>
-        </details>
+        </Details>
       )}
     </>
   )

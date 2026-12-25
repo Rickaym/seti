@@ -7,6 +7,8 @@ import { Hint } from '@/components/Hint'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { SettingsCard } from '@/panels/settings/layout'
 import { GATE_LABEL, areaOpen, countText, groupTools, matchTools, type ToolGroup } from './tool-list'
 
@@ -54,7 +56,7 @@ function AreaGroup({ group, open, onOpenChange }: { group: ToolGroup; open: bool
       <section aria-label={group.area} className="border-t border-border">
         <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-3 text-left font-medium hover:bg-muted/40">
           <ChevronRight
-            className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+            className={cn('size-3.5 shrink-0 group-data-[state=open]:rotate-90', CHEVRON_TURN)}
             aria-hidden
           />
           <span className="min-w-0 flex-1">{group.area}</span>

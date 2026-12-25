@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { useOfferedModels } from '@/hooks/useModelProof'
+import { CHEVRON_TURN } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { SettingRow } from './layout'
 
 export interface CodexRowProps {
@@ -122,7 +124,12 @@ export function CodexAdvanced({ open, onOpenChange, focusProgram, ...props }: Ad
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="group/advanced border-b border-border">
       <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted">
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/advanced:rotate-90" />
+        <ChevronRight
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground group-data-[state=open]/advanced:rotate-90',
+            CHEVRON_TURN,
+          )}
+        />
         <span className="font-medium">Advanced</span>
         <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">
           {own ? 'Own program' : 'Seti installs Codex'}

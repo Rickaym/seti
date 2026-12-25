@@ -2,6 +2,7 @@ import { editedFiles, type EditedFile, type TurnEdits } from '@seti/shared'
 import { FileDiff, FilePen } from 'lucide-react'
 import { useContext, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { DOT } from '@/lib/session-labels'
 import { splitOutcome, turnEndText, type TurnEndParts } from '@/lib/turn-end'
@@ -116,7 +117,7 @@ export function TurnEditsLine({ edits, end, action }: { edits: TurnEdits; end: T
           </Hint>
         )}
       </div>
-      {expanded && (
+      <Reveal open={expanded}>
         <ul aria-label="Edited files" className="pl-6">
           {edits.files.map((file, at) => (
             <FileRow
@@ -133,7 +134,7 @@ export function TurnEditsLine({ edits, end, action }: { edits: TurnEdits; end: T
             />
           ))}
         </ul>
-      )}
+      </Reveal>
     </div>
   )
 }

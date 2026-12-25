@@ -19,6 +19,7 @@ import { OptionSelect } from '@/components/OptionSelect'
 import { SettingsLink } from '@/components/SettingsLink'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
+import { Details } from '@/components/motion/Details'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -238,10 +239,10 @@ export function PollerEditor({
           }}
         />
       </Field>
-      <details className="col-span-full rounded-lg border border-border p-2">
+      <Details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">{POLLER_API_DOC}</pre>
-      </details>
+      </Details>
       <div className="col-span-full flex items-center gap-2">
         <Hint text="Run the script once as edited; nothing is stored or sent to subscribers">
           <Button type="button" size="sm" variant="outline" disabled={testing} onClick={() => void test()}>

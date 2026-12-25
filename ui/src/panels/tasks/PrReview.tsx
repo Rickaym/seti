@@ -1,6 +1,7 @@
 import { RUNTIME_NAMES, type PrOpinion } from '@seti/shared'
 import { MessagesSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Details } from '@/components/motion/Details'
 import { agentOpinions, shownAnswer } from '@/lib/opinions'
 import { relativeTime } from '@/lib/time'
 
@@ -25,7 +26,7 @@ export function PrReview({ agentId, url }: { agentId: string; url: string }) {
     return null
   }
   return (
-    <details className="pr-3 pb-2 pl-8 text-xs" data-testid="pr-review">
+    <Details className="pr-3 pb-2 pl-8 text-xs" data-testid="pr-review">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground pointer-coarse:min-h-11">
         <MessagesSquare aria-hidden className="size-3.5 shrink-0" />
         <span className="truncate">
@@ -33,6 +34,6 @@ export function PrReview({ agentId, url }: { agentId: string; url: string }) {
         </span>
       </summary>
       <p className="mt-1 max-h-64 overflow-auto break-words whitespace-pre-wrap">{shownAnswer(review.answer)}</p>
-    </details>
+    </Details>
   )
 }

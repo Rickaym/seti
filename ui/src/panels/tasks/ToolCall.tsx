@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { type ReactElement, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Details } from '@/components/motion/Details'
 import { CitedWordsChip } from '@/components/user-words/UserWordsChip'
 import { useNow } from '@/hooks/useNow'
 import { useSlackSummary } from '@/lib/slack-names'
@@ -98,7 +99,7 @@ export function ToolDetails({
   children: ReactNode
 }) {
   return (
-    <details
+    <Details
       className={cn('group/tool border-border border-l-0 bg-transparent text-ui', className)}
       data-result-row={resultRow}
       data-starts="tool"
@@ -108,7 +109,7 @@ export function ToolDetails({
         {summary}
       </summary>
       <div className="space-y-2 border-border border-t-0 pt-1 pb-2 pr-0 pl-6 max-md:pl-0">{children}</div>
-    </details>
+    </Details>
   )
 }
 

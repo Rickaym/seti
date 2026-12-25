@@ -1,8 +1,10 @@
 import { componentLabel, PLUGIN_COMPONENT_KINDS, type PluginComponentKind, type PluginComponents } from '@seti/shared'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Reveal } from '@/components/motion/Reveal'
 import { Badge } from '@/components/ui/badge'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import type { PluginRow } from './plugin-rows'
 
@@ -72,7 +74,6 @@ function PluginRowView({
   onToggle: () => void
   actions: ReactNode
 }) {
-  const Chevron = open ? ChevronDown : ChevronRight
   return (
     <li className="border-b border-border last:border-b-0">
       <div className="flex items-center pr-3 max-md:flex-wrap max-md:pb-2">
@@ -83,7 +84,7 @@ function PluginRowView({
           onClick={onToggle}
           className="grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,16rem)_minmax(0,13rem)_6rem_minmax(0,1fr)_4rem] items-center gap-x-3 px-3 py-2 text-left hover:bg-accent max-md:basis-full max-md:grid-cols-[1rem_minmax(0,1fr)_auto] max-md:gap-y-1"
         >
-          <Chevron className="size-4 text-muted-foreground" />
+          <ChevronRight className={cn('size-4 text-muted-foreground', CHEVRON_TURN, open && 'rotate-90')} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{row.name}</span>
             {row.version !== null && (
@@ -101,7 +102,9 @@ function PluginRowView({
       </div>
       {row.problem !== null && <p className="px-3 pb-2 pl-9 break-words text-destructive">{row.problem}</p>}
       {row.note !== null && <p className="px-3 pb-2 pl-9 break-words text-muted-foreground">{row.note}</p>}
-      {open && <ComponentLists row={row} />}
+      <Reveal open={open}>
+        <ComponentLists row={row} />
+      </Reveal>
     </li>
   )
 }

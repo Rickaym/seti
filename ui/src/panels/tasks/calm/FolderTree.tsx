@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-react'
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { InlineEdit } from '@/components/InlineEdit'
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { Reveal } from '@/components/motion/Reveal'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { AGENT_DRAG_TYPE, type AgentRow } from '@/panels/tasks/agent-list'
 import { foldId, setFolded, useFolded } from '@/panels/tasks/folder-folds'
@@ -130,7 +132,7 @@ function FolderHeading({
             }}
             className="focus-ring-inset flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2.5 text-left text-meta font-semibold text-muted-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
           >
-            <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
+            <ChevronRight aria-hidden className={cn('size-3.5 shrink-0', CHEVRON_TURN, open && 'rotate-90')} />
             <span className="min-w-0 truncate">{node.name}</span>
             <FolderCounts node={node} />
           </button>
@@ -149,14 +151,12 @@ function FolderSection({ node, context }: { node: FolderNode; context: TreeConte
   return (
     <section aria-label={`Folder ${node.path}`} data-folder={node.key} {...drop.handlers}>
       <FolderHeading node={node} open={open} over={drop.over} context={context} />
-      {open && (
-        <div className={INSIDE}>
-          {node.folders.map((child) => (
-            <FolderSection key={child.key} node={child} context={context} />
-          ))}
-          {node.rows.map(context.rowOf)}
-        </div>
-      )}
+      <Reveal open={open} className={INSIDE}>
+        {node.folders.map((child) => (
+          <FolderSection key={child.key} node={child} context={context} />
+        ))}
+        {node.rows.map(context.rowOf)}
+      </Reveal>
     </section>
   )
 }

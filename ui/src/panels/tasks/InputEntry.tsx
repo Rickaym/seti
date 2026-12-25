@@ -45,6 +45,7 @@ import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { UserWordsChip } from '@/components/user-words/UserWordsChip'
 import { useFollowedThread } from '@/hooks/useFollowedThread'
+import { CHEVRON_TURN } from '@/lib/motion'
 import { navigate } from '@/lib/route'
 import { subtaskRouteId } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
@@ -326,7 +327,12 @@ function PrEntry({ taskId, input, queued }: PrEntryProps) {
         ) : (
           <CollapsibleTrigger className="flex min-w-0 flex-[1_1_14rem] items-start text-left pointer-coarse:min-h-11 pointer-coarse:items-center gap-2.5 rounded-l-xl py-2.5 pl-3.5 hover:bg-transparent">
             {heading}
-            <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/pr:rotate-180 pointer-coarse:mt-0" />
+            <ChevronDown
+              className={cn(
+                'mt-0.5 size-3.5 shrink-0 text-muted-foreground group-data-[state=open]/pr:rotate-180 pointer-coarse:mt-0',
+                CHEVRON_TURN,
+              )}
+            />
           </CollapsibleTrigger>
         )}
         <div className="ml-auto flex max-w-full min-w-0 items-center gap-2 py-1 pl-2">
