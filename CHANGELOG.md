@@ -5,6 +5,25 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.7.0 - 2026-12-25
+
+Mod API 1.58.0.
+
+### Features
+
+- ui: everything that folds opens and closes with one calm motion (#1046)
+- integrations: adopt Gmail, Slack and WhatsApp accounts in place (#1040)
+- chat: copy a table from a message as a table (#1045)
+- mail: deliver an allowed reply in its thread through the Gmail API (#1036)
+- integrations: add Gmail downloads, Slack thread reads, WhatsApp pairing and signed package checks (#1038)
+
+### Fixes
+
+- desks: a desk form without the dark slab, with smooth unfolding (#1044)
+- credentials: keep the runtime accounts note inside its card (#1043)
+- agents: keep a subagent's card to one line (#1042)
+- chat: fold every embedded message in an agent's chat to two lines (#1041)
+
 ## 0.6.0 - 2026-12-25
 
 Mod API 1.58.0.
