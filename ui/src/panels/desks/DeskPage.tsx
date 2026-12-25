@@ -143,7 +143,7 @@ export function DeskPage({ taskId, embedded = false }: { taskId: string; embedde
   return (
     <div
       {...agentColorAttr(thread?.color ?? null)}
-      className="flex min-h-0 flex-1 flex-col bg-(--agent-room)"
+      className="flex min-h-0 flex-1 flex-col bg-(--agent-room) [--composer-floor:var(--agent-room)]"
       style={embedded ? undefined : { height: '100%' }}
     >
       {embedded ? (

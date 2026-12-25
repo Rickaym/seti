@@ -4,6 +4,7 @@ import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { chipClass, FIELD } from './desk-style'
 import { pickedOf, TEXT_MAX, type DeskValues } from './desk-values'
 
 interface FieldProps {
@@ -26,10 +27,7 @@ function ChoiceInput({ field, value, onChange }: FieldProps) {
             size="sm"
             variant="outline"
             aria-pressed={on}
-            className={cn(
-              'h-8 rounded-full pointer-coarse:min-h-11',
-              on && 'border-(--agent-hairline) bg-(--agent-faint) text-foreground',
-            )}
+            className={chipClass(on)}
             onClick={() => {
               if (field.multiple === true) {
                 onChange(on ? picked.filter((entry) => entry !== option) : [...picked, option])
@@ -56,7 +54,7 @@ function FieldInput({ field, value, onChange }: FieldProps) {
         <FindableTextarea
           aria-label={field.label}
           rows={2}
-          className="min-h-14 resize-none rounded-[12px] bg-background text-prose md:text-prose"
+          className={cn(FIELD, 'min-h-14 resize-none text-prose md:text-prose')}
           value={text}
           maxLength={field.max_length ?? TEXT_MAX.long_text}
           onChange={(e) => {
@@ -68,6 +66,7 @@ function FieldInput({ field, value, onChange }: FieldProps) {
       return (
         <Input
           aria-label={field.label}
+          className={FIELD}
           value={text}
           maxLength={field.max_length ?? TEXT_MAX.short_text}
           onChange={(e) => {
@@ -81,7 +80,7 @@ function FieldInput({ field, value, onChange }: FieldProps) {
           aria-label={field.label}
           type="number"
           inputMode="decimal"
-          className="w-40"
+          className={cn(FIELD, 'w-40 dark:scheme-dark')}
           value={text}
           onChange={(e) => {
             onChange(e.target.value)
@@ -93,7 +92,7 @@ function FieldInput({ field, value, onChange }: FieldProps) {
         <Input
           aria-label={field.label}
           type="date"
-          className="w-48"
+          className={cn(FIELD, 'w-48 dark:scheme-dark')}
           value={text}
           onChange={(e) => {
             onChange(e.target.value)
