@@ -119,7 +119,7 @@ export function HomePanel() {
         }
       />
       <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
-        <NeedsYouStrip tasks={tasks} />
+        {loaded && <NeedsYouStrip tasks={tasks} />}
         {loaded && archivedLoaded && !hasAgents && <FirstDayCard />}
         <div className="flex min-h-0 flex-1 max-md:flex-none max-md:flex-col">
           <div className="relative flex min-h-0 min-w-0 flex-1 max-md:h-[56dvh] max-md:flex-none">

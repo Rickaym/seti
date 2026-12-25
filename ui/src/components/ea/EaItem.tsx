@@ -77,9 +77,15 @@ export function EaItem() {
       )}
       <AutoJoinPrompt />
       <UnreadBadge className="relative touch-hit" />
-      {disclosure.open && (
-        <EaDetails id={details} call={call} need={need} touch={touch} panel={panel} onClose={disclosure.close} />
-      )}
+      <EaDetails
+        open={disclosure.open}
+        id={details}
+        call={call}
+        need={need}
+        touch={touch}
+        panel={panel}
+        onClose={disclosure.close}
+      />
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { NoticeEntry } from '@/components/notices/NoticeEntry'
 import { PhoneNotices } from '@/components/notices/PhoneNotices'
 import { Button } from '@/components/ui/button'
 import { useNeedsYou } from '@/hooks/useNeedsYou'
+import { QUICK_TIMING } from '@/lib/motion'
 import { needsYouItem, type StackItem } from '@/lib/notice-stack'
 import { NOTICES_SHOWN } from '@/lib/request-notices'
 import type { Route } from '@/lib/route'
@@ -59,7 +60,7 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
       aria-relevant="additions"
       data-notice-stack
       className={cn(
-        'pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 transition-[bottom] duration-150 motion-reduce:transition-none',
+        `pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 transition-[bottom] ${QUICK_TIMING} motion-reduce:transition-none`,
         // Only a stack too tall for its room scrolls, since a scrolling box cuts its cards' shadows.
         tall && 'overflow-y-auto',
         // A card on its way out still draws, so the stack hides only once nothing is in it.
@@ -78,7 +79,7 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
           +{hidden.length} more
         </Button>
       )}
-      <LeavingList items={visible} keyOf={keyOf}>
+      <LeavingList items={visible} keyOf={keyOf} grow>
         {(entry) => <NoticeEntry entry={entry} layout={layout} entries={entries} />}
       </LeavingList>
     </div>

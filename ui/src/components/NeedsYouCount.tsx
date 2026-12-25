@@ -1,4 +1,5 @@
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { cn } from '@/lib/utils'
 
 interface NeedsYouCountProps {
@@ -11,6 +12,7 @@ interface NeedsYouCountProps {
 
 /** A count of what waits on the user: the diamond, then the number. */
 export function NeedsYouCount({ count, description, id, className }: NeedsYouCountProps) {
+  const ref = useValuePop<HTMLSpanElement>(count)
   return (
     <span
       data-section-count
@@ -20,7 +22,9 @@ export function NeedsYouCount({ count, description, id, className }: NeedsYouCou
       )}
     >
       <StatusGlyph state="blocked" size="count" label={null} />
-      <span aria-hidden="true">{count}</span>
+      <span ref={ref} aria-hidden="true" className="inline-block">
+        {count}
+      </span>
       <span id={id} hidden>
         {description}
       </span>

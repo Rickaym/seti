@@ -1,4 +1,5 @@
 import { Hint } from '@/components/Hint'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { asleep, type CallState } from './call-state'
@@ -39,6 +40,7 @@ export function UnreadBadge({ className }: { className?: string }) {
   const { data } = useEaUnread()
   const unread = data?.unread ?? 0
   const waiting = data?.waiting ?? 0
+  const ref = useValuePop<HTMLSpanElement>(unread + waiting)
   if (unread + waiting === 0) {
     return null
   }
@@ -58,7 +60,10 @@ export function UnreadBadge({ className }: { className?: string }) {
         }}
         className={cn('focus-ring flex shrink-0 items-center rounded-md px-1 hover:bg-accent', className)}
       >
-        <span className="min-w-4 rounded-full bg-primary px-1 text-center text-meta font-medium text-primary-foreground tabular-nums">
+        <span
+          ref={ref}
+          className="min-w-4 rounded-full bg-primary px-1 text-center text-meta font-medium text-primary-foreground tabular-nums"
+        >
           {unread + waiting}
         </span>
       </button>

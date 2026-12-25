@@ -38,7 +38,7 @@ export function RequestsView({ requests, submitLabel, bare = false, onEmpty, chi
             Nothing waits on you. Agents ask here when they need you to decide or allow something.
           </p>
         )}
-        <LeavingList items={groups} keyOf={(group) => group.key}>
+        <LeavingList items={groups} keyOf={(group) => group.key} grow>
           {(group) => (
             <RequestGroupCard
               group={group}

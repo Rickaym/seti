@@ -1,4 +1,5 @@
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { useAppBadge } from '@/hooks/useAppBadge'
 import { needsYouLabel, useNeedsYou } from '@/hooks/useNeedsYou'
@@ -10,6 +11,7 @@ const LISTED_TITLES = 5
 export function NeedsYouItem() {
   const { titles, everywhere, inRequests, open } = useNeedsYou()
   const count = titles.length
+  const countRef = useValuePop<HTMLSpanElement>(count)
   useAppBadge(everywhere)
   if (count === 0) {
     return null
@@ -33,7 +35,9 @@ export function NeedsYouItem() {
       onClick={open}
     >
       <StatusGlyph state="blocked" size="count" label={null} />
-      <span>{count} need you</span>
+      <span ref={countRef} className="inline-block">
+        {count} need you
+      </span>
     </StatusBarItem>
   )
 }

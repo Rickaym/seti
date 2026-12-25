@@ -5,6 +5,7 @@ import { RelativeTime } from '@/components/RelativeTime'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { LeavingList } from '@/components/motion/Leaving'
 import { outcomeOf } from '@/components/motion/presence'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useScopedRequests } from '@/hooks/useScope'
@@ -85,7 +86,7 @@ function KindCards({ kind, group, answers, onAnswered }: KindProps) {
   return (
     <>
       {kind === 'notes' && (
-        <LeavingList items={group.notes} keyOf={idOf}>
+        <LeavingList items={group.notes} keyOf={idOf} grow>
           {(note) => (
             <KnowledgeCard
               note={note}
@@ -97,7 +98,7 @@ function KindCards({ kind, group, answers, onAnswered }: KindProps) {
         </LeavingList>
       )}
       {kind === 'access' && (
-        <LeavingList items={group.access} keyOf={idOf}>
+        <LeavingList items={group.access} keyOf={idOf} grow>
           {(request, settle) => (
             <ChangeCard
               request={request}
@@ -110,7 +111,7 @@ function KindCards({ kind, group, answers, onAnswered }: KindProps) {
         </LeavingList>
       )}
       {(kind === 'tools' || kind === 'plans') && (
-        <LeavingList items={group[kind]} keyOf={idOf}>
+        <LeavingList items={group[kind]} keyOf={idOf} grow>
           {(request, settle) => (
             <PermissionCard
               request={request}
@@ -144,15 +145,18 @@ const worksOn = (kind: RequestKind, group: RequestGroup, tasks: readonly TaskLis
 function KindSection({ kind, groups: asking, answers, onAnswered }: SectionProps) {
   const { tasks } = useTasks()
   const count = asking.reduce((sum, group) => sum + sizeOf(group, kind), 0)
+  const countRef = useValuePop<HTMLSpanElement>(count)
   const label = KIND_LABEL[kind]
   return (
     <section aria-label={label} className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-ui font-semibold">
         {HOLDS.has(kind) && <StatusGlyph state="blocked" size="count" label={null} />}
         {label}
-        <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
+        <span ref={countRef} className="inline-block font-normal text-muted-foreground tabular-nums">
+          {count}
+        </span>
       </h2>
-      <LeavingList items={asking} keyOf={(group) => group.key}>
+      <LeavingList items={asking} keyOf={(group) => group.key} grow>
         {(group) => (
           <section
             aria-label={`Requests from ${group.title}`}
@@ -198,7 +202,7 @@ export function CalmRequestsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 max-md:px-3 max-md:py-4">
         <div className="mx-auto flex max-w-190 flex-col gap-7">
           {!waiting && <NothingWaits />}
-          <LeavingList items={kindSections(list.groups)} keyOf={(section) => section.kind}>
+          <LeavingList items={kindSections(list.groups)} keyOf={(section) => section.kind} grow>
             {({ kind, groups }) => (
               <KindSection kind={kind} groups={groups} answers={list.answers} onAnswered={list.answered} />
             )}
