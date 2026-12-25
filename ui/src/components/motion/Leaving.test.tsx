@@ -39,4 +39,32 @@ describe('Leaving', () => {
     expect(html.match(/data-presence=""/g)).toHaveLength(2)
     expect(html).not.toContain('animate-in')
   })
+
+  it('fades an arriving item in on the calm ease, unless it grows into place instead', () => {
+    const arriving = { leaving: false, entering: true, outcome: null }
+    const faded = renderToStaticMarkup(
+      <Leaving state={arriving} onLeft={() => undefined}>
+        {card}
+      </Leaving>,
+    )
+    expect(faded).toContain('animate-in')
+    expect(faded).toContain('ease-calm')
+    const grown = renderToStaticMarkup(
+      <Leaving state={arriving} onLeft={() => undefined} grow>
+        {card}
+      </Leaving>,
+    )
+    expect(grown).not.toContain('animate-in')
+  })
+
+  it('draws each item as a list item inside a list', () => {
+    const html = renderToStaticMarkup(
+      <ul>
+        <LeavingList items={['a']} keyOf={(item) => item} as="li">
+          {(item) => <p>{item}</p>}
+        </LeavingList>
+      </ul>,
+    )
+    expect(html).toMatch(/^<ul><li data-presence=""/)
+  })
 })

@@ -1,6 +1,7 @@
 import { CheckIcon } from 'lucide-react'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import type * as React from 'react'
+import { OVERLAY_MOTION } from '@/lib/motion'
 import { Z_PORTAL } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
 
@@ -25,7 +26,8 @@ function ContextMenuContent({
         collisionPadding={collisionPadding}
         style={{ zIndex: Z_PORTAL, ...style }}
         className={cn(
-          'max-h-(--radix-context-menu-content-available-height) min-w-36 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto bg-popover py-1 rounded-xl px-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'max-h-(--radix-context-menu-content-available-height) min-w-36 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto bg-popover py-1 rounded-xl px-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          OVERLAY_MOTION,
           className,
         )}
         {...props}

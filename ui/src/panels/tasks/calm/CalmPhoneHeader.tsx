@@ -2,6 +2,7 @@ import type { AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '
 import { GitPullRequest, SquareTerminal } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ChangingText } from '@/components/ChangingText'
+import { useLingering } from '@/components/motion/use-lingering'
 import { FallbackMark } from '@/panels/tasks/FallbackMark'
 import { PhoneActions } from '@/panels/tasks/PhoneActions'
 import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
@@ -120,6 +121,7 @@ export function CalmPhoneHeader({
   ...line
 }: CalmPhoneHeaderProps) {
   const [prsOpen, setPrsOpen] = useState(false)
+  const prsShown = useLingering(prsOpen)
   const linked = task.pr_urls.length
   const prs: AgentAction = {
     label: 'Pull requests',
@@ -163,9 +165,10 @@ export function CalmPhoneHeader({
           </>
         }
       />
-      {prsOpen && (
+      {prsShown && (
         <LinkedPrs
           task={task}
+          open={prsOpen}
           onClose={() => {
             setPrsOpen(false)
           }}

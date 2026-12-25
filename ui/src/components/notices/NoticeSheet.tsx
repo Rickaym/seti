@@ -103,7 +103,7 @@ function SheetList({ items, entries }: Pick<SheetProps, 'items' | 'entries'>) {
       aria-label="Notifications"
       className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-4"
     >
-      <LeavingList items={items.toReversed()} keyOf={(entry) => entry.key}>
+      <LeavingList items={items.toReversed()} keyOf={(entry) => entry.key} grow>
         {(entry) => <NoticeEntry entry={entry} layout={layout} entries={entries} />}
       </LeavingList>
     </section>

@@ -2,6 +2,7 @@ import { ChevronUp, Forward, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { clockTime } from '@/components/account/format'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CHEVRON_TURN } from '@/lib/motion'
@@ -47,6 +48,7 @@ export function CalmQueued({
 }: CalmQueuedProps) {
   const [open, setOpen] = useState(false)
   const newest = updates.at(-1)
+  const countRef = useValuePop<HTMLSpanElement>(updates.length)
   return (
     <div className="shrink-0 px-8 max-md:px-3.5 in-data-agent-frame:px-2">
       <div
@@ -61,7 +63,7 @@ export function CalmQueued({
               className="focus-ring-inset flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left pointer-coarse:min-h-11"
             >
               <Icon aria-hidden className={cn('size-3.5 shrink-0', spinning && 'motion-safe:animate-spin')} />
-              <span className="shrink-0 tabular-nums">
+              <span ref={countRef} className="shrink-0 tabular-nums">
                 {updates.length} queued
                 {until !== null && <span className="max-sm:hidden"> until {clockTime(until)}</span>}
               </span>

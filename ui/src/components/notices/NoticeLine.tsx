@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { useFade } from '@/components/motion/use-fade'
+import { usePresence } from '@/components/motion/use-presence'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { Button } from '@/components/ui/button'
@@ -14,7 +16,7 @@ const ACTION_LINE_MS = 5000
 
 /** Under the app header, inset like the content, clear of the notch. */
 const FRAME =
-  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] sideways:top-[calc(0.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border bg-popover pl-3 text-sm text-popover-foreground pointer-events-none typing:hidden motion-safe:animate-in motion-safe:fade-in-0 rounded-xl border-input shadow-xl'
+  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] sideways:top-[calc(0.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border bg-popover pl-3 text-sm text-popover-foreground pointer-events-none typing:hidden rounded-xl border-input shadow-xl'
 
 const text = (notice: ToastNotice): string =>
   typeof notice.title === 'string' ? notice.title : (notice.line ?? notice.label ?? 'Notice')
@@ -66,9 +68,17 @@ function Count({ more }: { more: number }) {
   ) : null
 }
 
+interface LineProps {
+  notice: ToastNotice
+  more: number
+  state: { leaving: boolean; entering: boolean }
+  onLeft: () => void
+}
+
 /** One passing notice in a line, with its own button, such as Undo, if it has one. */
-function PassingLine({ notice, more }: { notice: ToastNotice; more: number }) {
+function PassingLine({ notice, more, state, onLeft }: LineProps) {
   const gate = useArming(notice.key)
+  const fade = useFade(state, onLeft)
   const Icon = notice.icon ?? TONE_ICONS[notice.tone]
   const [action] = notice.actions
   const arms = action?.arms !== false
@@ -79,7 +89,8 @@ function PassingLine({ notice, more }: { notice: ToastNotice; more: number }) {
       data-notice-line
       data-notice-key={notice.key}
       data-notice-tone={notice.tone}
-      className={cn(FRAME, action === undefined && 'pr-3')}
+      {...fade}
+      className={cn(FRAME, action === undefined && 'pr-3', fade.className)}
       style={{ zIndex: Z_NOTICES }}
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -106,11 +117,25 @@ function PassingLine({ notice, more }: { notice: ToastNotice; more: number }) {
   )
 }
 
+const keyOf = (notice: ToastNotice) => notice.key
+
 /**
  * A phone's top line: the newest passing notice for a moment, under the header. It overlays the
  * content, so nothing moves when it comes or goes, and taps pass through it but for its button.
+ * It pops in and out; a newer notice pops in over the one that leaves for it.
  */
 export function NoticeLine({ passing, hidden }: { passing: readonly ToastNotice[]; hidden: boolean }) {
   const { newest, more } = useNewest(passing)
-  return hidden || newest === undefined ? null : <PassingLine key={newest.key} notice={newest} more={more} />
+  const { entries, left } = usePresence(hidden || newest === undefined ? [] : [newest], keyOf)
+  return entries.map((entry) => (
+    <PassingLine
+      key={entry.key}
+      notice={entry.item}
+      more={entry.leaving ? 0 : more}
+      state={entry}
+      onLeft={() => {
+        left(entry.key)
+      }}
+    />
+  ))
 }

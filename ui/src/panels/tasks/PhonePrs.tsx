@@ -6,8 +6,8 @@ import { orderLinkedPrs } from '@/panels/tasks/linked-prs'
 import { prsPath } from '@/panels/tasks/pr-links'
 import { usePrStatuses } from '@/panels/tasks/usePrStatuses'
 
-/** The agent's linked PRs with their live status, in a sheet that unmounts on close. */
-export function LinkedPrs({ task, onClose }: { task: TaskListEntry; onClose: () => void }) {
+/** The agent's linked PRs with their live status, in a sheet its owner unmounts once closed. */
+export function LinkedPrs({ task, open, onClose }: { task: TaskListEntry; open: boolean; onClose: () => void }) {
   const live = usePrStatuses(task.pr_urls)
   const prs = orderLinkedPrs(task.pr_urls, live, task.pr_states.by_url, task.repo_slug)
   const path = prsPath(task.id)
@@ -16,9 +16,9 @@ export function LinkedPrs({ task, onClose }: { task: TaskListEntry; onClose: () 
       prs={prs}
       path={path}
       agent={task}
-      open
-      onOpenChange={(open) => {
-        if (!open) {
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
           onClose()
         }
       }}

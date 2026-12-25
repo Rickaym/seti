@@ -822,6 +822,29 @@ Corners therefore come from tokens only: a component writes `rounded-chip`, `rou
 `rounded-full` stays round in every look. Words that only the Classic look shows, such as the
 drawer buttons' labels in `PanelButtons.tsx`, read `look` from `useTheme()`.
 
+## Motion
+
+Everything that moves takes one language (API-52, API-53): 200 ms (`UNFOLD_MS`) for a move that
+shifts layout, 150 ms (`QUICK_MS`) for a small fade or a count, one ease (`CALM_EASE`, the
+`ease-calm` utility), opacity and transform only besides a row's height, and nothing under
+reduced motion. The tokens live in `ui/src/lib/motion.ts`, with the fold keyframes in
+`ui/src/styles/motion.css`; a component never writes its own milliseconds or easing. Nothing
+moves on a screen's first draw, and a re-render that keeps the same data never replays motion.
+
+| Helper (`ui/src/components/motion/`)             | Use it for                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `Reveal`, `Details`, `useFoldGlide`, `glideFold` | A part that folds open and closed: a disclosure, Show more, a section that appears             |
+| `LeavingList` (`grow`, `as`), `usePresence`      | A list whose rows leave by folding away; `grow` makes a new row unfold so the rest glide aside |
+| `useFade`                                        | A floating part, such as the phone's notice line, that pops in and out over the content        |
+| `useValuePop`                                    | A count or badge whose number changes: a quiet rise and fade on each new value                 |
+| `useLingering`                                   | A sheet its owner unmounts when closed: keeps it for the slide away                            |
+
+Class tokens cover the rest: `OVERLAY_MOTION` on every Radix overlay in `ui/src/components/ui`,
+`SLIDE_MOTION` on sheets, `POP_IN` and `POP_OUT` for small floating parts, `ARRIVE_MOTION` for a
+row that fades in, `CHEVRON_TURN` for a fold's chevron and `PRESS_MOTION`, the base of `Button`,
+which animates colours, shadow and the press but never a size. A control that changes size by
+state snaps; give it its own transition only where the change needs to be followed by eye.
+
 ## Reference values
 
 Seti uses every value in [Appendix A](protocol.md#appendix-a-reference-constants) of the

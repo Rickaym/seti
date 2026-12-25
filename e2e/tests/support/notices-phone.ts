@@ -198,7 +198,7 @@ export async function openSheet(page: Page): Promise<Locator> {
 export const chip = (page: Page): Locator => page.locator('[data-notice-chip]')
 
 /** The top line: a passing notice or the newest failure. */
-export const topLine = (page: Page): Locator => page.locator('[data-notice-line]')
+export const topLine = (page: Page): Locator => page.locator('[data-notice-line]:not([data-leaving])')
 
 /** Expects none of the layer's boxes to share area with what `others` match. */
 export async function expectClearOf(page: Page, others: string, what: string): Promise<void> {
