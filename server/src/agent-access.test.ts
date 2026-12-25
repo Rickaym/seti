@@ -415,6 +415,17 @@ describe('AWS, MCP servers, packs and plugins in the same model', () => {
     expect(await taskAws(other.id)).toBe(false)
   })
 
+  it('preserves independent MCP overrides when two integrations change at once', async () => {
+    const task = await newTask()
+    await Promise.all([setAccess(task, 'mcp', 'clickup', false), setAccess(task, 'mcp', 'sentry', false)])
+    const disabled = await view(task)
+    expect(item(disabled, 'mcp', 'clickup')).toMatchObject({ enabled: false, override: false })
+    expect(item(disabled, 'mcp', 'sentry')).toMatchObject({ enabled: false, override: false })
+    const reset = await setAccess(task, 'mcp', 'clickup', null)
+    expect(item(reset, 'mcp', 'clickup')).toMatchObject({ enabled: true, override: null })
+    expect(item(reset, 'mcp', 'sentry')).toMatchObject({ enabled: false, override: false })
+  })
+
   it('turns packs, plugins and MCP servers on and off per agent with the same call', async () => {
     const [mine, other] = [await newTask(), await newTask()]
     const pack = await contextPacks.create({ name: 'Access pack', description: 'd', body: 'b' })

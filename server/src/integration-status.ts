@@ -1,4 +1,5 @@
 import { isRecord, provesHost, provesProgram, type IntegrationStatus } from '@seti/shared'
+import { sql } from './db.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostStates, userStdioServers } from './mcp-host.js'
 import { enabledPluginServers } from './mcp-identity.js'
@@ -7,15 +8,23 @@ import { markedSlackClients } from './mcp-marks.js'
 import { GMAIL_PROFILE, SLACK_PROFILE, WHATSAPP_PROFILE } from './messaging/profiles.js'
 import { threadFollows } from './store/threads.js'
 
+async function activeFollows() {
+  const rows = await sql<{ service: string; following: number }[]>`SELECT f.service, count(*)::int AS following
+    FROM thread_follow f JOIN task t ON t.id = f.task_id
+    WHERE f.stopped_at IS NULL AND t.archived_at IS NULL GROUP BY f.service`
+  return new Map(rows.map(({ service, following }) => [service, following]))
+}
+
 /** Check user config even before the first probe. Local project servers cannot grant host access. */
 export async function integrationStatus(): Promise<IntegrationStatus[]> {
   const host = readHostConfig()
   const entries = userStdioServers(host)
-  const [ways, seen, states, clients] = await Promise.all([
+  const [ways, seen, states, clients, counts] = await Promise.all([
     threadFollows.ways(),
     threadFollows.lastInbound(),
     hostStates(entries),
     markedSlackClients(markEntries(host)),
+    activeFollows(),
   ])
   const remotes = new Map(enabledPluginServers())
   if (isRecord(host.mcpServers)) {
@@ -33,6 +42,7 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
   return [
     {
       provider: 'gmail',
+      following: counts.get('gmail') ?? 0,
       servers: servers('gmail'),
       host_required: [],
       replies: ways.mail,
@@ -42,6 +52,7 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
     },
     {
       provider: 'slack',
+      following: counts.get('slack') ?? 0,
       servers: [...servers('slack'), ...clients],
       host_required: [],
       replies: ways.slack_replies || ways.slack_dms,
@@ -51,6 +62,7 @@ export async function integrationStatus(): Promise<IntegrationStatus[]> {
     },
     {
       provider: 'whatsapp',
+      following: counts.get('whatsapp') ?? 0,
       servers: bridges.filter((name) => states.get(name) === 'on'),
       host_required: bridges.filter((name) => states.get(name) !== 'on'),
       replies: ways.whatsapp_groups || ways.whatsapp_chats,

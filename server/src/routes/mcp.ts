@@ -18,6 +18,7 @@ import { PUBLIC_ACCESS } from '../config.js'
 import { fromEa, notEa, refuseEa, userOnly } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { ok, valid, validJson } from '../http.js'
+import { integrationDependencies } from '../integration-dependencies.js'
 import { integrationStatus } from '../integration-status.js'
 import {
   addMcpServer,
@@ -41,6 +42,10 @@ const failureText = (e: unknown) => errorText(e)
 
 export const mcpRoutes = new Hono()
   .get('/integration-status', userOnly('check messaging integrations'), async (c) => ok(c, await integrationStatus()))
+  .get('/integration-dependencies', userOnly('review integration access'), async (c) => {
+    const status = await integrationStatus()
+    return ok(c, await Promise.all(status.map(integrationDependencies)))
+  })
   .get('/selection', async (c) => ok(c, await mcpCatalog()))
   .get('/connectors', valid('query', mcpConnectorQuery), async (c) => {
     const { q, cursor } = c.req.valid('query')

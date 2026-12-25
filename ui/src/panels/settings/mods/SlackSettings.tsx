@@ -98,11 +98,8 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
           stack
           description={
             <>
-              Add a dedicated Slack token or select an eligible key from{' '}
-              <a className="underline" href="#settings/connections">
-                Connections
-              </a>
-              . Switching connections clears all grants and turns off downloads.
+              Add a dedicated Slack token or select an existing key. Switching connections clears the channel grants
+              below and turns off downloads.
             </>
           }
         >

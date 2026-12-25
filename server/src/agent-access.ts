@@ -241,11 +241,9 @@ export async function storeOverride(task: Task, kind: AccessKind, id: string, ov
     case 'aws':
       await taskAccess.set(task.id, kind, id, override)
       return
-    case 'mcp': {
-      const others = Object.entries(await taskMcpChoices.get(task.id)).filter(([name]) => name !== id)
-      await taskMcpChoices.set(task.id, Object.fromEntries(override === null ? others : [...others, [id, override]]))
+    case 'mcp':
+      await taskMcpChoices.setOne(task.id, id, override)
       return
-    }
     case 'pack':
       await taskContextPacks.setOne(task.id, id, override)
       signalWorkspaces('packs', task.id)

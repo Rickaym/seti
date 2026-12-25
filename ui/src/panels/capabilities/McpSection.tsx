@@ -104,7 +104,7 @@ export function McpSection({
                     <HostSwitch
                       name={server.name}
                       state={host}
-                      onChange={(on) => void selection.saveHost(server.name, on)}
+                      onChange={(on) => void selection.saveHost(server.name, on).then(onReload)}
                     />
                   )}
                   <DefaultSwitch

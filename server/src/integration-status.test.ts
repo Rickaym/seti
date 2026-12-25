@@ -1,12 +1,13 @@
-import type { IntegrationStatus } from '@seti/shared'
+import type { IntegrationStatus, ListedThread } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { now, sql } from './db.js'
 import * as host from './mcp-borrowed.js'
 import { fingerprint } from './mcp-host.js'
 import { mcpHostServers, mcpMarks } from './store/mcp-host.js'
 import { threadReaders } from './store/thread-readers.js'
 import { channelThreads } from './store/thread-replies.js'
 import { EA_AUTH } from './test-auth.js'
-import { api, data, slackWebhook } from './threads/test-slack-kit.js'
+import { api, data, quietTask, slackWebhook } from './threads/test-slack-kit.js'
 import { bridgeWebhook } from './threads/test-whatsapp-kit.js'
 
 const URL = '/mcp/integration-status'
@@ -19,7 +20,9 @@ afterEach(() => {
 
 describe('integration setup', () => {
   it('only lets the user inspect account and webhook configuration', async () => {
-    expect((await api('GET', URL, undefined, EA_AUTH)).status).toBe(403)
+    for (const url of [URL, '/mcp/integration-dependencies', '/whatsapp/installed-client']) {
+      expect((await api('GET', url, undefined, EA_AUTH)).status).toBe(403)
+    }
   })
 
   it('checks config identities and current host grants without starting the programs or returning secrets', async () => {
@@ -48,6 +51,7 @@ describe('integration setup', () => {
         provider: 'gmail',
         servers: ['mail'],
         host_required: [],
+        following: 0,
         replies: false,
         groups: false,
         dms: false,
@@ -57,6 +61,7 @@ describe('integration setup', () => {
         provider: 'slack',
         servers: ['team', 'custom'],
         host_required: [],
+        following: 0,
         replies: false,
         groups: false,
         dms: false,
@@ -66,6 +71,7 @@ describe('integration setup', () => {
         provider: 'whatsapp',
         servers: [],
         host_required: ['chat'],
+        following: 0,
         replies: false,
         groups: false,
         dms: false,
@@ -100,5 +106,24 @@ describe('integration setup', () => {
       { provider: 'slack', replies: true, groups: true, dms: false, last_event_at: stamp },
       { provider: 'whatsapp', replies: true, groups: false, dms: true, last_event_at: null },
     ])
+  })
+
+  it('counts follows per agent and service independently of delivery, excluding stopped and archived follows', async () => {
+    const first = await quietTask()
+    const second = await quietTask()
+    const add = async (id: string, place: string) =>
+      data<ListedThread>(await api('POST', `/tasks/${id}/threads`, { place }))
+    const mail = '18c2f3a4b5c6d7e8'
+    await add(first, mail)
+    await add(second, mail)
+    const chat = await add(first, '+90 555 123 4567')
+    await add(second, 'https://acme.slack.com/archives/C0THREAD01/p1700000000000100')
+    const counts = async () => (await status()).map((row) => row.following)
+    expect(await counts()).toEqual([2, 1, 1])
+    await data(await api('PUT', '/channels/mail-replies', { on: false }))
+    expect(await counts()).toEqual([2, 1, 1])
+    await data(await api('POST', `/tasks/${first}/threads/${String(chat.id)}/stop`))
+    await sql`UPDATE task SET archived_at = ${now()} WHERE id = ${second}`
+    expect(await counts()).toEqual([1, 0, 0])
   })
 })

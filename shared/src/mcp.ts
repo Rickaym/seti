@@ -286,6 +286,8 @@ export interface IntegrationStatus {
   servers: string[]
   /** Matching WhatsApp programs with no active host grant, including changed pins. */
   host_required: string[]
+  /** Live agent follows, including those waiting for reply delivery to be enabled. */
+  following: number
   /** Any reply switch for this provider is on. Switches are global, not per server. */
   replies: boolean
   /** Group replies for WhatsApp, channel threads for Slack. */

@@ -36,6 +36,15 @@ export const taskMcpChoices = {
     toChoices(
       await sql<ChoiceRow[]>`SELECT name, enabled FROM task_mcp_server WHERE task_id = ${taskId} ORDER BY name`,
     ),
+  /** A change to one server must preserve concurrent edits to every other server. */
+  setOne: async (taskId: string, name: string, enabled: boolean | null): Promise<void> => {
+    if (enabled === null) {
+      await sql`DELETE FROM task_mcp_server WHERE task_id = ${taskId} AND name = ${name}`
+      return
+    }
+    await sql`INSERT INTO task_mcp_server (task_id, name, enabled) VALUES (${taskId}, ${name}, ${enabled})
+      ON CONFLICT (task_id, name) DO UPDATE SET enabled = excluded.enabled`
+  },
   set: async (taskId: string, choices: McpChoices): Promise<void> => {
     await transaction(async (tx) => {
       await replaceTaskChoices(tx, taskId, choices)

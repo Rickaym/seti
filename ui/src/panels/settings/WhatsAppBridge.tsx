@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { renderSVG } from 'uqr'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
@@ -104,6 +104,13 @@ function useBridge(name: string) {
 
 function ConnectionDialog({ name, close }: { name: string; close: () => void }) {
   const { status, error, busy, check } = useBridge(name)
+  const requested = useRef(false)
+  useEffect(() => {
+    if (!requested.current) {
+      requested.current = true
+      void check(false)
+    }
+  }, [check])
   return (
     <Dialog
       open
@@ -132,7 +139,7 @@ function ConnectionDialog({ name, close }: { name: string; close: () => void }) 
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void check(false)}>
-            Check connection
+            Check again
           </Button>
           {status !== null && !status.connected && !status.outdated && status.pairing === null && (
             <Button size="sm" disabled={busy} onClick={() => void check(true)}>
@@ -149,7 +156,7 @@ export function WhatsAppBridge({ name }: { name: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-      <span className="min-w-0 wrap-anywhere text-ui">{name}</span>
+      <span className="min-w-0 wrap-anywhere text-ui">{name === 'whatsapp' ? 'WhatsApp bridge' : name}</span>
       <Button
         variant="outline"
         size="sm"
@@ -157,7 +164,7 @@ export function WhatsAppBridge({ name }: { name: string }) {
           setOpen(true)
         }}
       >
-        Link or reconnect
+        Check phone link
       </Button>
       {open && (
         <ConnectionDialog
@@ -175,6 +182,9 @@ export function WhatsAppSetup() {
   return (
     <details className="mt-1 wrap-anywhere">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Bridge setup</summary>
+      <p>
+        The standard local WhatsApp installation uses its existing link and private token. Try Check phone link first.
+      </p>
       <ol className="list-decimal space-y-3 pl-5 text-muted-foreground">
         <li>
           Start the{' '}
@@ -190,13 +200,13 @@ export function WhatsAppSetup() {
         </li>
         <li>
           If missing, add the trusted stdio MCP command with <code>whatsapp</code> in its command or arguments. User
-          servers are shared by default. In MCP servers, turn off default access and remove agent grants before adding
-          credentials.
+          servers are shared by default. Use Connection details to turn off default access and Agent access to review
+          grants before adding credentials.
         </li>
         <li>
-          On the host, privately edit the user config (usually <code>~/.claude.json</code>). Only proceed if you trust
-          everyone with access to this file, including unsandboxed agents. Under <code>mcpServers</code>, find this
-          server and set two strings in its <code>env</code> object.
+          For custom installations only, privately edit the user config (usually <code>~/.claude.json</code>). Only
+          proceed if you trust everyone with access to this file, including unsandboxed agents. Under{' '}
+          <code>mcpServers</code>, find this server and set two strings in its <code>env</code> object.
           <dl className="mt-2 space-y-2 rounded-md border border-border p-3">
             <div>
               <dt className="font-mono text-foreground">WHATSAPP_API_URL</dt>
@@ -214,8 +224,8 @@ export function WhatsAppSetup() {
           </dl>
         </li>
         <li>
-          Return here and confirm Host again if the configuration changed. Choose Link or reconnect, then Check
-          connection. Once connected, grant access only to the agents you choose.
+          Confirm Host again if the configuration changed. Choose Check phone link. Once connected, grant access only to
+          the agents you choose.
         </li>
       </ol>
     </details>
