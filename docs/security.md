@@ -1175,8 +1175,9 @@ goes out through this path instead of Google's MCP server ([THR-25](protocol.md#
 After a restart, the first such reply runs the same read-only check on Seti's own, audited as
 Seti's. The allow notes a ticket for those exact arguments, and Seti plans the reply straight
 away, only to a message the agent opened in full in the same turn. Until the request card shows
-the quote, Seti delivers only replies that go to people already on the answered message: a reply
-that names its own recipients goes through Google's server, unthreaded, as before. The agent's
+the quote, Seti delivers only replies that go to people already on the answered message or to
+your own addresses, whoever chose them: a reply that reaches anyone else goes through Google's
+server, unthreaded, as before. The agent's
 egress proxy reads the agent's JSON request to `gmailmcp.googleapis.com`, finds the reply in it,
 and asks Seti's server to deliver it instead of sending it on; the server checks that the same
 Gmail sign-in is still in use and sends exactly the planned message. The proxy and nodes never get

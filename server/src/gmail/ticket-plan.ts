@@ -12,15 +12,7 @@ import { readInFull, readInThread } from './reads.js'
 
 /** Why Seti leaves an allowed reply to the connector, which sends it unthreaded as before. */
 export type MissReason =
-  | 'not_ready'
-  | 'not_gmail'
-  | 'not_read'
-  | 'no_sign_in'
-  | 'no_ticket'
-  | 'own_recipients'
-  | 'new_recipient'
-  | 'plan_error'
-  | MailSendReason
+  'not_ready' | 'not_gmail' | 'not_read' | 'no_sign_in' | 'no_ticket' | 'new_recipient' | 'plan_error' | MailSendReason
 
 /** A ticket's plan with the key of the Gmail sign-in it was made with, or why there is none. */
 export type Planned = { ok: true; plan: ReplyPlan; login: string } | { ok: false; miss: MissReason }
@@ -43,15 +35,12 @@ export async function usableLogin(taskId: string): Promise<McpLogin | null> {
   return login === undefined || (await taskDeniedServers(taskId)).includes(login.name) ? null : login
 }
 
-/** Whether the reply goes to anyone the answered message did not name (until the card shows it). */
+/** Whether the reply reaches anyone not on the answered message who is not the user either. */
 const reachesNewPeople = (view: ReplyView) =>
-  [...view.to, ...view.cc, ...view.bcc].some((recipient) => !recipient.onAnswered)
+  [...view.to, ...view.cc, ...view.bcc].some((recipient) => !recipient.onAnswered && !recipient.own)
 
 /** What stops a reply before any read of Gmail, or null when it may be planned. */
-async function blocked(server: string, args: ReplyArgs, read: ReadonlySet<string>): Promise<MissReason | null> {
-  if (args.to.length > 0 || args.cc.length > 0) {
-    return 'own_recipients'
-  }
+async function blocked(server: string, read: ReadonlySet<string>): Promise<MissReason | null> {
   if (read.size === 0) {
     return 'not_read'
   }
@@ -63,10 +52,10 @@ async function blocked(server: string, args: ReplyArgs, read: ReadonlySet<string
 
 /**
  * Plans the allowed reply with the host's Gmail sign-in, answering only a message the agent read
- * in full and going only to people the answered message named (THR-25).
+ * in full and going only to people the answered message named or the user (THR-25).
  */
 export async function planTicket(taskId: string, server: string, args: ReplyArgs, read: ReadonlySet<string>) {
-  const stop = await blocked(server, args, read)
+  const stop = await blocked(server, read)
   const login = stop === null ? await usableLogin(taskId) : null
   if (stop !== null || login === null) {
     return miss(stop ?? 'no_sign_in')

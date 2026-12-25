@@ -195,22 +195,36 @@ describe('delivering an allowed Gmail reply', () => {
     expect(fake.seen).toHaveLength(0)
   })
 
-  it('passes a reply naming its own recipients, and a search snippet as a read, untouched', async () => {
+  it('delivers to recipients the call names when each was on the answered message or is the user', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
-    const named = await newTask()
-    readMessage(named)
-    const send = { to: ['ada@example.org'], replyToMessageId: MESSAGE_ID, body: 'Thanks' }
-    noteMailTicket(named, 'mcp__gmail__send_message', send)
-    const hash = callHash('send_message', send)
-    expect(await answerMailDeliver(named, { tool: 'send_message', hash })).toEqual({ kind: 'pass' })
-    expect((await latest(named))[0]).toMatchObject({ detail: { reason: 'own_recipients' } })
+    const taskId = await newTask()
+    readMessage(taskId)
+    const send = {
+      to: ['ADA@example.org'],
+      cc: ['Bo@Example.net', 'owner@example.com'],
+      replyToMessageId: MESSAGE_ID,
+      body: 'Thanks',
+    }
+    noteMailTicket(taskId, 'mcp__gmail__send_message', send)
+    const answer = await answerMailDeliver(taskId, { tool: 'send_message', hash: callHash('send_message', send) })
+    expect(answer).toMatchObject({ kind: 'answer', result: { structuredContent: { id: SENT_ID } } })
+    expect(sends(fake.seen)).toHaveLength(1)
+  })
+
+  it('passes a reply reaching a new address, and one answering a search snippet, untouched', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const widened = { ...REPLY, to: ['ada@example.org'], cc: ['new@example.net'] }
+    const named = await allowed(widened)
+    expect(await answerMailDeliver(named, ask(widened))).toEqual({ kind: 'pass' })
+    expect((await latest(named))[0]).toMatchObject({ detail: { reason: 'new_recipient' } })
     const searched = await newTask()
     readMessage(searched, 'search_threads')
     noteMailTicket(searched, TOOL, REPLY)
     expect(await answerMailDeliver(searched, ask())).toEqual({ kind: 'pass' })
     expect((await latest(searched))[0]).toMatchObject({ detail: { reason: 'not_read' } })
-    expect(fake.seen).toHaveLength(0)
+    expect(sends(fake.seen)).toHaveLength(0)
   })
 
   it('keeps one outcome for an identical reply allowed again after it went, and plans it once', async () => {

@@ -3836,7 +3836,8 @@ connections to one; NET-5 says how its reach shows that.
   25 MiB of attachments or a message over 35 MiB refuses the reply.
 - THR-24: A plan holds what the user needs to see before Send, computed by the composer: the
   answered message's id, sender, subject and date, whether its Reply-To differs from its From,
-  the final To, Cc and Bcc with whether each was on the answered message, the subject, whether a
+  the final To, Cc and Bcc with whether each was on the answered message and whether it is the
+  user's own address, the subject, whether a
   quote is included and its length, each attachment's name, type, size and whether it is inline,
   the signature state, whether the text part was derived and the size. It also holds the raw
   message, frozen. Seti sends that message once, as planned, with `users.messages.send` through the
@@ -3858,8 +3859,9 @@ connections to one; NET-5 says how its reach shows that.
   (PERM-25) returned the answered message (a search's snippets do not count), or for a thread alone
   returned a message of the thread and the newest message Gmail returns is one of them. The server
   must be the one PERM-25 proves is Gmail and must not be turned off for the agent. Until the card
-  shows the quote, a call that sets `to` or `cc` itself, or whose plan reaches anyone the answered
-  message did not name, is not planned. A call that runs under an Allow rule without Seti asking
+  shows the quote, a reply whose plan reaches anyone the answered message did not name, compared
+  by address without case and not counting the user's own addresses and aliases, is not delivered;
+  recipients the call sets itself in `to` or `cc` count the same way. A call that runs under an Allow rule without Seti asking
   gets no ticket.
 
   The agent's egress proxy reads each `application/json` POST to `gmailmcp.googleapis.com`
@@ -3877,7 +3879,7 @@ connections to one; NET-5 says how its reach shows that.
   second send.
 
   Without a ticket, while THR-18 reads not ready, for a message the agent did not read, for a
-  reply that names its own recipients, or when planning fails before anything is sent, the call
+  reply that reaches someone new to the thread, or when planning fails before anything is sent, the call
   goes to Google unchanged, as before this requirement, and the miss is audited as
   `task.mail_unthreaded` with its reason, once per agent and reason every 10 minutes. A sent reply
   is audited as `task.mail_sent` with the tool, the message and thread ids, the recipient and

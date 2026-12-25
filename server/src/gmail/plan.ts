@@ -10,9 +10,11 @@ import { headerSafe } from './mime-text.js'
 import { ownText, signatureParts } from './own-text.js'
 import { quoteOf, replyBodies } from './quote.js'
 
-/** A recipient as the reply will address it, and whether the answered message named it too. */
+/** A recipient as the reply will address it, whether the answered message named it too, and
+ * whether it is one of the user's own addresses. */
 interface PlannedRecipient extends Mailbox {
   onAnswered: boolean
+  own: boolean
 }
 
 /** Everything a person needs to see of a reply before it goes, computed by the composer. */
@@ -75,12 +77,13 @@ function signatureOf(args: ReplyArgs, identity: Identity) {
   return { state: parts === null ? ('unreadable' as const) : ('added' as const), parts }
 }
 
-function planned(answered: AnsweredMessage) {
+function planned(answered: AnsweredMessage, own: readonly string[]) {
   const named = new Set(
     [answered.from, answered.replyTo, answered.to, answered.cc].flatMap((one) => mailboxes(one).map(addressKey)),
   )
+  const mine = new Set(own.map((address) => address.toLowerCase()))
   return (list: Mailbox[]): PlannedRecipient[] =>
-    list.map((box) => ({ ...box, onAnswered: named.has(addressKey(box)) }))
+    list.map((box) => ({ ...box, onAnswered: named.has(addressKey(box)), own: mine.has(addressKey(box)) }))
 }
 
 function answeredView(answered: AnsweredMessage): ReplyView['answered'] {
@@ -155,7 +158,7 @@ export async function planReply(args: ReplyArgs, answered: AnsweredMessage, cont
     ...bodies,
     attachments: parts,
   })
-  const toView = planned(answered)
+  const toView = planned(answered, identity.addresses)
   const view: ReplyView = {
     answered: answeredView(answered),
     subject,
