@@ -28,11 +28,14 @@ function useCopied() {
 /** A copy icon that turns into a check for a moment once the text is on the clipboard. */
 export function CopyButton({
   text,
+  html,
   label,
   className,
   variant = 'ghost',
 }: {
   text: string
+  /** A rich flavour copied beside the text, such as a table that pastes as a table. */
+  html?: string | undefined
   /** The button's name, such as "Copy link". */
   label: string
   className?: string
@@ -53,7 +56,7 @@ export function CopyButton({
           className,
         )}
         onClick={() => {
-          void copyText(text, label, true).then(setCopied)
+          void copyText(text, label, true, html).then(setCopied)
         }}
       >
         {copied ? <Check /> : <Copy />}
