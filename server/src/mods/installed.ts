@@ -1,10 +1,13 @@
+import { isDeepStrictEqual } from 'node:util'
 import { modCapability, type ModCapability } from '@seti/shared'
 import { audit } from '../audit.js'
 import { modDevMode } from '../store/mod-lifecycle.js'
 import { modLogs } from '../store/mod-logic.js'
-import { modGrants, modInstalls, modVersions, type ModInstallRow } from '../store/mod-packages.js'
+import { type StoredVersion, modGrants, modInstalls, modVersions, type ModInstallRow } from '../store/mod-packages.js'
 import type { InstalledMod } from './host.js'
 import { packageHash } from './package/hash.js'
+import { SIGNATURE_FILE } from './package/signed.js'
+import { mapReader, PackageProblem, readPackage } from './package/validate.js'
 
 export const FILES_CHANGED = 'Its files changed since you installed it'
 
@@ -27,19 +30,24 @@ export async function storedGrants(
  */
 export async function pinProblem(modId: string, hash: string): Promise<string | null> {
   const [install, version] = await Promise.all([modInstalls.get(modId), modVersions.get(modId, hash)])
+  let reason = FILES_CHANGED
   if (install?.current_hash === hash && version !== undefined && packageHash(version.files) === hash) {
-    return null
+    const issue = await storedSignatureProblem(version)
+    if (issue === null) {
+      return null
+    }
+    reason = issue
   }
-  await modLogs.system(modId, `Seti kept it off: ${FILES_CHANGED.toLowerCase()}`, 'error')
+  await modLogs.system(modId, `Seti kept it off: ${reason.toLowerCase()}`, 'error')
   await audit.record({
     actor: 'system',
     kind: 'mod.files_changed',
     subject_type: 'mod',
     subject_id: modId,
-    summary: `Kept the ${modId} mod off: its files no longer match the version you installed`,
+    summary: `Kept the ${modId} mod off: ${reason}`,
     detail: { mod: modId, hash },
   })
-  return FILES_CHANGED
+  return reason
 }
 
 export async function installedMod(row: ModInstallRow): Promise<InstalledMod | null> {
@@ -60,4 +68,26 @@ export async function installedMods(): Promise<InstalledMod[]> {
   const rows = (await modInstalls.all()).filter((row) => devMode || row.source_kind !== 'dev')
   const found = await Promise.all(rows.map(installedMod))
   return found.filter((entry) => entry !== null)
+}
+
+/** Recheck publisher trust and the derived execution metadata on every activation and consent. */
+export async function storedSignatureProblem(version: StoredVersion): Promise<string | null> {
+  if (!version.files.has(SIGNATURE_FILE) && process.env.SETI_INTEGRATION_PUBLISHERS === undefined) {
+    return null
+  }
+  try {
+    const pkg = await readPackage(mapReader(version.files), new Set())
+    if (
+      pkg.hash !== version.hash ||
+      pkg.manifest.id !== version.mod_id ||
+      pkg.manifest.version !== version.version ||
+      !isDeepStrictEqual(pkg.manifest, version.manifest) ||
+      !isDeepStrictEqual(pkg.scriptHashes, version.script_hashes)
+    ) {
+      return 'Stored integration metadata no longer matches the verified package'
+    }
+    return null
+  } catch (error) {
+    return error instanceof PackageProblem ? error.message : 'Unable to verify the integration package'
+  }
 }

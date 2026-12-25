@@ -22,6 +22,7 @@ import { boundByVariable, connectionChoices } from './consent.js'
 import { changedFiles } from './file-diff.js'
 import {
   checkedVersion,
+  checkRelease,
   hostInstalled,
   installedVersion,
   pruneVersions,
@@ -139,7 +140,8 @@ async function applyVersion(
   chosen: Record<string, string>,
   actor: 'user' | 'system',
 ) {
-  const { manifest } = await checkedVersion(row.mod_id, hash)
+  const { manifest, version } = await checkedVersion(row.mod_id, hash)
+  await checkRelease(row.mod_id, { manifest, files: version.files, hash })
   const { grants } = await regrant(manifest, chosen)
   await switchVersion(row.mod_id, hash, grants)
   await pruneVersions(row.mod_id)
