@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Question, Task, TaskStatus } from '@seti/shared'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { archiveTask } from './archive.js'
@@ -66,6 +66,33 @@ const statusOf = async (question: Question) => (await questions.byIds([question.
 
 const prompt = async (taskId: string, text: string) =>
   messages.insert(taskId, { kind: 'prompt', payload: { text } }, [])
+
+describe('questions asked in one millisecond', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('list in the order they were asked, in the agent, in all, and newest first', async () => {
+    const task = await newTask()
+    const headers = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight']
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    for (const header of headers) {
+      await asked(task.id, header)
+    }
+    const names = (list: readonly Question[]) => list.map((question) => question.header)
+    expect(names(await questions.openList(task.id))).toEqual(headers)
+    expect(names((await questions.openList()).filter((question) => question.task_id === task.id))).toEqual(headers)
+    expect(names(await questions.forTask(task.id))).toEqual(headers.toReversed())
+  })
+
+  it("take the clock's own time again once it was set back", async () => {
+    const task = await newTask()
+    await asked(task.id, 'Before')
+    const back = Date.now() - 60 * 60 * 1000
+    vi.useFakeTimers({ toFake: ['Date'], now: back })
+    expect((await asked(task.id, 'After')).created_at).toBe(new Date(back).toISOString())
+  })
+})
 
 describe("an ask_question's life", () => {
   it('stays open through a stop, holding the stopped agent in Needs you', async () => {
@@ -142,9 +169,7 @@ describe("an ask_question's life", () => {
 
   it('is named at the start of each turn and kept through compaction while it is open', async () => {
     const task = await newTask()
-    // Equal timestamps sort by random group id. Make the order this test asserts explicit.
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 1 })
-    await asked(task.id, 'Ship').finally(() => vi.useRealTimers())
+    await asked(task.id, 'Ship')
     await asked(task.id, 'Tag')
     expect(await openQuestionsPreface(task.id)).toEqual({
       text:

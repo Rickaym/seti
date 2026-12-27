@@ -3,6 +3,7 @@ import net from 'node:net'
 import type { Duplex } from 'node:stream'
 import tls from 'node:tls'
 import { refuseSocket, type Target } from './egress-answers.js'
+import { errorText } from './error-text.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
 function headLines(raw: readonly string[]): string {
@@ -40,19 +41,25 @@ export function relayUpgrade(host: string, socket: Duplex, head: Buffer, out: ht
     upstream.pipe(socket)
     socket.pipe(upstream)
   })
+  // A connection lost within the answer can fail both the request and the read of its body.
+  const refuse = (e: unknown) => {
+    if (socket.writable) {
+      refuseSocket(socket, 502, 'Bad Gateway', `Seti sandbox proxy could not reach ${host}: ${errorText(e)}`)
+    }
+  }
   out.on('response', (res) => {
-    void readAll(res).then((body) => {
-      const type = res.headers['content-type'] ?? 'text/plain'
-      socket.write(
-        `HTTP/1.1 ${String(res.statusCode ?? 502)} ${res.statusMessage ?? ''}\r\ncontent-type: ${type}\r\n` +
-          `connection: close\r\ncontent-length: ${String(body.length)}\r\n\r\n`,
-      )
-      socket.end(body)
-    })
+    readAll(res)
+      .then((body) => {
+        const type = res.headers['content-type'] ?? 'text/plain'
+        socket.write(
+          `HTTP/1.1 ${String(res.statusCode ?? 502)} ${res.statusMessage ?? ''}\r\ncontent-type: ${type}\r\n` +
+            `connection: close\r\ncontent-length: ${String(body.length)}\r\n\r\n`,
+        )
+        socket.end(body)
+      })
+      .catch(refuse)
   })
-  out.on('error', (e) => {
-    refuseSocket(socket, 502, 'Bad Gateway', `Seti sandbox proxy could not reach ${host}: ${e.message}`)
-  })
+  out.on('error', refuse)
   socket.on('close', () => {
     out.destroy()
   })

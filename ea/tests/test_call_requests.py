@@ -133,6 +133,24 @@ async def started(call: Call, *rows: dict[str, Any], questions: list[dict[str, A
     assert not await call.at(1)
 
 
+async def test_a_command_that_starts_with_a_variable_silences_no_request(call: Call) -> None:
+    assign = held(
+        "7a1f00d5-0000-4000-8000-00000000000c",
+        task_id="t9",
+        task_title="Billing",
+        input=json.dumps({"command": "A=1 && git push"}),
+        created_at="2026-09-27T12:01:00.000Z",
+    )
+    await started(call, held(), assign)
+    assert await call.at(1 + BATCH_SECS)
+    assert call.voice.lines == [f"Excuse me, sir. Two requests are waiting; first, {PUSH_LINE}"]
+    call.user("yes")
+    assert await call.at(2 + BATCH_SECS)
+    assert call.voice.lines[1] == (
+        "Next, Billing wants to push its branch to the dashboard repo. Shall I read it, or allow it?"
+    )
+
+
 async def test_a_new_request_is_said_within_seconds_once_the_floor_is_free(call: Call) -> None:
     await started(call, held())
     call.voice.free = False

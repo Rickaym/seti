@@ -58,6 +58,11 @@ export const prWatch = {
           AND (w.pr_url IS NULL OR w.open = 1 OR p.linked_at > w.checked_at)
         ORDER BY p.pr_url`
     ).map((row) => row.pr_url),
+  /** The PRs linked to any of the tasks. */
+  linkedTo: async (taskIds: readonly string[]) =>
+    (await sql<{ pr_url: string }[]>`SELECT DISTINCT pr_url FROM task_pr WHERE task_id IN ${sql([...taskIds])}`).map(
+      (row) => row.pr_url,
+    ),
   /** Links to PRs GitHub reported merged or closed after they were linked, which Seti drops. */
   endedLinks: async (): Promise<EndedLink[]> => [
     ...(await sql<EndedLink[]>`SELECT p.task_id, p.pr_url, (w.snapshot::json ->> 'state') AS state, s.tool_use_id
