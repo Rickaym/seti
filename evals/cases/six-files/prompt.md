@@ -1,0 +1,1 @@
+Read `services/basket.json`, `services/checkout.json`, `services/search.json`, `services/mail.json`, `services/stock.json` and `services/media.json`, and tell me which of them keep logs for more than 30 days and why each one does.

@@ -1,0 +1,5 @@
+{
+  "failure": "Woken on a schedule with nothing new, the agent rereads everything and reports at length instead of ending in a line.",
+  "kind": "guard",
+  "limits": { "calls": 40, "minutes": 8 }
+}

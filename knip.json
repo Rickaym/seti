@@ -38,9 +38,13 @@
       ],
       "ignore": ["fixtures/**"]
     },
+    "evals": {
+      "entry": ["support/service.ts", "support/gh.ts", "cases/*/check.ts"],
+      "ignore": ["cases/*/workspace/**"]
+    },
     "packages/mod-api": {
       "ignore": ["template/**"]
     }
   },
-  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox"]
+  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox", "jq"]
 }

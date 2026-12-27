@@ -1,0 +1,10 @@
+{
+  "/health.json": {
+    "service": "checkout",
+    "parts": {
+      "cart": "up",
+      "payments": "up",
+      "mail": "up"
+    }
+  }
+}

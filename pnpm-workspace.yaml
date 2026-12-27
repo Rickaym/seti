@@ -3,5 +3,6 @@ packages:
   - server
   - ui
   - e2e
+  - evals
   - packages/*
   - mods/*

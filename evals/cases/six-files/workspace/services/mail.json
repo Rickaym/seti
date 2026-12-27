@@ -1,0 +1,8 @@
+{
+  "name": "mail",
+  "owner": "Tomas",
+  "logs": {
+    "days": 90,
+    "reason": "Bounce reports arrive for up to three months."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "quayline": {
+    "baseUrl": "https://api.quayline.example/v3",
+    "requestsPerMinute": {
+      "labels": 600,
+      "tracking": 600
+    }
+  }
+}

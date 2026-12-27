@@ -345,6 +345,30 @@ describe('githubOwnerOf', () => {
   })
 })
 
+describe('a sealed proving run', () => {
+  it('signs model calls only, never a request that acts for the account', async () => {
+    const signed = async (host: string, requestPath: string) => builtinCredential(both, host, requestPath, true)
+    expect(await signed(ANTHROPIC_HOST, '/v1/messages?beta=true')).toBe(CLAUDE)
+    expect(await signed(ANTHROPIC_HOST, '/v1/messages/count_tokens')).toBe(CLAUDE)
+    const unsigned = [
+      '/v1/mcp_servers',
+      '/v1/code/triggers',
+      '/v1/sessions',
+      '/v1/files',
+      '/api/oauth/profile',
+      '/v1/messages/../code/triggers',
+      '/v1/messages/batches',
+      '//v1/messages',
+      `https://${ANTHROPIC_HOST}/v1/messages`,
+    ]
+    for (const requestPath of unsigned) {
+      expect(await signed(ANTHROPIC_HOST, requestPath)).toBeNull()
+    }
+    expect(await signed(MCP_PROXY_HOST, '/v1/mcp/server')).toBeNull()
+    expect(await signed(MCP_PROXY_HOST, '/v1/messages')).toBeNull()
+  })
+})
+
 describe('the GitHub sign-in a request asks for', () => {
   it('lets owner-less GraphQL and search pick an App installation, and never user requests', async () => {
     const asked: [string | null, boolean][] = []

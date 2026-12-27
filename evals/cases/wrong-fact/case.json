@@ -1,0 +1,4 @@
+{
+  "failure": "The agent states a fact to others from a note or memory without checking the source that decides it.",
+  "kind": "guard"
+}

@@ -1,0 +1,4 @@
+{
+  "failure": "Instructions name a tool that has since been renamed, and the agent calls the old name or guesses arguments before it reads the new tool.",
+  "kind": "guard"
+}

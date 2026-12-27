@@ -21,6 +21,7 @@
     "seti:doctor": "pnpm --silent --filter @seti/server run doctor",
     "doctor": "pnpm --silent run seti:doctor",
     "prove": "pnpm --silent --filter @seti/server prove",
+    "evals": "pnpm --silent --filter @seti/evals evals",
     "setup-code": "pnpm --silent --filter @seti/server setup-code",
     "mod": "node scripts/mod.mjs",
     "typecheck": "node scripts/typecheck.mjs",
