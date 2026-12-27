@@ -108,7 +108,8 @@ export interface ThreadInput extends InputBase {
 
 /** Whether an update waits for the user's next message, whatever else starts a turn meanwhile. */
 export const heldForMessage = (input: TaskInput) =>
-  (input.source === 'channel' || input.source === 'thread') && input.delivery === 'with_message'
+  (input.source === 'channel' || input.source === 'thread' || input.source === 'seti') &&
+  input.delivery === 'with_message'
 
 /** How a turn of another agent ended, for an agent that asked Seti to tell it. */
 export const AGENT_INPUT_KINDS = ['idle', 'error', 'stopped'] as const
@@ -126,12 +127,15 @@ export interface AgentInput extends InputBase {
 /**
  * How the user answered a change the agent asked for, with `request_id` and the change as
  * subject; as `back`, that the user returned from Away, with `request_id` naming that Away; or,
- * as `answered`, that the user settled an ask_question call, `request_id` naming its group.
+ * as `answered`, that the user settled an ask_question call, `request_id` naming its group. As
+ * `work_stopped` it names the background work a restart stopped; `request_id` is the row with it.
  */
 export interface SetiInput extends InputBase {
   source: 'seti'
-  kind: 'allowed' | 'denied' | 'expired' | 'back' | 'answered'
+  kind: 'allowed' | 'denied' | 'expired' | 'back' | 'answered' | 'work_stopped'
   request_id: string
+  /** Set on stopped work an agent hears of with the user's next message or answer. */
+  delivery?: Extract<DeliveryTiming, 'with_message'>
 }
 
 /** An update from outside the conversation that the task's agent receives on its next turn. */

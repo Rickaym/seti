@@ -5,6 +5,7 @@ import { canonical } from '../messaging/mod-adapter.js'
 import { modAdapterRefusal, modMessagingAdapters, type ModReader } from '../messaging/mod-adapters.js'
 import { pendingInput } from '../pending-input.js'
 import { announce } from '../permission-requests.js'
+import { pendingOnceRecorded } from '../recording-requests.js'
 import { plainCall } from '../request-plain-call.js'
 import { modLogs } from '../store/mod-logic.js'
 import { permissionRequests } from '../store/permissions.js'
@@ -30,7 +31,7 @@ const REWORDED_KEPT = 1000
 /** Words again each pending request of this call, once, after a mod's reading came after its card. */
 export async function rewordPending(tool: string, input: Record<string, unknown>): Promise<void> {
   const call = canonical(input)
-  for (const request of await permissionRequests.allPending()) {
+  for (const request of await pendingOnceRecorded()) {
     const pending = pendingInput(request)
     if (request.tool_name !== tool || reworded.has(request.id) || canonical(pending) !== call) {
       continue

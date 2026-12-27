@@ -33,6 +33,7 @@ import {
   MessageSquareText,
   MessagesSquare,
   Plane,
+  TimerOff,
   Webhook,
   type LucideIcon,
 } from 'lucide-react'
@@ -155,6 +156,7 @@ const SETI_STYLES: Record<SetiInput['kind'], { icon: LucideIcon; className: stri
   expired: { icon: Clock, className: 'border-border text-muted-foreground' },
   back: { icon: Plane, className: 'border-primary text-primary' },
   answered: { icon: MessageCircleQuestion, className: 'border-primary text-primary' },
+  work_stopped: { icon: TimerOff, className: 'border-border text-muted-foreground' },
 }
 
 function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {

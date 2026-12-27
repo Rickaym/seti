@@ -440,15 +440,15 @@ between two steps; an interrupt; a hook at subagent start.
 
 - ENT-21: An update has `source`, `kind`, `subject`, `title`, `body`, `url`.
 
-| Source      | Kinds                                                                         | Starts a turn in `wake` |
-| ----------- | ----------------------------------------------------------------------------- | ----------------------- |
-| `pr`        | `ci_failed`, `ci_passed`, `review`, `comment`, `conflict`, `merged`, `closed` | yes                     |
-| `channel`   | free text from the event                                                      | yes                     |
-| `thread`    | `reply`                                                                       | yes, a bot's never      |
-| `agent`     | `idle`, `error`, `stopped`                                                    | yes                     |
-| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6), `answered` (LVL-24)          | yes                     |
-| `team`      | `mention`, `direct`, `broadcast`                                              | by CHAT rules           |
-| `workspace` | `rejected`                                                                    | no                      |
+| Source      | Kinds                                                                                         | Starts a turn in `wake` |
+| ----------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| `pr`        | `ci_failed`, `ci_passed`, `review`, `comment`, `conflict`, `merged`, `closed`                 | yes                     |
+| `channel`   | free text from the event                                                                      | yes                     |
+| `thread`    | `reply`                                                                                       | yes, a bot's never      |
+| `agent`     | `idle`, `error`, `stopped`                                                                    | yes                     |
+| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6), `answered` (LVL-24), `work_stopped` (RES-10) | yes                     |
+| `team`      | `mention`, `direct`, `broadcast`                                                              | by CHAT rules           |
+| `workspace` | `rejected`                                                                                    | no                      |
 
 - ENT-22: Update state is derived, not stored: waiting (newer than the last prompt the agent
   read), held (`with_message`), dismissed, quiet (PR-4), read.
@@ -1091,7 +1091,7 @@ cards, on the Desks page.
 <thread-reply service="S" from="ID" name="N" bot="true" channel="C" thread="T" received_at="T" url="U">...</thread-reply>
 <team-chat from="H" kind="mention|direct|broadcast" message_id="N">...</team-chat>
 <agent-turn agent="TITLE" task_id="ID" ended="idle|error|stopped">...</agent-turn>
-<seti-answer request_id="ID" outcome="allowed|denied|expired">...</seti-answer>
+<seti-answer request_id="ID" outcome="allowed|denied|expired|back|work_stopped">...</seti-answer>
 <workspace-edit file="F">...</workspace-edit>
 <second-opinion runtime="R" model="M" seconds="S" cost_usd="C" estimated="true|false">...</second-opinion>
 <handover-brief from="TITLE" runtime="R" task_id="ID">...</handover-brief>
@@ -4652,6 +4652,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-4: With resume on (default) each cut agent gets one control-room message, plus a note when
   background work was stopped, in the order `user`, `wake`, `updates`, paced by `resume_pace`:
   `Seti restarted while you were working. Continue where you left off; check the state of anything you had running before repeating it.`
+  Agents that lost background work while idle are told after them, at the same pace (RES-10).
 - RES-6: Not resumed: archived agents, agents waiting on a question or permission request, agents
   the user messaged first, and all when resume is off; those not waiting are notified. A waiting
   agent keeps its requests and reason line, and the answer resumes it. A cut request cannot be
@@ -4661,7 +4662,20 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-9: Allowing a tool call after a restart allows only that call: the next identical call
   within `grant_ttl` runs once without a new request.
 - RES-10: Lost by a restart, by design: messages queued behind the cut turn (marked removed),
-  background commands and subagents, in-memory stalls, the brief.
+  background commands and subagents, in-memory stalls, the brief. An agent whose turn was not
+  running MUST be told once which commands and subagents stopped: a `work_stopped` update names at
+  most 10, each clipped with credentials redacted, and is audited as `task.work_stopped` with
+  counts only. It starts a turn in any `input_mode`. It waits for the user's next message or
+  answer instead (`with_message`) when resume is off, or the agent is `asking`, has an open
+  question or permission request, or is not `idle`. An archived agent is told nothing. A cut turn
+  hears of its work in the RES-4 message, or in the answer it waits for, and gets no update.
+  - What stopped is what the runtimes last reported running before this start, never what a stop
+    recorded, so a crash and a stop read the same. Only reports since the start before count, or
+    since earlier starts while each came within 30 min of the next. Left out is work that ended,
+    work whose session the user or the control room ended, and work the agent was told of or that a
+    later start followed by a turn of the agent.
+  - It is read in the background once the server answers, only for agents that reported such work.
+    Why: a command that was to wake an agent later is gone, and nothing else says so.
 - RES-11: A `client_id` (UUID) on a message, start, chat post or EA chat makes a repeat within
   `send_window` take effect once and return the first result.
 - RES-12: All work on one agent is serialised. Work that must survive restarts (reminders, EA

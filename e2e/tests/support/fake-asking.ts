@@ -1,30 +1,30 @@
-import type { FakeSettings } from './fake-mcp-servers.js'
 import type { CanUseTool } from './fake-permission.js'
-import { fire, type FakeHooks } from './fake-repeat.js'
 
-interface Session {
-  canUseTool?: CanUseTool
-  hooks?: FakeHooks
-  settings?: FakeSettings
-}
+/** The call of a turn that waits on the user, which an interrupt takes back as Claude Code does. */
+export class Asking {
+  private current: AbortController | null = null
+  private readonly canUseTool: CanUseTool | undefined
 
-/**
- * Seti's permission callback as Claude Code calls it: after the hooks of every tool, and for a
- * command an ask rule names exactly, with that rule in place of a reason of its own.
- */
-export function askingAs({ canUseTool, hooks, settings }: Session): CanUseTool | undefined {
-  if (canUseTool === undefined) {
-    return undefined
+  constructor(canUseTool: CanUseTool | undefined) {
+    this.canUseTool = canUseTool
   }
-  const everyTool = { PreToolUse: (hooks?.PreToolUse ?? []).filter((hook) => hook.matcher === undefined) }
-  return async (tool, input, { decisionReason, ...options }) => {
-    const event = { hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input, permission_mode: 'default' }
-    await fire(everyTool, event, options.toolUseID)
-    const rule = `${tool}(${String(input.command)})`
-    if (settings?.permissions?.ask?.includes(rule) === true) {
-      const matchedAskRule = { source: 'flagSettings', toolName: tool, ruleContent: String(input.command) }
-      return canUseTool(tool, input, { ...options, matchedAskRule })
+
+  /** Asks Seti about a call; one taken back throws, so its turn says nothing more. */
+  readonly ask: CanUseTool = async (tool, input, options) => {
+    const current = new AbortController()
+    this.current = current
+    try {
+      const answer = await this.canUseTool?.(tool, input, { ...options, signal: current.signal })
+      current.signal.throwIfAborted()
+      return answer ?? null
+    } finally {
+      this.current = null
     }
-    return canUseTool(tool, input, { ...options, ...(decisionReason === undefined ? {} : { decisionReason }) })
+  }
+
+  /** Takes back the call that waits; false when none does. */
+  takeBack(): boolean {
+    this.current?.abort()
+    return this.current !== null
   }
 }

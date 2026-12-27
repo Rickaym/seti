@@ -26,6 +26,7 @@ import { callHash, takeGrant } from './permission-grants.js'
 import { alwaysRules } from './permission-policy.js'
 import { plainCliSend, senderOf, type Sender } from './policy/plain-cli-send.js'
 import { ASK_TOOL, askQuestions } from './questions.js'
+import { whileRecording } from './recording-requests.js'
 import { plainCall } from './request-plain-call.js'
 import { plainWords, refreshPlain, writesUnsaid } from './request-plain.js'
 import { addRequestPrs, shellCommand, type PrSource } from './request-prs.js'
@@ -199,6 +200,38 @@ async function waitAgain(request: PermissionRequest, ask: Ask, signals: readonly
   }
 }
 
+/** Words the call, stores its request and shows it, unless its turn ended meanwhile. */
+async function record(taskId: string, id: string, ask: Ask, hash: string): Promise<void> {
+  const { plain, caution } = await wordsOf(taskId, ask)
+  const offer = await narrowOffer(taskId, ask)
+  const request = await permissionRequests.open({
+    ...offer,
+    id,
+    task_id: taskId,
+    tool_name: ask.tool,
+    call_id: ask.callId ?? null,
+    kind: ask.kind,
+    summary: await summarize(ask.tool, ask.input),
+    description: describe(ask),
+    input: inputText(ask.input),
+    reason: ask.reason,
+    caution,
+    suggestions: ask.suggestions,
+    editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input, plain),
+    plain,
+    input_hash: hash,
+    timeout_minutes: await timeoutOf(ask),
+  })
+  if (waiting.has(id)) {
+    ask.opened?.(id)
+    trackPermissionAsked(request)
+    await announce(request)
+    showPrs(request, ask)
+  } else if (!stoppingForRestart()) {
+    await dropRequest(id)
+  }
+}
+
 /**
  * Records the call, shows it to the user, and waits for their answer. A node's ask names the
  * request, so the same ask sent again after a restart waits on the request it recorded.
@@ -222,34 +255,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   inputs.set(id, ask.input)
   const answer = answerOf(id, signals)
   try {
-    const { plain, caution } = await wordsOf(taskId, ask)
-    const offer = await narrowOffer(taskId, ask)
-    const request = await permissionRequests.open({
-      ...offer,
-      id,
-      task_id: taskId,
-      tool_name: ask.tool,
-      call_id: ask.callId ?? null,
-      kind: ask.kind,
-      summary: await summarize(ask.tool, ask.input),
-      description: describe(ask),
-      input: inputText(ask.input),
-      reason: ask.reason,
-      caution,
-      suggestions: ask.suggestions,
-      editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input, plain),
-      plain,
-      input_hash: hash,
-      timeout_minutes: await timeoutOf(ask),
-    })
-    if (waiting.has(id)) {
-      ask.opened?.(id)
-      trackPermissionAsked(request)
-      await announce(request)
-      showPrs(request, ask)
-    } else if (!stoppingForRestart()) {
-      await dropRequest(id)
-    }
+    await whileRecording(record(taskId, id, ask, hash))
     return await answer
   } finally {
     inputs.delete(id)

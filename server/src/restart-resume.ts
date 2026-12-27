@@ -169,21 +169,32 @@ async function resumeOne({ taskId, kind, background }: Resume, at: number): Prom
 }
 
 /**
- * Resumes each agent a restart cut off once: a few sessions start close together, then the next
- * few after a longer gap, so a restart with many cut turns does not load the host all at once.
+ * Runs `start` for each item: a few close together, then the next few after a longer gap, so a
+ * restart that stopped many agents does not load the host all at once.
  */
-export async function resumeInterrupted(resumes: readonly Resume[], pace: ResumePace = PACE): Promise<void> {
-  const once = [...new Map(resumes.map((each) => [each.taskId, each])).values()]
-  for (const [index, each] of once.entries()) {
+export async function paced<T>(
+  items: readonly T[],
+  pace: ResumePace = PACE,
+  start: (item: T) => Promise<void>,
+): Promise<void> {
+  for (const [index, item] of items.entries()) {
     if (index > 0) {
       await (pace.wait ?? pause)(index % pace.group === 0 ? pace.groupGapMs : pace.staggerMs)
     }
+    await start(item)
+  }
+}
+
+/** Resumes each agent a restart cut off once, spread out by the pace. */
+export async function resumeInterrupted(resumes: readonly Resume[], pace?: ResumePace): Promise<void> {
+  const once = [...new Map(resumes.map((each) => [each.taskId, each])).values()]
+  await paced(once, pace, async (each) => {
     try {
       await resumeOne(each, Date.now())
     } catch (e) {
       process.stderr.write(`resume: task ${each.taskId}: ${errorText(e)}\n`)
     }
-  }
+  })
 }
 
 /** Turn-end listener: an agent that finished a turn made progress, so its resumes start over. */

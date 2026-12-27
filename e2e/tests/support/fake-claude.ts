@@ -4,12 +4,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { answersIn, answersReply, workAfter, type Then } from './fake-answers.js'
-import { askingAs } from './fake-asking.js'
+import { askingAs } from './fake-ask-rules.js'
+import { Asking } from './fake-asking.js'
 import { stopChildren } from './fake-children.js'
 import { dreamQuery } from './fake-dream.js'
 import type { FakeElicit } from './fake-elicit.js'
 import { FallbackPlayer } from './fake-fallback.js'
-import { Inbox, Outbox, type Message, type UserMessage } from './fake-inbox.js'
+import { Inbox, Outbox, text, type Message, type UserMessage } from './fake-inbox.js'
 import { asksForServers, loadedServers, serverStatus, type FakeSettings } from './fake-mcp-servers.js'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
 import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permission.js'
@@ -101,11 +102,6 @@ interface Options {
   spawnClaudeCodeProcess?: (options: SpawnOptions) => ChildProcess
 }
 
-const text = (m: UserMessage) =>
-  typeof m.message.content === 'string'
-    ? m.message.content
-    : m.message.content.map((block) => block.text ?? '').join('')
-
 /**
  * The e2e suite's stand-in for Claude Code, which Seti loads through SETI_SDK_MODULE. A prompt
  * that asks for a background shell starts a real process tree under a placeholder Claude Code
@@ -119,8 +115,9 @@ class FakeClaude {
   private claude: ChildProcess | null = null
   private readonly shells = new Map<string, string>()
   private release: (() => void) | null = null
+  private readonly asking: Asking
   private inbox: Inbox | null = null
-  /** Query.interrupt cut the held turn short, so it ends as Claude Code's interrupted turns do. */
+  /** Query.interrupt cut the turn short, so it ends as Claude Code's interrupted turns do. */
   private cut = false
   private seti: InProcessClient | null = null
   private readonly fallback = new FallbackPlayer(this.sdk.bind(this))
@@ -128,6 +125,7 @@ class FakeClaude {
 
   constructor(options: Options) {
     this.options = options
+    this.asking = new Asking(options.canUseTool)
     this.session = options.resume ?? randomUUID()
   }
 
@@ -258,7 +256,7 @@ class FakeClaude {
   }
 
   interrupt(): void {
-    this.cut = this.release !== null
+    this.cut = this.asking.takeBack() || this.release !== null
     this.release?.()
     this.release = null
   }
@@ -324,10 +322,18 @@ class FakeClaude {
     stopChildren(this.claude?.pid)
   }
 
-  /** A turn whose ask was cancelled, as a stop does, ends the stream; one already closed stays so. */
-  private endOnFailure(e: unknown): void {
-    if (!this.outbox.ended) {
-      this.outbox.fail(e instanceof Error ? e : new Error(String(e)))
+  /** Acts out a turn; false when it failed and ended the stream, unless an interrupt cut it. */
+  private async played(prompt: string): Promise<boolean> {
+    try {
+      await (PERMISSION_PROMPTS.some((ask) => prompt.includes(ask))
+        ? actPermission(askingAs({ ...this.options, canUseTool: this.asking.ask }), this.actor(), prompt)
+        : (this.fallback.play(prompt, this.actor()) ?? this.subagent.play(prompt) ?? this.answer(prompt)))
+      return true
+    } catch (e) {
+      if (!this.cut && !this.outbox.ended) {
+        this.outbox.fail(e instanceof Error ? e : new Error(String(e)))
+      }
+      return this.cut
     }
   }
 
@@ -348,12 +354,7 @@ class FakeClaude {
         this.outbox.fail(new Error(`Claude Code process exited with code 1: ${reason}`))
         return
       }
-      try {
-        await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
-          ? actPermission(askingAs(this.options), this.actor(), text(m))
-          : (this.fallback.play(text(m), this.actor()) ?? this.subagent.play(text(m)) ?? this.answer(text(m))))
-      } catch (e) {
-        this.endOnFailure(e)
+      if (!(await this.played(text(m)))) {
         return
       }
       this.result(resultFor(text(m)))
@@ -373,7 +374,7 @@ class FakeClaude {
       const then = prompt.includes(HOLD_PROMPT) ? async () => this.hold() : workAfter(prompt, this.actor())
       await this.callServer(call.server, call.tool, call.args, then)
     } else if (prompt.includes(QUESTION_PROMPT)) {
-      await actQuestions(prompt, this.options.canUseTool, this.actor())
+      await actQuestions(prompt, this.asking.ask, this.actor())
     } else if (hooked !== undefined) {
       await hooked(this.options.hooks, this.actor(), this.options.onElicitation)
     } else if (prompt.includes(SHELL_PROMPT)) {
