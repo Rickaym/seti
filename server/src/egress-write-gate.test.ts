@@ -180,12 +180,12 @@ describe('the proxy gate on GitHub writes', () => {
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${refs.map(pkt).join('')}0000PACK`)
     expect(checked[0]?.bases).toEqual([
       { branch: 'feat/x', base: false },
-      { branch: 'main', base: true },
-      { branch: 'release/2.0', base: true },
-      { branch: 'staged', base: true },
+      { branch: 'main', base: true, own: true },
+      { branch: 'release/2.0', base: true, own: true },
+      { branch: 'staged', base: true, own: true },
       { branch: 'odd', base: true },
-      { branch: 'checked', base: true },
-      { branch: 'new-rule', base: true },
+      { branch: 'checked', base: true, own: true },
+      { branch: 'new-rule', base: true, own: true },
     ])
     asked.length = 0
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/x')}0000PACK`)
