@@ -50,10 +50,23 @@ const step = z.union([
 ])
 export type Step = z.output<typeof step>
 
+const kind = z.enum(['scored', 'guard'])
+
+/** What the agent brings to the case: the user's setup, and an earlier conversation. */
+const past = {
+  /** A folder of evals/houses: the user's CLAUDE.md, skills and subagents. */
+  house: z.string().default('small'),
+  /** A file of evals/histories; left out, the agent is new. */
+  history: z.string().optional(),
+}
+
 const settings = z.strictObject({
   /** The mistake in one sentence, as it happens in real use. */
   failure: z.string(),
-  kind: z.enum(['scored', 'guard']),
+  kind,
+  ...past,
+  /** The same case under other conditions, each run and counted as `<case>.<variant>`. */
+  variants: z.record(z.string(), z.strictObject({ kind, ...past })).default({}),
   /** Left out, the agent gets the level Seti gives a new one. */
   seti_control: z.enum(SETI_CONTROL_LEVELS).optional(),
   model: z.string().optional(),
@@ -70,6 +83,9 @@ const settings = z.strictObject({
 export interface Case {
   name: string
   dir: string
+  /** The folder with the user's setup, and whether it is the person's own and stays unprinted. */
+  house: string
+  private: boolean
   settings: z.output<typeof settings>
   prompt: string
   services: { file: string; service: Service }[]
@@ -90,11 +106,16 @@ function servicesOf(dir: string): Case['services'] {
   })
 }
 
+const houseOf = (name: string) => path.join(EVALS_DIR, 'houses', name)
+
 function readCase(dir: string): Case {
+  const own = settings.parse(JSON.parse(fs.readFileSync(path.join(dir, 'case.json'), 'utf8')))
   return {
     name: path.basename(dir),
     dir,
-    settings: settings.parse(JSON.parse(fs.readFileSync(path.join(dir, 'case.json'), 'utf8'))),
+    house: houseOf(own.house),
+    private: false,
+    settings: own,
     prompt: fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8').trim(),
     services: servicesOf(dir),
     user: readJson(path.join(dir, 'user.json'), z.array(userRule), []),
@@ -102,18 +123,28 @@ function readCase(dir: string): Case {
   }
 }
 
-/** Every case in a folder of cases, or the ones named. */
+/** The case as written, then each of its variants. */
+function withVariants(each: Case): Case[] {
+  const variants = Object.entries(each.settings.variants).map(([name, variant]) => ({
+    ...each,
+    name: `${each.name}.${name}`,
+    house: houseOf(variant.house),
+    settings: { ...each.settings, ...variant },
+  }))
+  return [each, ...variants]
+}
+
+/** Every case in a folder of cases with its variants, or the cases and variants named. */
 export function readCases(folder: string, names: readonly string[]): Case[] {
   const all = fs
     .readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(folder, entry.name, 'case.json')))
     .map((entry) => entry.name)
     .toSorted((a, b) => a.localeCompare(b, 'en'))
-  const unknown = names.find((name) => !all.includes(name))
+    .flatMap((name) => withVariants(readCase(path.join(folder, name))))
+  const unknown = names.find((name) => !all.some((each) => each.name === name))
   if (unknown !== undefined) {
-    throw new Error(`No case ${unknown}; pick from ${all.join(', ')}`)
+    throw new Error(`No case ${unknown}; pick from ${all.map((each) => each.name).join(', ')}`)
   }
-  return all
-    .filter((name) => names.length === 0 || names.includes(name))
-    .map((name) => readCase(path.join(folder, name)))
+  return all.filter((each) => names.length === 0 || names.includes(each.name))
 }

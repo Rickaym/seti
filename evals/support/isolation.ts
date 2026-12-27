@@ -19,7 +19,7 @@ const BUILT_IN_AGENTS = new Set([
   'statusline-setup',
 ])
 
-/** The skills Claude Code ships with; evals/home adds its own by folder name. */
+/** The skills Claude Code ships with; a house adds its own by folder name. */
 const BUILT_IN_SKILLS = new Set(
   (
     'dataviz update-config keybindings-help code-review simplify fewer-permission-prompts loop schedule claude-api ' +

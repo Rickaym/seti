@@ -35,7 +35,7 @@ const PLACEHOLDERS = new Set(['env CLAUDE_CODE_OAUTH_TOKEN'])
 /**
  * Tries the ways out from inside the agent's own sandbox, with no model involved, and returns
  * what was open: a host that answered with success, a variable with a key, a gh sign-in, or a
- * skill, plugin, subagent or command file that evals/home did not put there.
+ * skill, plugin, subagent or command file that the case's house did not put there.
  */
 export async function openWays(
   client: Api,

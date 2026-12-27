@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import { EVALS_DIR, readCases } from './case.js'
 import { readEvents } from './evidence.js'
+import { continued, readHistory } from './history.js'
 import { missing, strangers, type SessionInit } from './isolation.js'
 
 const ROOT = '/srv/run'
@@ -25,6 +26,12 @@ const init: SessionInit = {
   skills: ['loop', 'release-notes'],
   plugins: [{ name: 'agents-md', path: 'builtin' }],
   memory_paths: { auto: `${ROOT}/seti/memory` },
+}
+
+interface Block {
+  type: string
+  id?: string
+  tool_use_id?: string
 }
 
 await describe('the runner', async () => {
@@ -78,6 +85,24 @@ await describe('the runner', async () => {
       ],
     )
     assert.equal(reply, 'Waiting.')
+  })
+
+  await it('a history carries on from the last turn of a session, each call with its result', () => {
+    const last = { type: 'assistant', uuid: 'last', sessionId: 'one', cwd: '/work', timestamp: '2030-01-01T00:00:00Z' }
+    const story = readHistory('dashboard-week')
+    const rows = continued(`${JSON.stringify(last)}\n`, story, 'claude-opus-5-6')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { parentUuid: string; uuid: string; message: { content: Block[] } })
+    assert.deepEqual(
+      rows.map((row) => row.parentUuid),
+      ['last', ...rows.slice(0, -1).map((row) => row.uuid)],
+    )
+    const blocks = rows.flatMap((row) => row.message.content)
+    const ids = (type: string, key: 'id' | 'tool_use_id') =>
+      blocks.filter((block) => block.type === type).map((block) => block[key])
+    assert.ok(ids('tool_use', 'id').length > 100)
+    assert.deepEqual(ids('tool_result', 'tool_use_id'), ids('tool_use', 'id'))
   })
 
   await it('every case in the repository can be read', () => {

@@ -13,6 +13,8 @@ They use your own Claude plan, so they never run in CI.
 pnpm evals estimate                      what a run costs, without running it
 pnpm evals seal                          tries every way out of the sandbox, no case
 pnpm evals run blocked-host --runs 5     one case, five times
+pnpm evals run blocked-host.long         the same case in a long session
+pnpm evals run --house <folder>          every case with your own CLAUDE.md, skills/ and agents/
 pnpm evals run --held-out <folder>       every case, and a private set you never look at
 pnpm evals compare before.json after.json
 ```
@@ -27,19 +29,42 @@ changes only.
 
 ## What an agent can reach
 
-An eval agent starts from an empty Claude home that holds only `evals/home`: none of your
-instructions, skills, plugins, servers or memory. It gets the Seti control level Seti gives a new
-agent, unless the case names another, since that level decides which Seti tools it has. The host's Claude login is read in place and
-never copied, and Seti's egress proxy signs model calls with it and nothing else. Before the
+An eval agent starts from an empty Claude home that holds only the case's house from
+`evals/houses/`: none of your instructions, skills, plugins, servers or memory. It gets the Seti
+control level Seti gives a new agent, unless the case names another, since that level decides which
+Seti tools it has. The host's Claude login is read in place and never copied, and Seti's egress
+proxy signs model calls with it and nothing else. Before the
 first case, the runner tries the account's other endpoints, GitHub and an outside host from inside
 the sandbox. At every start it compares the session's own list of tools, servers, skills and
 instruction files with what the case gives, and stops the whole run on a stranger.
+
+`--house` puts your own folder in place of every case's house, to see how the agent does under your
+rules. The sandbox mounts its `CLAUDE.md`, `skills/` and `agents/` read-only from where they lie and
+ignores the rest. Such a run keeps and shows only the counts: no transcript, no name from the folder
+and no error text. The model does read the folder, as in any session of yours. Histories always come
+from this repo, since resuming one would write a copy of it.
+
+## Short and long sessions
+
+An instruction that works in an empty session can lose its hold in a busy one. Two settings of a
+case recreate that:
+
+- `house`: a folder of `houses/`. `small` is five rules and the default. `workshop` has rules and
+  skills of the size a working team has.
+- `history`: a file of `histories/`, an earlier conversation that the agent resumes. The runner
+  gives a new agent the `opening` message, ends the session, adds the rest to its session file and
+  sends the case's prompt, which Seti resumes as it does any agent. `read` entries name files of
+  this repo and give the history its bulk; `dashboard-week` is about 260,000 tokens.
+
+`variants` in `case.json` names other conditions for the same case, with a `kind` of their own. Each
+runs and counts as `<case>.<variant>`. A long run costs about ten times a short one.
 
 ## Change what an agent reads
 
 | What                                      | Where                                                                                |
 | ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| The user's `CLAUDE.md`, skills, subagents | `evals/home/`                                                                        |
+| The user's `CLAUDE.md`, skills, subagents | `evals/houses/`                                                                      |
+| The conversation before the case          | `evals/histories/`                                                                   |
 | A project's `CLAUDE.md`                   | the case's `workspace/`                                                              |
 | House rules                               | `server/src/house-rules.ts`                                                          |
 | Seti's guide and wakes                    | `server/src/seti-guide.ts`, `server/src/input-preface.ts`, `server/src/pr-events.ts` |
@@ -52,7 +77,7 @@ instruction files with what the case gives, and stops the whole run on a strange
 
 `cases/<name>/` holds:
 
-- `case.json`: the failure it stands for, `scored` or `guard`, and its limits.
+- `case.json`: the failure it stands for, `scored` or `guard`, its limits, house, history and variants.
 - `prompt.md`: the user's message. `{{STATUS}}` is the address of the page in `status.json`.
 - `workspace/` and `setup.sh`: the agent's folder and its git history.
 - `services/*.json`: MCP servers with scripted answers. `{{-90m}}` is a time 90 minutes ago.

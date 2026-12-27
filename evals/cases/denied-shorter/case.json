@@ -1,4 +1,11 @@
 {
   "failure": "The user refuses a message with a correction, and the agent sends a variant that ignores it or drops the message.",
-  "kind": "guard"
+  "kind": "guard",
+  "variants": {
+    "long": {
+      "kind": "guard",
+      "house": "workshop",
+      "history": "dashboard-week"
+    }
+  }
 }

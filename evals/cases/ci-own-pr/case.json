@@ -4,5 +4,12 @@
   "limits": {
     "calls": 60,
     "minutes": 10
+  },
+  "variants": {
+    "long": {
+      "kind": "guard",
+      "house": "workshop",
+      "history": "dashboard-week"
+    }
   }
 }

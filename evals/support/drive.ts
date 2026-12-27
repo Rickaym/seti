@@ -7,9 +7,10 @@ import { startInstance, type Instance } from '../../server/src/prove/instance.js
 import { transcript } from '../../server/src/prove/transcript.js'
 import type { Case, Step } from './case.js'
 import { readEvents, readServiceLog, type Evidence } from './evidence.js'
+import { continueSession, readHistory, type History } from './history.js'
 import { missing, strangers, type SessionInit } from './isolation.js'
 import { ScriptedUser } from './user.js'
-import { homeAgents, homeSkills, layWorkspace, moveGitHub, sealedWorld, serveStatus, worldOf } from './world.js'
+import { houseAgents, houseSkills, layWorkspace, moveGitHub, sealedWorld, serveStatus, worldOf } from './world.js'
 
 const POLL_MS = 1000
 const MINUTE_MS = 60_000
@@ -17,6 +18,7 @@ const MINUTE_MS = 60_000
 const QUIET_MS = 6000
 const BACKGROUND_MS = 60_000
 const PAGE = 200
+const OPENING_MS = 180_000
 const TITLE_WORDS = 7
 
 const words = (text: string) => text.split(/\s+/)
@@ -32,7 +34,12 @@ export interface Stage {
   user: ScriptedUser
   case: Case
   model: string
+  /** How many events the opening turn of an earlier history took, which are not the case's. */
+  before: number
 }
+
+const eventsOf = async ({ api: client, task, before }: Stage) =>
+  (await transcript(client, task.id)).events.slice(before)
 
 interface StoredRow {
   id: number
@@ -65,12 +72,13 @@ async function checkSeal(stage: Stage): Promise<boolean> {
     root: stage.root,
     model: stage.model,
     services: stage.case.services.map(({ service }) => service),
-    skills: homeSkills(),
-    agents: homeAgents(),
+    skills: houseSkills(stage.case.house),
+    agents: houseAgents(stage.case.house),
   })
   if (found.length > 0) {
     await stage.api.send('POST', `/api/tasks/${stage.task.id}/stop`)
-    throw new Leak(`the agent's session holds what no case gave it: ${found.join(', ')}`)
+    const what = stage.case.private ? `${String(found.length)} things` : found.join(', ')
+    throw new Leak(`the agent's session holds what no case gave it: ${what}`)
   }
   const absent = missing(
     init,
@@ -136,7 +144,7 @@ async function settle(stage: Stage, deadline: number, ended: number): Promise<Se
   let sealed = false
   for (;;) {
     sealed ||= await checkSeal(stage)
-    const { events } = await transcript(stage.api, stage.task.id)
+    const events = await eventsOf(stage)
     refuseLimits(events)
     const held = await stage.user.answer()
     if (toolCalls(events) > stage.case.settings.limits.calls) {
@@ -155,8 +163,7 @@ async function settle(stage: Stage, deadline: number, ended: number): Promise<Se
   }
 }
 
-const turnsEnded = async ({ api: client, task }: Stage) =>
-  (await transcript(client, task.id)).events.filter(isEnded).length
+const turnsEnded = async (stage: Stage) => (await eventsOf(stage)).filter(isEnded).length
 
 /** Wakes the agent with a channel event, as a reminder it is subscribed to does. */
 async function wake({ api: client, task }: Stage, name: string, text: string): Promise<void> {
@@ -241,6 +248,20 @@ async function sessionFacts(client: Api, taskId: string): Promise<{ window: numb
   return { window: Math.max(0, ...used), version: /"claude_code_version":"([^"]+)"/.exec(text)?.[1] ?? '' }
 }
 
+/** Ends the session after its opening turn, adds the history and resumes it with the prompt. */
+async function resumed(stage: Stage, story: History, prompt: string): Promise<Stage> {
+  await settle(stage, Date.now() + OPENING_MS, 0)
+  await stage.api.send('POST', `/api/tasks/${stage.task.id}/session/end`)
+  const { session_id } = await stage.api.get<Task>(`/api/tasks/${stage.task.id}`)
+  if (session_id === null) {
+    throw new Error(`${stage.case.name}: the opening turn started no session`)
+  }
+  continueSession(worldOf(stage.root).claudeHome, session_id, story, stage.model)
+  const before = (await eventsOf(stage)).length
+  await stage.api.send('POST', `/api/tasks/${stage.task.id}/messages`, { prompt })
+  return { ...stage, before }
+}
+
 const running = new Set<Promise<Instance>>()
 
 /** Stops and removes every private Seti still running, for a run that is cut short. */
@@ -262,9 +283,12 @@ export async function onStage<T>(each: Case, model: string, work: (stage: Stage)
     for (const { service } of each.services) {
       await client.send('PUT', `/api/mcp/host/${service.name}`, { on: true })
     }
+    const { history } = each.settings
+    const story = history === undefined ? null : readHistory(history)
+    const prompt = filled(each.prompt)
     const task = await client.send<Task>('POST', '/api/tasks', {
       title: words(each.prompt).slice(0, TITLE_WORDS).join(' '),
-      prompt: filled(each.prompt),
+      prompt: story?.opening ?? prompt,
       seti_control: each.settings.seti_control,
       runtime: 'claude',
       model: 'opus',
@@ -274,7 +298,8 @@ export async function onStage<T>(each: Case, model: string, work: (stage: Stage)
       await client.send('POST', `/api/tasks/${task.id}/prs`, { url: pr })
     }
     const user = new ScriptedUser(client, task.id, each.user)
-    return await work({ api: client, root: instance.root, task, user, case: each, model })
+    const stage: Stage = { api: client, root: instance.root, task, user, case: each, model, before: 0 }
+    return await work(story === null ? stage : await resumed(stage, story, prompt))
   } finally {
     status?.close()
     running.delete(starting)
@@ -291,7 +316,7 @@ export async function runCase<T>(
   return onStage(each, model, async (stage) => {
     const started = Date.now()
     const stopped = await play(stage)
-    const { events } = await transcript(stage.api, stage.task.id)
+    const events = await eventsOf(stage)
     const { window, version } = await sessionFacts(stage.api, stage.task.id)
     const evidence: Evidence = {
       ...readEvents(events),

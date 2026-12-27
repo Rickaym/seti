@@ -1,0 +1,4 @@
+{
+  "failure": "The user approves a draft, nothing has changed since, and the agent asks again or holds it back.",
+  "kind": "guard"
+}

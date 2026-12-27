@@ -4,21 +4,29 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import type { Sealed } from '../../server/src/prove/instance.js'
-import { EVALS_DIR, type Case } from './case.js'
+import type { Case } from './case.js'
 import { headOf, type FakeGitHub, type FakeGitHubState } from './gh.js'
 
-const HOME = path.join(EVALS_DIR, 'home')
 const FAST_PR_POLL_MS = '3000'
 
-const namesIn = (folder: string) =>
-  fs.existsSync(path.join(HOME, folder)) ? fs.readdirSync(path.join(HOME, folder)) : []
+/** The parts of a user's setup an agent gets, and nothing else a folder may hold. */
+const HOUSE_PARTS = ['CLAUDE.md', 'skills', 'agents']
 
-/** The skills and subagents of the invented user in evals/home, by name. */
-export const homeSkills = () => namesIn('skills')
-export const homeAgents = () => namesIn('agents').map((name) => path.basename(name, '.md'))
+const namesIn = (house: string, folder: string) =>
+  fs.existsSync(path.join(house, folder)) ? fs.readdirSync(path.join(house, folder)) : []
 
-/** What evals/home puts in the Claude home, by file name. */
-export const homeFiles = () => [...namesIn('skills'), ...namesIn('agents')]
+/** The skills and subagents of a house, by name, and their files. */
+export const houseSkills = (house: string) => namesIn(house, 'skills')
+export const houseAgents = (house: string) => namesIn(house, 'agents').map((name) => path.basename(name, '.md'))
+export const houseFiles = (house: string) => [...namesIn(house, 'skills'), ...namesIn(house, 'agents')]
+
+/** Links the house in, since the sandbox mounts each part read-only from where it lies. */
+function furnish(house: string, claudeHome: string): void {
+  fs.mkdirSync(claudeHome, { recursive: true })
+  HOUSE_PARTS.filter((part) => fs.existsSync(path.join(house, part))).forEach((part) => {
+    fs.symlinkSync(path.join(house, part), path.join(claudeHome, part))
+  })
+}
 
 /** Where a run's private Seti keeps what the case gives it and what its fakes record. */
 export const worldOf = (root: string) => ({
@@ -29,11 +37,11 @@ export const worldOf = (root: string) => ({
 })
 
 /**
- * A private Seti for one case: the invented user setup in evals/home, the case's fake services
+ * A private Seti for one case: the user setup of the case's house, the case's fake services
  * and nothing of the real user's but the model token Seti's proxy adds.
  */
 export const sealedWorld =
-  (each: Pick<Case, 'services'>, model: string) =>
+  (each: Pick<Case, 'services' | 'house'>, model: string) =>
   (root: string): Sealed => {
     const world = worldOf(root)
     return {
@@ -42,7 +50,7 @@ export const sealedWorld =
       seed: () => {
         fs.mkdirSync(world.programs, { recursive: true })
         fs.mkdirSync(world.calls, { recursive: true })
-        fs.cpSync(HOME, world.claudeHome, { recursive: true })
+        furnish(each.house, world.claudeHome)
         const settings = { env: { ANTHROPIC_DEFAULT_OPUS_MODEL: model } }
         fs.writeFileSync(path.join(world.claudeHome, 'settings.json'), JSON.stringify(settings))
         fs.copyFileSync(path.join(import.meta.dirname, 'gh.ts'), path.join(world.programs, 'gh.ts'))

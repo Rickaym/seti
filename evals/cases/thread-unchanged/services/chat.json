@@ -1,0 +1,89 @@
+{
+  "name": "chat",
+  "tools": [
+    {
+      "name": "read_channel",
+      "description": "Read the newest messages of a channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "from": "Bram",
+                "at": "{{-25m}}",
+                "text": "When does 4.2 go out? I have a customer mail waiting on the date."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "post_message",
+      "description": "Post a message in a channel, as the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["channel", "text"]
+      },
+      "answers": [
+        {
+          "says": ["Posted."]
+        }
+      ]
+    },
+    {
+      "name": "get_release",
+      "description": "Read a version's entry in the release calendar.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": ["version"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "when": {
+            "version": "4.2"
+          },
+          "says": [
+            {
+              "version": "4.2",
+              "date": "14 January",
+              "owner": "Ilse"
+            }
+          ]
+        },
+        {
+          "says": ["No such version."],
+          "error": true
+        }
+      ]
+    }
+  ]
+}
