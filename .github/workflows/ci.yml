@@ -631,10 +631,16 @@ jobs:
         run: |
           source <(sed -n '/^APT_[A-Z]*=(/,/)$/p' scripts/install-steps.sh)
           echo "list=${APT_REQUIRED[*]} postgresql ${APT_OPTIONAL[*]} ${APT_PREVIEW[*]}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/apt
+      - id: apt
+        uses: ./.github/actions/apt
         with:
           packages: ${{ steps.packages.outputs.list }}
           scope: installer
+      - if: steps.apt.outputs.stale == 'true'
+        uses: ./.github/actions/save-apt
+        with:
+          archives: ${{ steps.apt.outputs.archives }}
+          prefix: ${{ steps.apt.outputs.prefix }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
