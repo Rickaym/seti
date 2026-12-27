@@ -10,7 +10,8 @@ export type ClaudeOutcome = 'allow' | 'classifier' | 'ask' | 'deny'
  */
 export type ShadowClass = 'agree' | 'looser' | 'tighter' | 'deferred' | 'seti-hook'
 
-const SETI_RANK: Record<Verdict, number> = { allow: 0, defer: 1, ask: 2, review: 2, deny: 3 }
+/** An audited call is an ask to the runtime, which Seti answers. */
+const SETI_RANK: Record<Verdict, number> = { allow: 0, defer: 1, audit: 2, ask: 2, review: 2, deny: 3 }
 const CLAUDE_RANK: Record<ClaudeOutcome, number> = { allow: 0, classifier: 1, ask: 2, deny: 3 }
 
 export function compareOutcomes(seti: Decision, claude: ClaudeOutcome): ShadowClass {

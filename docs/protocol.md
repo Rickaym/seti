@@ -2004,8 +2004,16 @@ interrupted only for that.
   passes); deleting a release, asset or package; or setting or deleting secrets, Actions variables,
   deploy keys or webhooks. The user's rules decide first: `GitHub(<kind>)` or
   `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an owner, are Allow,
-  Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny wins
-  over Ask over Allow, and an Allow covers a write only when it covers every kind it makes.
+  Audit, Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny
+  wins over Ask over Audit over Allow, and an Allow or Audit covers a write only when the rules cover
+  every kind it makes. A `merge` rule MAY name the branch merged into,
+  `GitHub(merge: <owner>/<repo>@<branch>)`, the repo part `*` as before; the branch is matched whole.
+  The proxy takes it from GitHub's answer about the pull request as the write arrives, not from a kept
+  answer or the agent's words, and for a push, commit or ref change from the refs the write moves. When
+  such a rule could decide the write and a branch is not known (GitHub does not answer, the write names
+  no pull request, or auto-merge would merge later into what may be another base by then), the write
+  asks, naming the rule, unless a Deny or Ask rule without a branch holds it first. A write an Audit
+  rule names is saved as PERM-38 says before it goes on.
   `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must name. When
   no rule decides, the write goes through on an open shell call of the agent's own that names it as
   PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel` and
@@ -2163,13 +2171,15 @@ interrupted only for that.
 
 ### 7.4 Permission rules and requests
 
-- PERM-1: A rule (`allow`, `ask`, `deny`, `review`) applies to one agent or all.
+- PERM-1: A rule (`allow`, `audit`, `ask`, `deny`, `review`) applies to one agent or all. `deny` wins
+  over `ask` and `review`, which win over `audit` (PERM-38), which wins over `allow`, whichever of
+  them are the agent's own.
 - PERM-2: Rules and guards decide first; a classifier then allows or turns down each other call.
   A call it turns down never reaches the user: the agent gets the reason and the audit records it.
-  A call a `review` or `ask` rule names MUST never reach the classifier, in any session (new,
+  A call a `review`, `ask` or `audit` rule names MUST never reach the classifier, in any session (new,
   resumed, after a rule change, a subagent's) and wherever its tool server runs: the runtime gets
-  each review rule as an ask rule too, so the call comes to the user or, where the runtime can
-  show no request, is refused.
+  each review and audit rule as an ask rule too, so the call comes to Seti, which asks the user or
+  lets an audited one run, or, where the runtime can show no request, is refused.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
@@ -2229,7 +2239,7 @@ interrupted only for that.
 - PERM-10: Bypass is per agent, off by default, set only by the user for 2, 8 or 24 h, and not
   offered on a runtime without a classifier. In bypass
   the classifier does not apply and a call no rule decides runs without a request; `ask` rules,
-  deny rules, guards, review rules, the repeat guard and the sandbox still hold. Merges and
+  deny rules, `audit` rules (which save what runs), guards, review rules, the repeat guard and the sandbox still hold. Merges and
   pushes to a default or protected branch inside the user's organisations, from the agent or
   the processes it starts, go through unasked (EGR-19), which the Bypass confirmation says.
   Turning it off or its expiry MUST take effect at once. Each change is audited and noted in the
@@ -2242,7 +2252,7 @@ interrupted only for that.
 - PERM-13: Approval regimes, strictest first: `user` (the user answers every call no guard or rule
   refuses), `rules` (allow rules and the built-in allows run a call, the user answers the rest),
   `classifier` (as `rules`, then a classifier runs or turns down the rest) and `bypass`
-  (PERM-10). A Codex agent is `user`, or `rules` while the user lets the rules decide for Codex; a
+  (PERM-10). An audit rule settles a call where an allow rule would: not under `user`. A Codex agent is `user`, or `rules` while the user lets the rules decide for Codex; a
   Claude agent is `classifier`, or `bypass` while its Bypass lasts. An agent that an agent starts
   MUST settle no call more loosely than its starter: a Claude agent started by a Codex agent, or
   by an agent held so, is held to a Codex agent's regime, which follows that setting, and Bypass
@@ -2252,8 +2262,8 @@ interrupted only for that.
   the EA has no regime of its own and starts agents only in a turn the user began (EA-8).
 - PERM-14: When the user lets the rules decide for a runtime with no classifier, each request of
   that runtime's agents still waiting MUST be decided again as a new call would be: one the rules
-  allow runs, one a guard or deny rule refuses is refused with the reason, and the rest keep
-  waiting. Only one answer reaches the runtime, the user's or the rules', and it is audited once.
+  allow runs, one a guard or deny rule refuses is refused with the reason, and the rest, one an audit
+  rule names included, keep waiting. Only one answer reaches the runtime, the user's or the rules', and it is audited once.
   A request whose turn has stopped is left as it is.
 
 - PERM-15: A command of any agent, on any runtime and in every mode including bypass, that
@@ -2838,6 +2848,33 @@ text/plain`), the message quoted as written and the format then; the card offers
   before: it answers a held merge, as any request, only on the user's word (PERM-17).
   Why: two gates guarded one act. In 15 days the owner approved about 490 merges by hand, most at
   a shell prompt that named only the command, while the hold names the PR, its checks and reviews.
+- PERM-38: An `audit` rule lets a call run as an allow rule would and saves it for the user to look
+  over. It allows nothing an allow rule could not: guards, the sandbox, the safety checks, plan mode,
+  review rules and the agent's regime (PERM-13) hold as they do for an allow rule. It names a call as
+  an ask rule does, by any step of a shell line, and a call it names never runs unsaved: one the audit
+  and allow rules do not cover in full, or that only the classifier could let run, asks. The record
+  MUST be written before the call runs, and a call whose record cannot be written asks, saying so. A
+  call the user already answered runs on that answer, with no record.
+  A record holds the agent and its title, the time, the tool, `summary`, `plain` (PERM-19) and `prs`
+  (PERM-16), the branch a merge goes into, the input as a request shows it, the rule, the message of
+  the transcript that holds the call and how it ended: `running`, `done`, `failed`, `stopped` (it did
+  not run) or `unknown` (Seti did not see its end). Every text is scrubbed as a request's is. A call
+  makes one record: a shell command and the writes it sends to the GitHub hold share it, and the
+  write adds what GitHub says of the PR and its branch. A write with no call of its own, from a process
+  that outlived it, makes its own record, which ends by what GitHub says of the pull request ten
+  seconds later. Each record is audited as `task.call_audited`; none is deleted, and one of a deleted
+  agent stays with its title.
+  `GET /permissions/audited` lists the records not seen, newest first, with their count; `seen=true`
+  adds the seen ones. `POST /permissions/audited/seen` marks some seen, or every one up to the newest
+  one shown, so a call saved since stays; `POST /permissions/audited/<id>/ask` turns the record's rule
+  into an ask rule in the same scope, or answers 409 when it is no audit rule any more. Both are the
+  user's: the EA and agents MUST be refused (403), as for every rule, in the route and in the function
+  that applies it. The EA reads the list through `get_security_settings` with `audited`; agents have no
+  tool for it.
+  Settings, Audit log has the list one tap away as To review, with a quiet count of the records not
+  seen. A record is not in Needs you and sends no notification, since nothing waits on the user.
+  Why: nearly every merge the user was asked about got a yes, after hours of an agent waiting, but
+  the user still wants to see each one.
 
 ### 7.5 Guards
 

@@ -142,9 +142,11 @@ export type RuleOutcome =
   | { kind: 'moves'; from: PermissionBehavior }
   | { kind: 'invalid'; reason: string }
 
-/** Only allow, ask and deny exclude each other; a review rule sits beside any of them. */
+/** The behaviors of which a scope holds one per rule; a review rule sits beside any of them. */
+export const EXCLUSIVE_BEHAVIORS = [...CLAUDE_BEHAVIORS, 'audit'] as const satisfies readonly PermissionBehavior[]
+
 export const exclusiveBehavior = (behavior: PermissionBehavior): boolean =>
-  CLAUDE_BEHAVIORS.some((each) => each === behavior)
+  EXCLUSIVE_BEHAVIORS.some((each) => each === behavior)
 
 /** The mode of the scope's rule a new rule of `behavior` would replace, if any. */
 export function replacedBehavior(

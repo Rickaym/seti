@@ -31,6 +31,7 @@ import { useRuleEffects } from './use-rule-effects'
 
 const PLACEHOLDER: Record<PermissionBehavior, string> = {
   allow: 'Bash(pnpm test:*)',
+  audit: 'GitHub(merge: acme/*)',
   ask: 'Bash(git push:*)',
   deny: 'Bash(rm:*)',
   review: 'mcp__slack__send_message',
@@ -40,10 +41,18 @@ const REVIEW_TIP =
   'Review holds each call of an MCP tool or server for you to check and edit before it runs, in Bypass too.'
 
 const PUSH_TIP =
-  "Agents ask before they push, fork, open a pull request, or comment on, review, merge or change a pull request, issue or release outside your organisations. PushTo(owner), such as PushTo(acme), lets them do it on that owner's repositories without asking. GitHub(kind), such as GitHub(comment) or GitHub(pr: acme/*), covers that kind of GitHub write from an agent or any process it starts: comment, pr, review, issue, label, rerun, workflow, release, push, write or merge. GitHub(*) covers them all except merges and destructive changes, which a rule must name."
+  "Agents ask before they push, fork, open a pull request, or comment on, review, merge or change a pull request, issue or release outside your organisations. PushTo(owner), such as PushTo(acme), lets them do it on that owner's repositories without asking. GitHub(kind), such as GitHub(comment) or GitHub(pr: acme/*), covers that kind of GitHub write from an agent or any process it starts: comment, pr, review, issue, label, rerun, workflow, release, push, write or merge. GitHub(*) covers them all except merges and destructive changes, which a rule must name. A merge rule may name the branch it goes into, such as GitHub(merge: acme/web@main)."
+
+const MERGE_TIP =
+  'GitHub(merge: acme/web@main) asks before a merge into that branch, whichever command or process sends it. Bash(gh pr merge:*) asks before every merge, whatever its branch.'
+
+const AUDIT_TIP =
+  'Audit runs what an Allow rule would and saves each call to look over in Audit log, To review. Ask and Deny rules still win: Bash(gh pr merge:*) in Ask asks before any GitHub rule is read. GitHub(merge: acme/web@main) names the branch a merge goes into; when GitHub does not say which, it asks.'
 
 const TIPS: Partial<Record<PermissionBehavior, { label: string; text: string }>> = {
   allow: { label: 'About GitHub rules', text: PUSH_TIP },
+  audit: { label: 'About audit rules', text: AUDIT_TIP },
+  ask: { label: 'About merge rules', text: MERGE_TIP },
   review: { label: 'About review rules', text: REVIEW_TIP },
 }
 

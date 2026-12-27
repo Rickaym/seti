@@ -51,7 +51,7 @@ const MAX_CANDIDATE_REPOS = 10
 /** Guessed chips per number a command names without a repository, when several repos have it. */
 const MAX_GUESSES = 3
 
-const newPr = (repo: string, number: number): RequestPr => ({
+export const newPr = (repo: string, number: number): RequestPr => ({
   url: prUrl(repo, number),
   repo,
   number,
@@ -106,6 +106,12 @@ async function resolve(task: Task, mentions: readonly PrMention[]): Promise<Reso
   const sure = [...known.values()].slice(0, MAX_PRS)
   const unsure = [...guesses.values()].filter((pr) => !known.has(pr.url.toLowerCase()))
   return { known: sure, guesses: unsure.slice(0, MAX_PRS) }
+}
+
+/** The PRs a command names with its folder read, as links without their titles; no guesses. */
+export async function namedPrs(task: Task, source: PrSource): Promise<RequestPr[]> {
+  const cwd = source.cwd === undefined ? task.cwd : source.cwd
+  return (await resolve(task, prMentions(source.command, cwd, os.homedir()))).known
 }
 
 /** The guesses whose PR exists, open or merged, at most a few for each number. */

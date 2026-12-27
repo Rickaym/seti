@@ -171,7 +171,33 @@ const readsOnly = (call: PolicyCall, ctx: PolicyContext) =>
   call.interactive !== true &&
   readOnly(call.command, ctx, call.resolved)
 
-function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyContext): Decision {
+/** An audit rule read as an allow rule, so it lets nothing through that one would not. */
+const asAllow = (prepared: Prepared): Prepared => ({ ...prepared, rule: { ...prepared.rule, behavior: 'allow' } })
+
+/** What becomes of a call an audit rule names: saved where it would run, asked where unsure. */
+function audited(rule: Prepared, base: Decision): Decision {
+  if (base.verdict === 'allow') {
+    return { ...base, verdict: 'audit', rule: rule.rule.ref }
+  }
+  if (base.verdict === 'defer') {
+    const reason = base.step === 'mode' ? REASONS.auditMore.text : base.reason
+    return { ...base, verdict: 'ask', reason, rule: rule.rule.ref }
+  }
+  return base.reason === REASONS.noRule.text ? { ...base, reason: REASONS.auditMore.text, rule: rule.rule.ref } : base
+}
+
+/**
+ * Decides a call no deny, review or ask rule holds. An audit rule names a call as a deny or ask
+ * rule does, by any part of it, so nothing it names runs unsaved.
+ */
+function afterHolds(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyContext): Decision {
+  const audits = ofBehavior(rules, 'audit').filter((rule) => firstMatch([rule], call, ctx) !== undefined)
+  const allows = ofBehavior(rules, 'allow').filter((rule) => !beyondHold(rule, call))
+  const base = afterRules(call, [...audits.map(asAllow), ...allows], ctx)
+  return audits[0] === undefined ? base : audited(audits[0], base)
+}
+
+function afterRules(call: PolicyCall, allows: readonly Prepared[], ctx: PolicyContext): Decision {
   const risk = unsafe(call, ctx)
   if (risk === 'critical') {
     return decision('ask', 'safety', REASONS.removesRoot.text)
@@ -186,11 +212,7 @@ function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyCon
   if (ctx.mode === 'plan' && call.kind === 'edit') {
     return decision('ask', 'plan', REASONS.planMode.text)
   }
-  const allow = allowRule(
-    call,
-    ofBehavior(rules, 'allow').filter((rule) => !beyondHold(rule, call)),
-    ctx,
-  )
+  const allow = allowRule(call, allows, ctx)
   if (allow !== undefined) {
     return decision('allow', 'allow-rule', 'An allow rule matches', allow)
   }
@@ -198,9 +220,9 @@ function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyCon
 }
 
 /**
- * Seti's decision on one tool call: guards, then deny, review and ask rules, then what no
- * rule may approve, then allow rules, then the mode. It never allows a call it cannot read: a
- * shell line over the size bound is asked without being read, and one it reads only in part is
+ * Seti's decision on one tool call: guards, then deny, review and ask rules, then what no rule
+ * may approve, then audit and allow rules, then the mode. It never allows a call it cannot read:
+ * a shell line over the size bound is asked without being read, and one it reads only in part is
  * asked after deny and ask rules matched what it did read.
  */
 export function decide(call: PolicyCall, ctx: PolicyContext): Decision {
@@ -239,5 +261,5 @@ function byRules(call: PolicyCall, ctx: PolicyContext): Decision {
   if (call.name === 'ExitPlanMode') {
     return decision('ask', 'plan', REASONS.plan.text)
   }
-  return afterRules(call, rules, ctx)
+  return afterHolds(call, rules, ctx)
 }

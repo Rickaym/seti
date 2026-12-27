@@ -10,6 +10,7 @@ import { noteMissedAnswers } from './question-delivery.js'
 import { expireGroup, expireCallBoundLeftovers } from './questions.js'
 import { BACKGROUND_NOTE } from './restart-resume.js'
 import { runTurn } from './runner.js'
+import { auditedCalls } from './store/audited-calls.js'
 import { permissionRequests } from './store/permissions.js'
 import { questions } from './store/questions.js'
 import { restartCuts } from './store/restart.js'
@@ -28,9 +29,10 @@ export const isLateRequest = (requestId: string) => lateRequests.has(requestId)
  * Startup keeps what agents asked the user before the restart: questions stay open and permission
  * requests stay pending, and the answer resumes the agent's session with it. Secret questions
  * expire, since their value only ever goes to the call that waited. Those of `asked`, asks a
- * separate node still waits on, stay with their call, which the node sends again. An
- * ask_question group never had a call to lose, so its answers go to the agent as they always do;
- * a settled one whose update is missing gets it now, and startup hands it over.
+ * separate node still waits on, stay with their call, which the node sends again. An ask_question
+ * group never had a call to lose, so its answers go to the agent as they always do; a settled one
+ * whose update is missing gets it now, and startup hands it over. An audited call that ran at the
+ * restart reads as one whose end Seti did not see, until its end arrives.
  */
 export async function keepLeftoverRequests(asked: ReadonlySet<string> = new Set()): Promise<void> {
   questionCalls.nodeWaits(asked)
@@ -43,6 +45,7 @@ export async function keepLeftoverRequests(asked: ReadonlySet<string> = new Set(
   for (const request of await permissionRequests.orphan([...asked])) {
     lateRequests.set(request.id, request.task_id)
   }
+  await auditedCalls.lose()
   await noteMissedAnswers()
 }
 

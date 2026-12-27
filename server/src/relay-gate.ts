@@ -21,6 +21,9 @@ const relayedCall = (server: string, tool: string, args: Record<string, unknown>
 /** A tool result that refuses the call with Seti's reason, which the agent reads. */
 export const refusal = (message: string) => ({ content: [{ type: 'text', text: message }], isError: true })
 
+const isError = (result: unknown) =>
+  typeof result === 'object' && result !== null && 'isError' in result && result.isError === true
+
 /** The call's result with Seti's note of the user's edits after it, where it has content. */
 function withContext(result: unknown, context: string | undefined): unknown {
   if (context === undefined || typeof result !== 'object' || result === null || !('content' in result)) {
@@ -33,12 +36,14 @@ function withContext(result: unknown, context: string | undefined): unknown {
 /**
  * The servers with Seti's decision taken in the relay, on the exact arguments each call runs
  * with, before the call reaches the server. For a runtime whose permission request shows only a
- * title, so the request alone could never be decided on what will run.
+ * title, so the request alone could never be decided on what will run. `ended` hears how each
+ * call that ran ended.
  */
 export function gatedServers(
   servers: readonly RelayedServer[],
   decide: RelayDecide,
   prefix = 'relay',
+  ended: (callId: string, ok: boolean) => void = () => undefined,
 ): RelayedServer[] {
   let calls = 0
   return servers.map((server) => ({
@@ -56,7 +61,16 @@ export function gatedServers(
       if (!verdict.allow) {
         return refusal(verdict.message)
       }
-      return withContext(await server.call(tool, verdict.input ?? args, signal), verdict.context)
+      const run = server.call(tool, verdict.input ?? args, signal)
+      run.then(
+        (result) => {
+          ended(call.callId, !isError(result))
+        },
+        () => {
+          ended(call.callId, false)
+        },
+      )
+      return withContext(await run, verdict.context)
     },
   }))
 }

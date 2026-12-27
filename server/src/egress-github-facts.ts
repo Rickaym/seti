@@ -1,3 +1,5 @@
+import { REQUEST_PR_STATES } from '@seti/shared'
+import { z } from 'zod'
 import { branchPath } from './egress-path.js'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
@@ -8,7 +10,7 @@ const HOUR_S = 60 * 60
 const notFound = (e: unknown) => e instanceof Error && /HTTP 404|Not Found/i.test(e.message)
 
 /** A repository's default branch as the host's gh reads it, cached an hour; null when it cannot. */
-async function defaultBranch(repo: string): Promise<string | null> {
+export async function defaultBranch(repo: string): Promise<string | null> {
   try {
     const name = await cache.remember(`gh:default:${repo.toLowerCase()}`, HOUR_S, async () =>
       (await gh(['api', `repos/${repo}`, '--jq', '.default_branch'])).trim(),
@@ -54,6 +56,9 @@ export async function repoOfId(id: string): Promise<string | null> {
   }
 }
 
+/** How long Seti waits for GitHub to say which branch a pull request merges into. */
+const PULL_WAIT_MS = 10_000
+
 /** How long Seti waits for GitHub to say whether branch rules let a merge through. */
 const BLOCKED_WAIT_MS = 10_000
 
@@ -71,6 +76,23 @@ export async function mergeBlocked(repo: string, number: number): Promise<boolea
     return !CLEAR.has((await gh(args, { timeoutMs: BLOCKED_WAIT_MS })).trim())
   } catch {
     return true
+  }
+}
+
+const PULL_JQ = '{title, state: (if .merged then "merged" else .state end), base: .base.ref}'
+
+const pullNowSchema = z.object({ title: z.string(), state: z.enum(REQUEST_PR_STATES), base: z.string().min(1) })
+
+/** A pull request as GitHub has it at this moment: its title, state and the branch it merges into. */
+export type PullNow = z.infer<typeof pullNowSchema>
+
+/** Reads a pull request from GitHub, never from a cache; null when GitHub does not say in time. */
+export async function pullNow(repo: string, number: number): Promise<PullNow | null> {
+  try {
+    const path = `repos/${repo}/pulls/${String(number)}`
+    return pullNowSchema.parse(JSON.parse(await gh(['api', path, '--jq', PULL_JQ], { timeoutMs: PULL_WAIT_MS })))
+  } catch {
+    return null
   }
 }
 

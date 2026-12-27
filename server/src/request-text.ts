@@ -1,13 +1,19 @@
 import { clip, oneLine } from '@seti/shared'
 import { messagingService } from './mcp-identity.js'
 import { messagingAdapter } from './messaging/registry.js'
+import { INPUT_CHARS } from './permission-edits.js'
 import { TOO_LONG, tooLong } from './policy/command-size.js'
-import { redactSecrets } from './scrub.js'
+import { redactSecrets, scrubValue } from './scrub.js'
 
 /** What the runtime says of why it asks: its reason, and a path outside the agent's folders. */
 interface AskOptions {
   decisionReason?: string
   blockedPath?: string
+}
+
+/** A call's input as a request shows it: secrets redacted, cut to a size the page can show. */
+export function inputText(input: Record<string, unknown>): string {
+  return clip(JSON.stringify(scrubValue(input), null, 2), INPUT_CHARS)
 }
 
 const SUMMARY_CHARS = 300

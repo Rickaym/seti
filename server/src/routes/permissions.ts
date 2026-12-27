@@ -3,6 +3,9 @@ import {
   addPermissionRulesInput,
   answerPermissionInput,
   applyStarterRulesInput,
+  auditedCallParams,
+  auditedCallsQuery,
+  auditedSeenInput,
   declineStarterRulesInput,
   permissionRequestParams,
   permissionRuleParams,
@@ -16,6 +19,7 @@ import {
   undoPermissionRulesInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { askNextTime, listAudited, markAuditedSeen } from '../audited-list.js'
 import { setBypass } from '../bypass.js'
 import { eaAnswerOnWord } from '../ea-authority.js'
 import { eaReadOnly } from '../ea-guard.js'
@@ -43,7 +47,7 @@ import { policyShadow } from '../store/policy-shadow.js'
  * The EA may list rules and requests, never change rules; it answers a request only on the user's
  * word (eaAnswerOnWord).
  */
-const userOnly = eaReadOnly('change permission rules or the request timeout')
+const userOnly = eaReadOnly('change permission rules, the request timeout or the audited list')
 
 const bypassUserOnly = eaReadOnly("turn an agent's Bypass on or off")
 
@@ -75,6 +79,11 @@ export const permissionRoutes = new Hono()
     await declineStarterRules(c.req.valid('json').server)
     return ok(c, await starterRuleSets())
   })
+  .get('/audited', valid('query', auditedCallsQuery), async (c) => ok(c, await listAudited(c.req.valid('query'))))
+  .post('/audited/seen', validJson(auditedSeenInput), async (c) => ok(c, await markAuditedSeen(c.req.valid('json'))))
+  .post('/audited/:call_id/ask', valid('param', auditedCallParams), async (c) =>
+    ok(c, await askNextTime(c.req.valid('param').call_id)),
+  )
   .get('/requests', async (c) => ok(c, await pendingRequests()))
   .get('/timeout', async (c) => ok(c, await permissionTimeout()))
   .get('/shadow', valid('query', policyShadowQuery), async (c) =>

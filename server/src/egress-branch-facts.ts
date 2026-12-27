@@ -9,10 +9,16 @@ const PLAIN_MS = 20_000
 const MAX_KNOWN = 1000
 
 /**
+ * What GitHub says a branch is: a base one itself (the default or a protected one), the head of a
+ * pull request set to auto-merge, which a push merges into another branch, or a plain one.
+ */
+type BranchIs = 'base' | 'auto' | 'plain'
+
+/**
  * What GitHub said lately of branches, by credential, repository and branch, until when. A
  * merge or destructive change the credential's write makes forgets its plain answers.
  */
-const known = new Map<string, { base: boolean; until: number }>()
+const known = new Map<string, { is: BranchIs; until: number }>()
 
 /**
  * Forgets the credential's answers that branches are plain ones, once one of its writes merged or
@@ -20,7 +26,7 @@ const known = new Map<string, { base: boolean; until: number }>()
  */
 export function forgetPlain(key: string): void {
   for (const [entry, answer] of known) {
-    if (entry.startsWith(`${key}\0`) && !answer.base) {
+    if (entry.startsWith(`${key}\0`) && answer.is === 'plain') {
       known.delete(entry)
     }
   }
@@ -100,33 +106,8 @@ async function mergesOnPush(lookup: GitHubLookup, repo: string, branch: string, 
   return own !== false || parent === null ? own : autoMerging(lookup, parent, repo, branch)
 }
 
-/**
- * Whether the branch is the default or protected, by branch protection or a ruleset that
- * gates its changes, or the head of a pull request set to auto-merge; null with no answer.
- * Rules the credential cannot read leave the default branch and the branch's protection flag.
- */
-async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean | null> {
-  const fallback = await defaultOf(lookup, repo)
-  if (fallback === null || fallback.name === branch) {
-    return fallback === null ? null : true
-  }
-  const one = await lookup.get(`/repos/${repo}/branches/${branchPath(branch)}`)
-  if (one instanceof Error || failed(one)) {
-    return null
-  }
-  if (one.status !== 404) {
-    const flag = json(one)
-    if (!isRecord(flag)) {
-      return null
-    }
-    if (flag.protected !== false) {
-      return true
-    }
-  }
-  const merging = await mergesOnPush(lookup, repo, branch, fallback.parent)
-  if (merging !== false) {
-    return merging
-  }
+/** Whether a ruleset the credential can read gates the branch's changes; null with no answer. */
+async function ruled(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean | null> {
   const rules = await lookup.get(`/repos/${repo}/rules/branches/${branchPath(branch)}`)
   if (failed(rules)) {
     return null
@@ -138,21 +119,56 @@ async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promi
   return Array.isArray(list) ? list.some((rule) => !isRecord(rule) || !UNGATED.has(String(rule.type))) : null
 }
 
-async function trusted(lookup: GitHubLookup, repo: string, branch: string, now: number): Promise<boolean> {
+/**
+ * What the branch is: a base one when it is the default or protected, by branch protection or a
+ * ruleset that gates its changes; null with no answer. Rules the credential cannot read leave the
+ * default branch and the branch's protection flag.
+ */
+async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promise<BranchIs | null> {
+  const fallback = await defaultOf(lookup, repo)
+  if (fallback === null || fallback.name === branch) {
+    return fallback === null ? null : 'base'
+  }
+  const one = await lookup.get(`/repos/${repo}/branches/${branchPath(branch)}`)
+  if (one instanceof Error || failed(one)) {
+    return null
+  }
+  if (one.status !== 404) {
+    const flag = json(one)
+    if (!isRecord(flag)) {
+      return null
+    }
+    if (flag.protected !== false) {
+      return 'base'
+    }
+  }
+  const merging = await mergesOnPush(lookup, repo, branch, fallback.parent)
+  if (merging !== false) {
+    return merging === null ? null : 'auto'
+  }
+  const gated = await ruled(lookup, repo, branch)
+  if (gated === null) {
+    return null
+  }
+  return gated ? 'base' : 'plain'
+}
+
+/** What the branch is, from a recent answer or a new one; null when GitHub gives none. */
+async function trusted(lookup: GitHubLookup, repo: string, branch: string, now: number): Promise<BranchIs | null> {
   const key = `${lookup.key}\0${repo.toLowerCase()}\0${branch}`
   const kept = known.get(key)
   if (kept !== undefined && kept.until > now) {
-    return kept.base
+    return kept.is
   }
-  const base = await baseOf(lookup, repo, branch)
-  if (base === null) {
-    return true
+  const is = await baseOf(lookup, repo, branch)
+  if (is === null) {
+    return null
   }
   if (known.size >= MAX_KNOWN) {
     known.clear()
   }
-  known.set(key, { base, until: now + (base ? BASE_MS : PLAIN_MS) })
-  return base
+  known.set(key, { is, until: now + (is === 'plain' ? PLAIN_MS : BASE_MS) })
+  return is
 }
 
 /** The repository a path names by id, as the credential reads it; null when it cannot. */
@@ -186,7 +202,10 @@ export async function withBranchFacts(
     return named
   }
   const bases = await Promise.all(
-    branches.map(async (branch) => ({ branch, base: await trusted(lookup, repo, branch, now) })),
+    branches.map(async (branch) => {
+      const is = await trusted(lookup, repo, branch, now)
+      return { branch, base: is !== 'plain', ...(is === 'base' ? { own: true } : {}) }
+    }),
   )
   return { ...named, bases }
 }

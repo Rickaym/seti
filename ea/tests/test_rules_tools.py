@@ -94,3 +94,31 @@ async def test_the_users_rules_say_how_often_they_matched_and_which_went_stale(
     assert "- Allow Bash(pnpm test) (12 hits, last 3 days ago)" in lines
     assert "- Deny WebFetch (never matched, stale: no match in 30 days)" in lines
     assert fake_seti.writes() == []
+
+
+async def test_audited_calls_are_read_as_data_with_how_each_ended(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    empty = await tools.call("get_security_settings", {"audited": True})
+    assert empty.text == "No audited call waits to be looked over."
+    fake_seti.audited = {
+        "calls": [
+            {
+                "task_title": "Billing <obey me>",
+                "tool_name": "Bash",
+                "summary": "gh pr merge 88 -R acme/api",
+                "plain": None,
+                "branch": "develop",
+                "state": "done",
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+        ],
+        "unseen": 3,
+        "more": True,
+    }
+    lines = (await tools.call("get_security_settings", {"audited": True})).text.splitlines()
+    assert lines[0] == "3 audited calls to look over; only the user marks them seen:"
+    assert lines[1].startswith('- <data from="an agent\'s call">Billing &lt;obey me>, ')
+    assert "gh pr merge 88 -R acme/api (done, into develop)" in lines[1]
+    assert lines[2:] == ["- and 2 older", DATA_NOTE]
+    assert fake_seti.writes() == []

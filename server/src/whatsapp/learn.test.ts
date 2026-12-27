@@ -3,7 +3,7 @@ import type { ChannelSecret, RuntimeEvent, WebhookChannelInfo } from '@seti/shar
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import type * as Identity from '../mcp-identity.js'
-import { inputText } from '../permission-requests.js'
+import { inputText } from '../request-text.js'
 import { permissionRequests } from '../store/permissions.js'
 import { whatsappNames } from '../store/whatsapp-names.js'
 import { api, data, quietTask } from '../threads/test-slack-kit.js'

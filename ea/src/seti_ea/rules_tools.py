@@ -6,14 +6,17 @@ from typing import Any
 
 from seti_ea.format import ago, and_list, parse_time, plural
 from seti_ea.question_tools import DATA_NOTE, data, verbatim
+from seti_ea.request_gist import plain_words
 from seti_ea.seti import SetiClient
 from seti_ea.toolkit import ToolResult, dicts, title_of
 
 RULE_CHARS = 160
+CALL_CHARS = 300
 SHOWN = 12
 STALE_DAYS = 30
 BEHAVIOR_WORDS = {
     "allow": "Allow",
+    "audit": "Audit (it runs and is saved to look over)",
     "ask": "Ask",
     "deny": "Deny",
     "review": "Review (the user sees it before it runs)",
@@ -36,6 +39,13 @@ RULES_ARGS: dict[str, dict[str, Any]] = {
     "agent": {
         "type": "string",
         "description": "With rules, this agent's own rules and its project's too, by its title.",
+    },
+    "audited": {
+        "type": "boolean",
+        "description": (
+            "Instead, the calls the user's Audit rules let run that wait to be looked over, newest "
+            "first; only the user marks them seen, in Audit log, To review."
+        ),
     },
 }
 
@@ -112,3 +122,40 @@ async def rules_text(seti: SetiClient, task: Mapping[str, Any] | None) -> ToolRe
     if task is not None and dicts(policy.get("project")):
         lines.append(DATA_NOTE)
     return ToolResult("\n".join(lines), f"Read the rules of {whose}")
+
+
+STATE_WORDS = {
+    "running": "still running",
+    "done": "done",
+    "failed": "failed",
+    "stopped": "did not run",
+    "unknown": "no result seen",
+}
+
+
+def _did(call: Mapping[str, Any]) -> str:
+    """What a call did: its plain words, else its summary or its tool."""
+    return plain_words(call) or str(call.get("summary") or call.get("tool_name") or "a call")
+
+
+def _audited(call: Mapping[str, Any], now: datetime) -> str:
+    state = STATE_WORDS.get(str(call.get("state")), "no result seen")
+    into = f", into {call.get('branch')}" if call.get("branch") else ""
+    line = f"{call.get('task_title')}, {ago(call.get('created_at'), now)}: {_did(call)} ({state}{into})"
+    return data(line, "an agent's call", CALL_CHARS)
+
+
+async def audited_text(seti: SetiClient) -> ToolResult:
+    """The calls Audit rules let run that the user has not looked over yet."""
+    found = await seti.get("/permissions/audited", {"limit": SHOWN})
+    listed: Mapping[str, Any] = found if isinstance(found, dict) else {}
+    calls = dicts(listed.get("calls"))
+    if not calls:
+        return ToolResult("No audited call waits to be looked over.", "Read the audited calls")
+    now = datetime.now(UTC)
+    unseen = max(int(listed.get("unseen") or 0), len(calls))
+    lines = [f"{plural(unseen, 'audited call')} to look over; only the user marks them seen:"]
+    lines += [f"- {_audited(call, now)}" for call in calls]
+    if unseen > len(calls):
+        lines.append(f"- and {unseen - len(calls)} older")
+    return ToolResult("\n".join([*lines, DATA_NOTE]), "Read the audited calls")

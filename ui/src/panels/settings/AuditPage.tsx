@@ -1,14 +1,17 @@
-import type { AuditActorFilter, AuditStatus } from '@seti/shared'
-import { ChevronsDown, RefreshCw } from 'lucide-react'
+import type { AuditActorFilter, AuditArea, AuditStatus } from '@seti/shared'
+import { ChevronsDown, ListChecks, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet } from '@/api'
+import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useAuditedCount } from '@/hooks/useAuditedCalls'
 import { startPolling } from '@/lib/poll-loop'
 import { navigate } from '@/lib/route'
 import { AuditFilters } from '@/panels/audit/AuditFilters'
 import { AuditTable } from '@/panels/audit/AuditTable'
 import { ChainBadge } from '@/panels/audit/ChainBadge'
+import { ToReview } from '@/panels/audit/ToReview'
 import { isArea } from '@/panels/audit/format'
 import { useAuditLog } from '@/panels/audit/useAuditLog'
 import { SettingsBody, SettingsHeader } from './layout'
@@ -36,9 +39,44 @@ function describeLog(status: AuditStatus | null): string {
   return `Who or what did what in Seti, newest first: you, agents, the EA and the server.${kept}`
 }
 
-/** The audit log; `area` comes from `#settings/audit/<area>` so a filtered view can be linked. */
-export function AuditPage({ area: routeArea }: { area: string | null }) {
-  const area = routeArea !== null && isArea(routeArea) ? routeArea : null
+/** The view of `#settings/audit/review`, which holds the calls Audit rules let run. */
+const REVIEW = 'review'
+
+const REVIEW_HINT = 'Calls your Audit rules let run, saved for you to look over'
+
+/** Opens the calls Audit rules let run, with how many wait to be looked over. */
+function ReviewToggle({ open }: { open: boolean }) {
+  const count = useAuditedCount()
+  return (
+    <ToggleButton
+      pressed={open}
+      onPressedChange={(on) => {
+        navigate('settings', on ? `audit/${REVIEW}` : 'audit')
+      }}
+      icon={ListChecks}
+      label={count === 0 ? 'To review' : `To review ${String(count)}`}
+      hint={REVIEW_HINT}
+      className="pointer-coarse:h-11 pointer-coarse:px-3"
+    />
+  )
+}
+
+/** The audit log, or the calls to look over; `view` comes from `#settings/audit/<view>`. */
+export function AuditPage({ view }: { view: string | null }) {
+  if (view === REVIEW) {
+    return (
+      <SettingsBody
+        header={<SettingsHeader title="Audit log" description={`${REVIEW_HINT}.`} actions={<ReviewToggle open />} />}
+      >
+        <ToReview />
+      </SettingsBody>
+    )
+  }
+  return <AuditLog area={view !== null && isArea(view) ? view : null} />
+}
+
+/** Every recorded event; `area` narrows it, so a filtered view can be linked. */
+function AuditLog({ area }: { area: AuditArea | null }) {
   const [actor, setActor] = useState<AuditActorFilter | null>(null)
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
@@ -79,6 +117,7 @@ export function AuditPage({ area: routeArea }: { area: string | null }) {
           description={describeLog(status)}
           actions={
             <>
+              <ReviewToggle open={false} />
               <ChainBadge status={status} />
               <Button
                 variant="outline"

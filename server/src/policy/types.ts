@@ -1,7 +1,7 @@
 /** How the agent runs: rules first, then this mode decides what no rule decided. */
 export type PolicyMode = 'ask' | 'auto' | 'bypass' | 'plan'
 
-export type RuleBehavior = 'allow' | 'ask' | 'deny' | 'review'
+export type RuleBehavior = 'allow' | 'audit' | 'ask' | 'deny' | 'review'
 
 /** What a call does, whatever the runtime names its tool. */
 export type PolicyKind =
@@ -62,8 +62,11 @@ export interface PolicyContext {
   guard?: (call: PolicyCall) => string | null
 }
 
-/** `defer` hands the call to the runtime's own classifier; a runtime without one asks. */
-export type Verdict = 'allow' | 'deny' | 'ask' | 'review' | 'defer'
+/**
+ * `defer` hands the call to the runtime's own classifier; a runtime without one asks. `audit`
+ * lets the call run once Seti saved it.
+ */
+export type Verdict = 'allow' | 'audit' | 'deny' | 'ask' | 'review' | 'defer'
 
 export type DecisionStep =
   | 'guard'

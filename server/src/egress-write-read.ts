@@ -1,5 +1,14 @@
 import type { EgressWrite, Task } from '@seti/shared'
-import { baseBranch, branchRisk, pullOfNode, repoOfId, tagReleased } from './egress-github-facts.js'
+import {
+  baseBranch,
+  branchRisk,
+  defaultBranch,
+  pullNow,
+  pullOfNode,
+  repoOfId,
+  tagReleased,
+  type PullNow,
+} from './egress-github-facts.js'
 import type { HeldWrite } from './egress-grants.js'
 import { UNNAMED_MERGE } from './egress-graphql.js'
 import { writeKinds } from './egress-kinds.js'
@@ -18,6 +27,8 @@ export interface Read {
   held: HeldWrite
   pull: { repo: string; number: number } | null
   danger: Danger | null
+  /** The default or protected branches it updates, `HEAD` for the default one. */
+  bases: readonly string[]
 }
 
 async function pullOf(write: EgressWrite): Promise<Read['pull']> {
@@ -32,22 +43,20 @@ async function pullOf(write: EgressWrite): Promise<Read['pull']> {
 }
 
 /**
- * Whether a write updates the repository's default branch or a protected one, as a push, a
+ * The branches a write updates that are the repository's default or a protected one, as a push, a
  * contents commit, a branch moved through the API or a commit through GraphQL, which merges into
  * it by another route. What GitHub told the proxy with the write's own credential decides; the
  * host's gh reads a branch the proxy said nothing of.
  */
-async function toBase(write: EgressWrite, repo: string | null): Promise<boolean> {
+async function basesOf(write: EgressWrite, repo: string | null): Promise<string[]> {
   const branches = write.refs.filter((ref) => !ref.startsWith('tag ') && !ref.startsWith('delete '))
-  if (repo === null || branches.length === 0) {
-    return false
-  }
-  if (branches.includes(DEFAULT_REF)) {
-    return true
+  if (repo === null) {
+    return []
   }
   const told = new Map((write.bases ?? []).map(({ branch, base }) => [branch, base]))
-  const bases = await Promise.all(branches.map(async (branch) => told.get(branch) ?? baseBranch(repo, branch)))
-  return bases.includes(true)
+  const isBase = async (branch: string) => branch === DEFAULT_REF || (told.get(branch) ?? baseBranch(repo, branch))
+  const bases = await Promise.all(branches.map(async (branch) => ({ branch, base: await isBase(branch) })))
+  return bases.filter(({ base }) => base).map(({ branch }) => branch)
 }
 
 /**
@@ -103,9 +112,46 @@ export async function readWrite(task: Task, write: EgressWrite): Promise<Read> {
   const owner = repo?.split('/')[0]?.toLowerCase()
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
   const danger = await dangerOf(write, repo)
-  const kinds = writeKinds({ ...write, danger }, await toBase(write, repo))
+  const bases = await basesOf(write, repo)
+  const kinds = writeKinds({ ...write, danger }, bases.length > 0)
   const held = { kinds, repo, pr: pull?.number ?? null }
-  return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger }
+  return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger, bases }
+}
+
+/** The most refs of a push the proxy reads; a push with this many may update others it did not. */
+const REFS_READ = 50
+
+/**
+ * The branch a base one names: `HEAD` is the default, and one GitHub did not vouch for is
+ * unknown.
+ */
+async function namedBase(write: EgressWrite, repo: string | null, branch: string): Promise<string | null> {
+  if (branch === DEFAULT_REF) {
+    return repo === null ? null : defaultBranch(repo)
+  }
+  return write.bases?.some((one) => one.branch === branch && one.own === true) === true ? branch : null
+}
+
+/** What a merge goes into, as GitHub says at this moment; null stands for a branch it did not say. */
+export interface MergeTargets {
+  branches: (string | null)[]
+  /** The pull request as just read, for the record of the merge. */
+  pull: PullNow | null
+}
+
+/**
+ * The branches a write merges into, which rules that name one are read against: the base of the
+ * pull request read now, never what the agent's request says, and each base branch it updates.
+ * Auto-merge names none, since its base may change before it merges.
+ */
+export async function mergeTargets(write: EgressWrite, { held, pull, bases }: Read): Promise<MergeTargets> {
+  const named = await Promise.all(bases.map(async (branch) => namedBase(write, held.repo, branch)))
+  const pushed = write.refs.length < REFS_READ ? named : [...named, null]
+  if (write.merge === null) {
+    return { branches: pushed, pull: null }
+  }
+  const now = pull === null || write.merge.auto ? null : await pullNow(pull.repo, pull.number)
+  return { branches: [now?.base ?? null, ...pushed], pull: now }
 }
 
 function whyOf(destroys: boolean, merges: boolean, outside: boolean): Why {

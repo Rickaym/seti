@@ -84,9 +84,17 @@ describe('the GitHub kind of each write, as rules name it', () => {
 
 describe('GitHub rules', () => {
   it('parse a kind and an optional repository or owner scope', () => {
-    expect(githubRule('GitHub(*)')).toEqual({ kind: '*', scope: null })
-    expect(githubRule('GitHub(pr: Acme/*)')).toEqual({ kind: 'pr', scope: 'acme/*' })
-    expect(githubRule('GitHub(comment: acme/web)')).toEqual({ kind: 'comment', scope: 'acme/web' })
+    expect(githubRule('GitHub(*)')).toEqual({ kind: '*', scope: null, branch: null })
+    expect(githubRule('GitHub(pr: Acme/*)')).toEqual({ kind: 'pr', scope: 'acme/*', branch: null })
+    expect(githubRule('GitHub(comment: acme/web)')).toEqual({ kind: 'comment', scope: 'acme/web', branch: null })
+    expect(githubRule('GitHub(merge: acme/*@release/2.x)')).toEqual({
+      kind: 'merge',
+      scope: 'acme/*',
+      branch: 'release/2.x',
+    })
+    expect(githubRule('GitHub(comment: acme/web@main)'), 'only a merge names a branch').toBeNull()
+    expect(githubRule('GitHub(merge: acme/web@)')).toBeNull()
+    expect(githubRule('GitHub(merge: @main)')).toBeNull()
     expect(githubRule('GitHub(everything)')).toBeNull()
     expect(githubRule('Bash(gh pr merge:*)')).toBeNull()
   })
@@ -117,6 +125,9 @@ describe('GitHub rules', () => {
   it('read in words, saying what GitHub(*) leaves out', () => {
     expect(githubRuleWords('allow', 'GitHub(comment: acme/web)')).toBe('Always allow comments on acme/web')
     expect(githubRuleWords('ask', 'GitHub(merge)')).toBe('Always ask before merges on every repository')
+    expect(githubRuleWords('audit', 'GitHub(merge: acme/web@main)')).toBe(
+      'Always run and save merges into main on acme/web',
+    )
     expect(githubRuleWords('allow', 'GitHub(*)')).toBe(
       'Always allow GitHub writes on every repository, except merges and destructive changes',
     )

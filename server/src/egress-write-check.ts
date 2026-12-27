@@ -3,22 +3,25 @@ import {
   EGRESS_HOLD_MINUTES,
   GITHUB_KINDS,
   githubRuleText,
+  REQUEST_REASONS,
   type EgressWrite,
   type EgressWriteAnswer,
   type Task,
 } from '@seti/shared'
 import { audit } from './audit.js'
+import { endLater, joinAudited, saveAudited } from './audited-calls.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
 import { dangerHeadline, dangerPlain } from './egress-danger-words.js'
 import { mergeBlocked } from './egress-github-facts.js'
 import { coveringCall, type HeldWrite } from './egress-grants.js'
-import { githubVerdict } from './egress-rules-check.js'
-import { byRepoName, readWrite, type Read, type Why } from './egress-write-read.js'
+import { githubVerdict, type RuleVerdict } from './egress-rules-check.js'
+import { byRepoName, mergeTargets, readWrite, type MergeTargets, type Read, type Why } from './egress-write-read.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
 import { shellQuoted } from './policy/command-argv.js'
+import { newPr } from './request-prs.js'
 import { countRuleHits } from './rule-hits.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
@@ -113,7 +116,7 @@ const ownPr = (task: Task, { repo, number }: Pull) =>
 
 /** Why the request asks: the rule or reason, whose PR a merge is, and which process sent it. */
 function reasonOf(task: Task, read: Read, held: string | null, from: string): string {
-  const why = held === null ? REASONS[read.why] : `Your Ask rule holds this: ${held}`
+  const why = held ?? REASONS[read.why]
   if (read.pull === null) {
     return `${why}. ${from}`
   }
@@ -163,6 +166,13 @@ async function wordsOf(task: Task, write: EgressWrite, read: Read, from: string)
     : { shell: { command: await mergeCommand(task, write, { ...read, pull: read.pull }), pins: true } }
 }
 
+/** The request as its card and record show it. */
+const requestInput = (write: EgressWrite, read: Read) => ({
+  request: `${write.method} ${write.host}${write.path}`,
+  repository: read.held.repo,
+  refs: write.refs,
+})
+
 /** Asks the user and waits for the answer, while the proxy holds the request open. */
 async function askUser(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
   await auditHeld(task, write, read, false)
@@ -175,7 +185,7 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
     task.id,
     {
       tool: 'GitHub',
-      input: { request: `${write.method} ${write.host}${write.path}`, repository: read.held.repo, refs: write.refs },
+      input: requestInput(write, read),
       reason: reasonOf(task, read, held, from),
       suggestions: alwaysRules(read, held),
       ...words,
@@ -221,8 +231,9 @@ async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string
 
 /**
  * Decides a credentialed GitHub write an agent's proxy read, whichever process sent it, by the
- * user's `GitHub(...)` rules first (Deny over Ask over Allow), then the agent's own command, a
- * `PushTo` rule or Bypass. Anything else asks, holding the write open until the user answers.
+ * user's `GitHub(...)` rules first (Deny over Ask over Audit over Allow), then the agent's own
+ * command, a `PushTo` rule or Bypass. Anything else asks, holding the write open until the user
+ * answers.
  */
 export async function decideEgressWrite(taskId: string, sent: EgressWrite): Promise<EgressWriteAnswer> {
   const task = await tasks.get(taskId)
@@ -231,16 +242,100 @@ export async function decideEgressWrite(taskId: string, sent: EgressWrite): Prom
   }
   const write = await byRepoName(sent)
   const read = await readWrite(task, write)
-  const verdict = await githubVerdict(task.id, read.held.kinds, read.held.repo)
+  const targets = once(async () => mergeTargets(write, read))
+  const { kinds, repo } = read.held
+  const verdict = await githubVerdict(task.id, { kinds, repo, targets: async () => (await targets()).branches })
   if (verdict?.behavior === 'deny') {
     return deniedAnswer(write, `Your Deny rule ${verdict.rule} refuses it.`)
   }
-  if (verdict?.behavior === 'ask') {
+  if (verdict?.behavior === 'ask' || verdict?.behavior === 'unread') {
     const answered = coveringCall(task.id, read.held, 'answered') !== null
-    return answered ? ALLOW : holdOpen(task, write, read, verdict.rule)
+    return answered ? ALLOW : holdOpen(task, write, read, HELD_BY[verdict.behavior](verdict.rule))
+  }
+  if (verdict?.behavior === 'audit') {
+    return letAudited(task, write, { read, verdict, targets })
   }
   if (verdict?.behavior === 'allow' || (await letThrough(task, read))) {
     return ALLOW
   }
   return holdOpen(task, write, read, null)
+}
+
+/** Why a rule of the user's holds a write, which offers no Always. */
+const HELD_BY = {
+  ask: (rule: string) => `Your Ask rule holds this: ${rule}`,
+  unread: (rule: string) => `Your rule ${rule} names a branch, and GitHub did not say which one this merges into`,
+}
+
+/** The work, done at most once however often it is asked for. */
+function once<T>(work: () => Promise<T>): () => Promise<T> {
+  let done: Promise<T> | undefined
+  return async () => {
+    done ??= work()
+    return done
+  }
+}
+
+/** What an Audit rule names of a write, and what GitHub said of the merge's branches. */
+interface Audited {
+  read: Read
+  verdict: Extract<RuleVerdict, { behavior: 'audit' }>
+  targets: () => Promise<MergeTargets>
+}
+
+/**
+ * Lets a write an Audit rule names through once it is saved: by the rules when they cover all of
+ * it, else where the agent's own command or Bypass would. The user's answer to its command stands
+ * for it, unsaved, since they saw it. A write Seti cannot save asks.
+ */
+async function letAudited(task: Task, write: EgressWrite, audited: Audited): Promise<EgressWriteAnswer> {
+  const { read, verdict } = audited
+  if (coveringCall(task.id, read.held, 'answered') !== null) {
+    return ALLOW
+  }
+  if (!verdict.covers && !(await letThrough(task, read))) {
+    return holdOpen(task, write, read, REQUEST_REASONS.auditMore.text)
+  }
+  const saved = await saveWrite(task, write, audited)
+  return saved ? ALLOW : holdOpen(task, write, read, REQUEST_REASONS.auditUnsaved.text)
+}
+
+/** The write as its record shows it, a merge with its PR and the branch GitHub said it goes into. */
+async function recordWords(write: EgressWrite, { read, targets }: Audited) {
+  const { pull } = read
+  const target = await targets()
+  const branches = target.branches.filter((branch) => branch !== null)
+  const danger = read.danger === null ? null : dangerHeadline(read.danger, read.held.repo, write.method)
+  const merges = pull === null ? null : `Merge ${pull.repo}#${String(pull.number)}`
+  const summary = danger ?? merges ?? writeHeadline(write)
+  const plain = writePlain(write, '')
+  const said = target.pull === null ? {} : { title: target.pull.title, state: target.pull.state }
+  return {
+    summary,
+    plain: { ...plain, actions: [{ text: summary, title: target.pull?.title ?? null, quoted: false }] },
+    prs: pull === null ? [] : [{ ...newPr(pull.repo, pull.number), ...said }],
+    branch: read.held.kinds.includes('merge') && branches.length > 0 ? branches.join(', ') : null,
+  }
+}
+
+/** Saves the write before it goes on, in the record of the call that makes it when that has one. */
+async function saveWrite(task: Task, write: EgressWrite, audited: Audited): Promise<boolean> {
+  const { read, verdict } = audited
+  const words = await recordWords(write, audited)
+  const callId = coveringCall(task.id, read.held, 'any')
+  if (callId !== null && (await joinAudited(task.id, callId, words))) {
+    return true
+  }
+  const command = callId === null ? null : openCommand(task.id, callId)
+  const id = await saveAudited(task, {
+    tool: 'GitHub',
+    callId,
+    input: { ...requestInput(write, read), ...(command === null ? {} : { command }) },
+    rule: verdict.by,
+    words,
+  })
+  if (id !== null && callId === null) {
+    endLater(id)
+  }
+  return id !== null
 }

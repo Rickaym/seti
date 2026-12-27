@@ -365,7 +365,10 @@ from that view without touching the disk.
   allow rules, so the classifier also reviews a sandboxed agent's shell commands. Where auto mode
   is unavailable Claude Code starts in `default` mode and every call no rule allows becomes a
   request. Bypass is Claude Code's `bypassPermissions` mode, which still applies ask rules and deny
-  rules. The repeat guard and review rules are `PreToolUse` hooks, so they hold in Bypass. Seti's
+  rules. The repeat guard and review rules are `PreToolUse` hooks, so they hold in Bypass. Audit rules
+  reach Claude Code as ask rules, so it hands each call one names to Seti, where `audit-rule.ts`
+  decides it with the evaluator and `audited-calls.ts` saves it before it runs (PERM-38); other
+  runtimes' calls and the write hold save theirs through the same function. Seti's
   own evaluator (`policy/`) decides each call beside Claude Code in shadow and changes no outcome:
   its hook answers at once and decides on a later turn of the event loop. `shadow-hooks.ts` reports
   each comparison to the control plane as a `policy.compared` journal entry, which `policy_shadow`

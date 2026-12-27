@@ -78,9 +78,16 @@ const sandbox = settingsSection({
 })
 
 const rules = documented(
-  { allow: z.array(z.string()), ask: z.array(z.string()), deny: z.array(z.string()), review: z.array(z.string()) },
+  {
+    allow: z.array(z.string()),
+    audit: z.array(z.string()),
+    ask: z.array(z.string()),
+    deny: z.array(z.string()),
+    review: z.array(z.string()),
+  },
   {
     allow: 'Calls that run without asking',
+    audit: 'Calls that run without asking and are saved for you to look over',
     ask: 'Calls that always ask you',
     deny: 'Calls that are refused',
     review: 'Tool-server calls held for your review, even in bypass',

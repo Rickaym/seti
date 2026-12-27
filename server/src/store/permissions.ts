@@ -1,6 +1,6 @@
 import {
-  CLAUDE_BEHAVIORS,
   DEFAULT_PERMISSION_TIMEOUT_MINUTES,
+  EXCLUSIVE_BEHAVIORS,
   exclusiveBehavior,
   PERMISSION_TIMEOUT_MINUTES,
   type PermissionBehavior,
@@ -66,7 +66,7 @@ function readStrings(text: string): string[] {
   }
 }
 
-function readPrs(text: string): RequestPr[] {
+export function readPrs(text: string): RequestPr[] {
   try {
     const parsed = requestPrsSchema.safeParse(JSON.parse(text))
     return parsed.success ? parsed.data : []
@@ -75,7 +75,7 @@ function readPrs(text: string): RequestPr[] {
   }
 }
 
-function readPlain(text: string | null): RequestPlain | null {
+export function readPlain(text: string | null): RequestPlain | null {
   try {
     const parsed = requestPlainSchema.safeParse(text === null ? null : JSON.parse(text))
     return parsed.success ? parsed.data : null
@@ -106,12 +106,12 @@ async function keptRule(tx: Db, taskId: string | null, behavior: PermissionBehav
   return kept
 }
 
-/** Puts one rule in `behavior`, moving it from another of allow, ask and deny. */
+/** Puts one rule in `behavior`, moving it from another of allow, audit, ask and deny. */
 async function putRule(tx: Db, taskId: string | null, behavior: PermissionBehavior, rule: string): Promise<AddedRules> {
   const replaced = exclusiveBehavior(behavior)
     ? await tx<PermissionRule[]>`DELETE FROM permission_rule
         WHERE COALESCE(task_id, '') = ${taskId ?? ''} AND rule = ${rule}
-          AND behavior <> ${behavior} AND behavior = ANY(${[...CLAUDE_BEHAVIORS]}) RETURNING *`
+          AND behavior <> ${behavior} AND behavior = ANY(${[...EXCLUSIVE_BEHAVIORS]}) RETURNING *`
     : []
   const [added] = await tx<PermissionRule[]>`INSERT INTO permission_rule (task_id, behavior, rule, created_at)
     VALUES (${taskId}, ${behavior}, ${rule}, ${now()}) ON CONFLICT DO NOTHING RETURNING *`
@@ -166,7 +166,7 @@ export const permissionRules = {
   },
   /**
    * Adds rules of one behavior in one transaction, all or none. A rule the scope holds in another
-   * of allow, ask and deny moves to this behavior; one already there is returned as it is.
+   * of allow, audit, ask and deny moves to this behavior; one already there is returned as it is.
    */
   addMany: async (taskId: string | null, behavior: PermissionBehavior, rules: readonly string[]): Promise<AddedRules> =>
     transaction(async (tx) =>

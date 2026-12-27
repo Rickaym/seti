@@ -9,6 +9,8 @@ export interface OpenToolCall {
   /** It waits on a subagent rather than running anything itself. */
   waits: boolean
   since: number
+  /** The stored message that holds it, once it is stored. */
+  row?: number
 }
 
 const COMMAND_MAX = 200
@@ -77,6 +79,22 @@ export function openToolCalls(): { taskId: string; call: OpenToolCall }[] {
     [...calls.values()].filter((call) => !call.waits).map((call) => ({ taskId, call })),
   )
 }
+
+/** Notes the stored message that holds the calls its events started. */
+export function noteCallRow(taskId: string, events: readonly RuntimeEvent[], row: number): void {
+  for (const event of events) {
+    const call = event.type === 'tool.started' ? open.get(taskId)?.get(event.call.callId) : undefined
+    if (call !== undefined) {
+      call.row = row
+    }
+  }
+}
+
+/** The stored message that holds an open call; null while it is not stored. */
+export const callRow = (taskId: string, callId: string): number | null => open.get(taskId)?.get(callId)?.row ?? null
+
+/** The ids of the calls the agent and its subagents started and have no result for yet. */
+export const openCallIds = (taskId: string): string[] => [...(open.get(taskId)?.keys() ?? [])]
 
 /** The shell command of a call the agent started and has no result for yet, else null. */
 export const openCommand = (taskId: string, toolUseId: string): string | null =>

@@ -71,7 +71,14 @@ export const egressWrite = z.object({
    * proxy with the write's own credential; true where it could not tell.
    */
   bases: z
-    .array(z.object({ branch: z.string().max(300), base: z.boolean() }))
+    .array(
+      z.object({
+        branch: z.string().max(300),
+        base: z.boolean(),
+        /** GitHub said the branch itself is a base one, not the head of a PR set to auto-merge. */
+        own: z.boolean().optional(),
+      }),
+    )
     .max(50)
     .optional(),
   /**
