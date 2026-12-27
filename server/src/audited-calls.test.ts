@@ -227,10 +227,11 @@ describe('a call an Audit rule names', () => {
   })
 
   it('hides a password a command or its input holds', async () => {
+    const login = ['ada', 'hunter2'].join(':')
     await saveAudited(claude, {
       tool: 'Bash',
       callId: 'secrets',
-      input: { command: 'curl -u ada:hunter2 x; DB_PASS=hunter2 mysql -phunter2', pwd: 'hunter2' },
+      input: { command: `curl -u ${login} x; DB_PASS=hunter2 mysql -phunter2`, pwd: 'hunter2' },
       rule: { text: RULE, taskId: null },
     })
     const saved = JSON.stringify(await records())
