@@ -2,8 +2,8 @@ import { anyPlace, everyPlace, insideAny, pathMatches, resolvePath } from './pat
 import { commandMatches } from './patterns.js'
 import type { Prepared } from './rule-match.js'
 import { isProtected } from './safety.js'
-import { commandShape, denyForms, type CommandShape } from './shell-forms.js'
-import { splitShell } from './shell-split.js'
+import { commandShape, dataShape, denyForms, type CommandShape } from './shell-forms.js'
+import { splitShell, type ShellSplit } from './shell-split.js'
 import type { PolicyContext, Resolved } from './types.js'
 
 const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'sed'])
@@ -25,6 +25,10 @@ function fileAccess(shape: CommandShape): { reads: string[]; writes: string[] } 
   }
 }
 
+/** Every command of a line as rules see it, what is surely data read as text. */
+const allShapes = ({ all, data }: Readonly<ShellSplit>): CommandShape[] =>
+  all.map((command) => (data.has(command) ? dataShape(command) : commandShape(command)))
+
 /** The first deny or ask rule a command matches anywhere in it, by its text or the files it names. */
 export function shellMatch(
   command: string,
@@ -32,9 +36,9 @@ export function shellMatch(
   ctx: PolicyContext,
   resolved?: Resolved,
 ): Prepared | undefined {
-  const parts = splitShell(command).all
-  const forms = parts.flatMap(denyForms)
-  const access = parts.map(commandShape).map(fileAccess)
+  const split = splitShell(command)
+  const forms = split.all.flatMap(denyForms)
+  const access = allShapes(split).map(fileAccess)
   const touches = (pattern: string, paths: string[], { rule }: Prepared) => {
     const scope = { anchor: rule.anchor, cwd: ctx.cwd, home: ctx.home }
     const matches = (place: string) => pathMatches(pattern, place, rule.behavior, scope)
@@ -137,7 +141,7 @@ export function shellAllow(
 ): Prepared | undefined {
   const split = splitShell(command)
   const whole = rules.find(({ target }) => target.type === 'tool' && target.name === 'Bash')
-  const shapes = (split.plain ? split.top : split.all).map(commandShape)
+  const shapes = split.plain ? split.top.map(commandShape) : allShapes(split)
   if ((whole === undefined && !split.plain) || !filesAllowed(shapes, rules, ctx, resolved) || cdThenGit(shapes, ctx)) {
     return undefined
   }

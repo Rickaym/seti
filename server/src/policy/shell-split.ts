@@ -1,5 +1,6 @@
 import { spend } from './budget.js'
 import { tooLong } from './command-size.js'
+import { isArithmetic, withoutData } from './shell-data.js'
 import { rawWords } from './shell-forms.js'
 import { heredocAt, heredocBody, runsInput, type Heredoc } from './shell-heredoc.js'
 
@@ -13,6 +14,8 @@ export interface ShellSplit {
   plain: boolean
   /** Scripts nest deeper than Seti reads, so `all` may miss commands and the line is not read. */
   deep: boolean
+  /** Those of `all` that are surely data, not commands: in a heredoc's body or in arithmetic. */
+  data: ReadonlySet<string>
 }
 
 /** Claude Code prompts for longer commands whatever the rules say. */
@@ -27,15 +30,27 @@ interface Scan {
   inner: string[]
   /** The index of the part each inner script sits in. */
   innerAt: number[]
+  /** The indexes of the inner scripts that are arithmetic. */
+  arithmetic: Set<number>
   complete: boolean
   nested: boolean
 }
 
-const OPERATORS = ['&&', '||', '|&', ';;', '|', ';', '\n']
+const OPERATORS = ['&&', '||', '|&', ';;', '|', ';', '\n', '&']
+/** Redirections whose `&` or `|` joins no commands. */
+const REDIRECTS = ['>|', '>&', '<&', '&>']
 
 /** Reads one shell line, tracking quotes and brackets, without running anything. */
 class Scanner {
-  readonly scan: Scan = { parts: [], ops: [], inner: [], innerAt: [], complete: true, nested: false }
+  readonly scan: Scan = {
+    parts: [],
+    ops: [],
+    inner: [],
+    innerAt: [],
+    arithmetic: new Set(),
+    complete: true,
+    nested: false,
+  }
   private quote: string | null = null
   /** Open brackets: where each opened, and the quote it opened inside, which its close restores. */
   private readonly opens: { at: number; quote: string | null }[] = []
@@ -86,6 +101,9 @@ class Scanner {
   /** Encloses a bracket's text unless another bracket holds it, which reads it at the next level. */
   private encloseOuter(from: number, to: number): void {
     if (this.opens.length === 0 && this.tick === -1) {
+      if (isArithmetic(this.line, from, to)) {
+        this.scan.arithmetic.add(this.scan.inner.length)
+      }
       this.enclose(this.line.slice(from, to))
     }
   }
@@ -225,10 +243,14 @@ class Scanner {
       }
       return i + 2
     }
+    const redirect = REDIRECTS.find((candidate) => this.line.startsWith(candidate, i))
+    if (redirect !== undefined) {
+      return redirect === '&>' ? i + 1 : i + 2
+    }
     if (this.opens.length > 0 || this.tick !== -1) {
       return null
     }
-    const op = OPERATORS.find((candidate) => this.line.startsWith(candidate, i)) ?? this.background(i)
+    const op = OPERATORS.find((candidate) => this.line.startsWith(candidate, i))
     if (op === undefined) {
       return null
     }
@@ -236,13 +258,6 @@ class Scanner {
     this.start = i + op.length
     this.dangling = ['&&', '||', '|', '|&'].includes(op)
     return i + op.length
-  }
-
-  /** A lone `&` ends a command; `&>`, `>&` and `<&` are redirections. */
-  private background(i: number): string | undefined {
-    const before = this.line[i - 1] ?? ''
-    const after = this.line[i + 1] ?? ''
-    return this.line[i] === '&' && after !== '>' && before !== '>' && before !== '<' ? '&' : undefined
   }
 }
 
@@ -303,14 +318,18 @@ interface Reach {
   deep: boolean
 }
 
-function everything(line: string, depth: number, docsAsData = false): Reach {
-  const scan = new Scanner(line, docsAsData).run()
+/** How a line reads: heredoc bodies as commands or as data, or its arithmetic as no command. */
+type Reading = 'commands' | 'docsAsData' | 'noArithmetic'
+
+function everything(line: string, depth: number, reading: Reading = 'commands'): Reach {
+  const scan = new Scanner(line, reading === 'docsAsData').run()
   const own = scan.parts.map(bare).filter((part) => part !== '')
-  const inner = [...scan.inner, ...own.flatMap(scripts)]
+  const nested = scan.inner.filter((_, at) => reading !== 'noArithmetic' || !scan.arithmetic.has(at))
+  const inner = [...nested, ...own.flatMap(scripts)]
   if (depth >= NESTING) {
     return { commands: own, deep: inner.length > 0 }
   }
-  const deeper = inner.map((one) => everything(one, depth + 1, docsAsData))
+  const deeper = inner.map((one) => everything(one, depth + 1, reading))
   return { commands: [...own, ...deeper.flatMap((reach) => reach.commands)], deep: deeper.some((reach) => reach.deep) }
 }
 
@@ -352,7 +371,7 @@ export function shellParts(line: string): { text: string; after: string }[] {
 }
 
 /** Every command a line runs, nested ones included, with heredoc bodies read as data. */
-export const shellCommands = (line: string): string[] => [...new Set(everything(line, 0, true).commands)]
+export const shellCommands = (line: string): string[] => [...new Set(everything(line, 0, 'docsAsData').commands)]
 
 /** The last line split, since one decision splits the same line at each of its steps. */
 let last: { line: string; split: Readonly<ShellSplit> } | null = null
@@ -375,5 +394,15 @@ function cut(line: string): ShellSplit {
     top.length > 0 &&
     line.length <= MAX_CHARS &&
     !top.some((part) => CONTROL.test(`${part} `))
-  return { top, all: [...new Set(reach.commands)], plain, deep: reach.deep }
+  const all = [...new Set(reach.commands)]
+  return { top, all, plain, deep: reach.deep, data: plain ? new Set() : dataOf(line, all) }
+}
+
+/** Which of a line's commands no shell runs, wherever they stand in it. */
+function dataOf(line: string, all: readonly string[]): ReadonlySet<string> {
+  if (!/<<|\(\(/.test(line)) {
+    return new Set()
+  }
+  const run = new Set(everything(withoutData(line), 0, 'noArithmetic').commands)
+  return new Set(all.filter((command) => !run.has(command)))
 }

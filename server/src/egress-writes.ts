@@ -1,4 +1,4 @@
-import { isGitHubOwner, isRecord, type EgressWrite } from '@seti/shared'
+import { EGRESS_REFS_MAX, isGitHubOwner, isRecord, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
 import { commitWords, parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
 import { decodedRoute, refOf, routePath, sentPath } from './egress-path.js'
@@ -259,10 +259,27 @@ function restMethod(body: Buffer): 'merge' | 'squash' | 'rebase' {
   return typeof method === 'string' && MERGE_METHODS.has(method) ? (method as 'merge' | 'squash' | 'rebase') : 'merge'
 }
 
-/** A push with the refs it updates; one whose refs Seti cannot read may move any branch. */
+/** A push of more refs than a write lists: a merge, with its deletes listed first to be checked. */
+function withManyRefs(write: EgressWrite, refs: readonly string[]): EgressWrite {
+  const deletes = refs.filter((ref) => ref.startsWith('delete '))
+  const others = refs.filter((ref) => !ref.startsWith('delete '))
+  const listed = [...deletes, ...others].slice(0, EGRESS_REFS_MAX)
+  const many = { ...write, refs: listed, merge: UNNAMED_MERGE }
+  if (deletes.length <= EGRESS_REFS_MAX) {
+    return many
+  }
+  const kind = deletes.every((ref) => ref.startsWith('delete tag ')) ? 'tag_delete' : 'branch_delete'
+  const detail = `one of more than ${String(EGRESS_REFS_MAX)} deletes, too many for Seti to check`
+  return { ...many, danger: { kind, target: null, detail } }
+}
+
+/** A push with the refs it updates; one whose refs Seti cannot read or list may move any branch. */
 function withRefs(write: EgressWrite, body: Buffer | null): EgressWrite {
   const refs = body === null ? null : pushedRefs(body)
-  return refs === null ? { ...write, merge: UNNAMED_MERGE } : { ...write, refs: refs.slice(0, 50) }
+  if (refs === null) {
+    return { ...write, merge: UNNAMED_MERGE }
+  }
+  return refs.length > EGRESS_REFS_MAX ? withManyRefs(write, refs) : { ...write, refs }
 }
 
 /**

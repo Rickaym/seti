@@ -16,7 +16,7 @@ type Say = (danger: Danger, repo: string, method: string) => string
 const SAY: Readonly<Record<Danger['kind'], Say>> = {
   repo_delete: (_d, repo) => `Delete the repository ${repo}`,
   branch_delete: (d, repo) => `Delete ${named(d, 'branch')} on ${repo}${after(d.detail, ', ')}`,
-  tag_delete: (d, repo) => `Delete ${named(d, 'tag')} on ${repo}, which a release uses`,
+  tag_delete: (d, repo) => `Delete ${named(d, 'tag')} on ${repo}, ${d.detail ?? 'which a release uses'}`,
   protection: (d, repo) => `Change branch protection${after(d.target, ' of ')} on ${repo}`,
   visibility: (d, repo) => (d.detail === null ? `Change the visibility of ${repo}` : `Make ${repo} ${d.detail}`),
   access: (d, repo, method) =>

@@ -1,4 +1,4 @@
-import type { EgressWrite, RequestPlain } from '@seti/shared'
+import { EGRESS_REFS_MAX, type EgressWrite, type RequestPlain } from '@seti/shared'
 import { refOf } from './egress-path.js'
 import { repoTail } from './egress-repo-path.js'
 import { DEFAULT_REF } from './egress-writes.js'
@@ -78,6 +78,9 @@ function apiHeadline(write: EgressWrite, repo: string): string {
 
 function pushHeadline(refs: readonly string[], repo: string, unread: boolean): string {
   const [only] = refs
+  if (unread && refs.length > 0) {
+    return `Push more than ${String(EGRESS_REFS_MAX)} branches and tags to ${repo}`
+  }
   if (refs.length > 1) {
     return `Push ${String(refs.length)} branches and tags to ${repo}`
   }

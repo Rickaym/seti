@@ -46,6 +46,32 @@ def test_a_push_names_the_branch_and_repo_in_words_and_asks_a_plain_yes() -> Non
     assert said(unnamed)[0].endswith("Shall I read it, or allow it?")
 
 
+def test_a_push_of_more_than_one_branch_names_each_and_never_takes_a_plain_yes() -> None:
+    reason = "Push to acme/dashboard, outside your organisations"
+    for command, words in {
+        "git push origin feat :main": "push the feat branch and delete the main branch on the dashboard repo",
+        "git push origin feat main": "push the feat and main branches to the dashboard repo",
+        "git push origin a b c d e": "push the a, b, c and 2 more branches to the dashboard repo",
+        "git push origin --delete a b": "delete the a and b branches on the dashboard repo",
+        "git push origin feat +main": "force-push the feat and main branches to the dashboard repo",
+        "git push -uf origin feat": "force-push the feat branch to the dashboard repo",
+        "git push -o ci.skip origin feat": "push the feat branch to the dashboard repo",
+        "git push origin feat --tags": "push the feat branch to the dashboard repo",
+        "git push --prune origin feat": "push the feat branch to the dashboard repo",
+        "git push --mirror origin feat": "push the feat branch to the dashboard repo",
+        "git push origin 'feat/*'": "push the feat branch to the dashboard repo",
+        "git push origin HEAD": "push the HEAD branch to the dashboard repo",
+        "git push $REMOTE feat": "push the feat branch to the dashboard repo",
+        "git push origin {feat,:main}": "push the main branch to the dashboard repo",
+        "git push origin tag v1": "push the tag and v1 branches to the dashboard repo",
+    }.items():
+        assert said(call("Bash", {"command": command}, reason=reason)) == [
+            f"Atlas wants to {words}. Shall I read it, or allow it?"
+        ], command
+    upstream = call("Bash", {"command": "git push -u origin feat"}, reason=reason)
+    assert said(upstream)[0].endswith("push the feat branch to the dashboard repo. Shall I allow it?")
+
+
 def test_a_slack_send_names_the_place_and_offers_to_read_it_first() -> None:
     send = call(
         "mcp__slack__slack_send_message",

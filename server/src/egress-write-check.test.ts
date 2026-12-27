@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sql, tasks } from './db.js'
 import { grantCall } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
+import { settleWithBody } from './egress-writes.js'
 import { answerPermission } from './permission-rules.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
 
@@ -205,6 +206,37 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     expect((await opened()).plain?.actions[0]?.text).toBe('Delete tag v1 on my-org/app, which a release uses')
     await answerPermission(task, (await opened()).id, { decision: 'deny' })
     await released
+  })
+
+  it('asks in Bypass about a dangerous delete past the 50th ref, and about more deletes than it can check', async () => {
+    await sql`UPDATE task SET bypass_until = now() + interval '1 hour' WHERE id = ${ID}`
+    const pack = (refs: string[]) => {
+      const lines = refs.map((ref) => {
+        const to = ref.startsWith('delete ') ? '0' : 'b'
+        const line = `${'a'.repeat(40)} ${to.repeat(40)} refs/heads/${ref.replace('delete ', '')}\n`
+        return `${(line.length + 4).toString(16).padStart(4, '0')}${line}`
+      })
+      return Buffer.from(`${lines.join('')}0000`)
+    }
+    const sent = (refs: string[]) => settleWithBody(push('my-org/app', []), 'pack', pack(refs)) ?? push('my-org/app')
+    const plain = Array.from({ length: 50 }, (_, i) => `feat/${String(i)}`)
+    expect(await decideEgressWrite(ID, sent([...plain, 'feat/50']))).toEqual({ allow: true })
+    for (const [refs, first] of [
+      [[...plain, 'delete shared'], 'Delete branch shared on my-org/app, with an open PR by dana'],
+      [
+        [...plain, 'main'].map((ref) => `delete ${ref}`),
+        'Delete a branch on my-org/app, one of more than 50 deletes, too many for Seti to check',
+      ],
+    ] as const) {
+      const answer = decideEgressWrite(ID, sent([...refs]))
+      const request = await opened()
+      expect(request.plain?.actions.map(({ text }) => text)).toEqual([
+        first,
+        'Push more than 50 branches and tags to my-org/app',
+      ])
+      await answerPermission(task, request.id, { decision: 'deny' })
+      await expect(answer).resolves.toMatchObject({ allow: false, status: 403 })
+    }
   })
 
   it('asks about a merge once: an Ask rule yields to the answer the user gave the command, not to a standing rule', async () => {

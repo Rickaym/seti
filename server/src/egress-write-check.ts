@@ -156,7 +156,8 @@ async function wordsOf(task: Task, write: EgressWrite, read: Read, from: string)
   if (read.danger !== null) {
     const plain = dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from)
     const all = { text: writeHeadline(write), title: null, quoted: false }
-    return { plain: write.mutations.length > 1 ? { ...plain, actions: [...plain.actions, all] } : plain }
+    const more = write.mutations.length > 1 || (write.kind === 'push' && write.merge !== null)
+    return { plain: more ? { ...plain, actions: [...plain.actions, all] } : plain }
   }
   return read.pull === null
     ? { plain: writePlain(write, from) }

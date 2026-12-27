@@ -1970,7 +1970,8 @@ interrupted only for that.
   read by the same rules as `/repos/<owner>/<repo>/...`, under the name GitHub gives that id; one
   Seti cannot name asks as a merge. A GraphQL write or a push whose body the proxy does not read in
   full (larger than 1 MiB, compressed, or a push whose refs do not parse) asks as a merge that names
-  no pull request. The proxy reads the refs a push updates from the head of its body, a REST merge's
+  no pull request. So does a push of more than 50 refs, whose card says so: its deletes are listed
+  and checked first, and one with more than 50 deletes asks as a destructive change. The proxy reads the refs a push updates from the head of its body, a REST merge's
   method, a repository or release change and a contents commit's branch from its body, and a GraphQL
   request by parsing its documents as GitHub does: the root fields of each mutation, through
   fragments and inline fragments and by field name, never an alias or a fragment's name, with each
@@ -2190,7 +2191,8 @@ interrupted only for that.
   the home, all of which run code outside the sandbox; a shell command that writes them is decided
   as any other, and the startup files of the agent's own checkouts are ordinary files. Rules and
   these built-ins match a call by what it does, so a shell command, an edit or a read of any runtime
-  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
+  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool. A
+  redirection counts wherever the shell reads one, so `cat a>f` writes `f` as `cat a > f` does.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
@@ -4312,8 +4314,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   urgent (soonest timeout, then oldest) as the agent's title and what it asks in words Seti builds
   from its own fields, never the agent's description, ids, hashes or URLs. It never speaks over
   the user, and a reply under way finishes first. A bare yes answers only a line that states the
-  whole effect from Seti's own fields: a lone push naming its repository and branch (never a force
-  push or a branch delete), an edit or write naming its file, or a read. Any other call, a plan and
+  whole effect from Seti's own fields: a lone push of one branch, naming it and its repository
+  (never a force push, a branch delete, a second branch or an option that pushes more), an edit or write naming its file, or a read. Any other call, a plan and
   a message going outward offer to read or summarise it first, and then only "allow" or "approve" in
   so many words binds; a question is read as asked; a secret question and an access change are left
   to Seti and the EA

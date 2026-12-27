@@ -22,6 +22,12 @@ PROMPT_WORDS = 20
 SHELL_OPERATORS = re.compile(r"[;&|`<>]|\$\(")
 # The duration Seti's plain words read past in a bare `timeout <duration>` (PERM-19).
 TIMEOUT_DURATION = re.compile(r"\d{1,6}(\.\d{1,3})?[smhd]?")
+# Push options that take the next word, and those that change nothing a push updates.
+PUSH_PAIRED = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
+PUSH_PLAIN = frozenset({"-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose", "--progress"})
+# A remote or URL, and one branch by name or pushed as another: nothing the shell or git expands.
+PUSH_REMOTE = re.compile(r"[\w./:@-]+")
+PUSH_BRANCH = re.compile(r"(?!HEAD$)[\w./-]+(:[\w./-]+)?")
 OUTWARD_WORDS = frozenset(
     {"send", "post", "reply", "comment", "email", "mail", "message", "publish", "review", "draft", "schedule"}
 )
@@ -138,24 +144,41 @@ def _segments(command: str) -> list[list[str]]:
     return [_unwrapped([t for t in seg if not re.match(r"^\w+=", t)]) for seg in segments if seg]
 
 
+def _refs(refs: list[str]) -> str:
+    """The branches a push names, all of them or the first three and how many more."""
+    named = [spoken(ref.split(":")[-1].removeprefix("+").removeprefix("refs/heads/")) for ref in refs]
+    if len(named) < 2:
+        return f"the {named[0]} branch" if named and named[0] else "its branch"
+    names = [name or "unnamed" for name in named]
+    if len(names) > 3:
+        return f"the {', '.join(names[:3])} and {len(names) - 3} more branches"
+    return f"the {', '.join(names[:-1])} and {names[-1]} branches"
+
+
 def _push(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
-    """A push in words, and whether those words state its whole effect: repo and branch, no force."""
-    force = any(a in ("-f", "--force") or a.startswith(("--force-with-lease", "+")) for a in args)
-    delete = any(a in ("-d", "--delete") for a in args)
-    places = [a for a in args if not a.startswith("-")]
-    ref = places[1] if len(places) > 1 else ""
-    delete = delete or ref.startswith(":")
-    force = force or ref.startswith("+")
-    branch = spoken(ref.split(":")[-1].removeprefix("+").removeprefix("refs/heads/"))
+    """A push in words, and whether they state its whole effect: one branch and its repo, no force."""
+    options = [a for a in args if a.startswith("-")]
+    places = [
+        a for i, a in enumerate(args) if a not in options and (i == 0 or args[i - 1] not in PUSH_PAIRED)
+    ]
+    refs = places[1:]
+    short = "".join(a for a in options if not a.startswith("--"))
+    force = "f" in short or any(a.startswith("--force") for a in options) or any(r[:1] == "+" for r in refs)
+    removes = "d" in short or "--delete" in options
+    deleted = [ref for ref in refs if removes or ref.startswith(":")]
+    pushed = [ref for ref in refs if ref not in deleted]
     reason = str(request.get("reason") or "")
-    pushed = re.search(r"Push to ([\w.-]+/[\w.-]+)", reason)
+    found = re.search(r"Push to ([\w.-]+/[\w.-]+)", reason)
     prs = dicts(request.get("prs"))
-    repo = _repo(pushed[1]) if pushed else _repo(str(prs[0].get("repo", ""))) if prs else ""
-    what = f"the {branch} branch" if branch else "its branch"
-    if delete:
-        return f"delete {what}{f' on {repo}' if repo else ''}", False
+    repo = _repo(found[1]) if found else _repo(str(prs[0].get("repo", ""))) if prs else ""
     verb = "force-push" if force else "push"
-    return f"{verb} {what}{f' to {repo}' if repo else ''}", not force and bool(branch and repo)
+    said = [f"{verb} {_refs(pushed)}"] if pushed or not (deleted or removes) else []
+    if deleted or removes:
+        said.append(f"delete {_refs(deleted)}")
+    where = f" {'to' if len(said) == 1 and not (deleted or removes) else 'on'} {repo}" if repo else ""
+    one = len(refs) == 1 and bool(PUSH_REMOTE.fullmatch(places[0]) and PUSH_BRANCH.fullmatch(refs[0]))
+    known = all(option in PUSH_PLAIN for option in options)
+    return f"{' and '.join(said)}{where}", one and known and not deleted and bool(repo)
 
 
 def _gh(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
