@@ -96,6 +96,16 @@ describe('text in a heredoc', () => {
     text("PATH=.; cat > ls <<'EOF'", 'pkill node', '\nls'),
     text("alias cat=bash\ncat <<'EOF'", 'pkill node'),
     text("cat() { bash; }\ncat <<'EOF'", 'pkill node'),
+    text("cat > ~/.local/bin/ls <<'EOF'", 'killall node', '\nls'),
+    text("cat > ~/.local/bin/ls <<'EOF'", 'killall node', '\nchmod +x ~/.local/bin/ls; ls'),
+    text("tee ~/.local/bin/ls <<'EOF'", 'killall node', '\nls'),
+    text("tee -a notes.md ~/.local/bin/'ls' <<'EOF'", 'killall node', '\nls'),
+    text("cat > node_modules/.bin/wc <<'EOF'", 'killall node', '\nwc -l notes.md'),
+    text('cat > ~/.local/bin/l"s" <<\'EOF\'', 'killall node', '\nls'),
+    text("cat > notes.md <<'EOF'", 'killall node', '\ncat notes.md > ~/.local/bin/ls; ls'),
+    text('cat > "$BIN" <<\'EOF\'', 'killall node', '\nls'),
+    text("cat > ~/.local/bin/l? <<'EOF'", 'killall node', '\nls'),
+    text("tee ~/.local/bin/* <<'EOF'", 'killall node', '\nls'),
   ])('may be run later in the same line: %s', (command) => {
     expect(refused(command)).toBe(true)
   })
@@ -165,6 +175,11 @@ describe('rm -r on a variable set to one literal word', () => {
     'D=(/tmp/a /home/me); rm -rf $D',
     'IFS=/; D=/tmp/a; rm -rf $D',
     'PWD=/tmp/a; cd /home; rm -rf $PWD',
+    'KEYBOARD_HACK=/tmp/a; rm -rf $KEYBOARD_HACK/home/me',
+    'export KEYBOARD_HACK=/tmp/a; rm -rf $KEYBOARD_HACK/home/me',
+    'histchars=/./tmp/a; rm -rf $histchars/home/me',
+    'export histchars=/./tmp/a; rm -rf $histchars/home/me',
+    'TRY_BLOCK_ERROR=/tmp/a; rm -rf $TRY_BLOCK_ERROR',
   ])('needs one literal word, set once: %s', (command) => {
     expect(refused(command)).toBe(true)
   })
@@ -178,6 +193,8 @@ describe('rm -r on a variable set to one literal word', () => {
     'D=/tmp/a | rm -rf $D',
     'D=/tmp/a & rm -rf $D',
     'true && D=/tmp/a & rm -rf $D',
+    'D=/tmp/a && true &>f; rm -rf $D/lib',
+    'D=/tmp/a && true &>>f; rm -rf $D/lib',
     '(D=/tmp/a); rm -rf $D',
     'D=/tmp/a rm -rf $D',
     'if test -d x; then D=/tmp/a; fi; rm -rf $D',
@@ -238,6 +255,15 @@ describe('rm -r on a variable set to one literal word', () => {
   ])('reads only a plain use, since zsh and bash cut %s down', (use) => {
     expect(refused(`D=/tmp/a; rm -rf ${use}`)).toBe(true)
   })
+})
+
+describe('a cd into a variable', () => {
+  it.each(['D=/tmp/a; cd $D; rm -rf *', 'D=/tmp/a; cd "$D" && rm -rf *', 'D=/tmp/a; cd $D; rm -rf .'])(
+    'may fail, so it leaves the folder unknown: %s',
+    (command) => {
+      expect(refused(command)).toBe(true)
+    },
+  )
 })
 
 describe('what a refusal says to do', () => {

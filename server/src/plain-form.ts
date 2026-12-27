@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { plainLine, type PlainLine, type PlainStatement, type Span } from './plain-lines.js'
 
 /** Bash and zsh builtins and keywords that can set a variable, run text or change how lines read. */
@@ -18,15 +19,16 @@ const STATEFUL = new Set(
 const SPECIAL = new Set(
   (
     '_ ARGC ARGV0 CDPATH COLUMNS COPROC DIRSTACK EGID ENV ERRNO EUID EXECIGNORE FUNCNAME FUNCNEST GID GLOBIGNORE ' +
-    'GROUPS HOME IFS KEYTIMEOUT LANG LINENO LINES MAPFILE MATCH MBEGIN MEND NULLCMD OLDPWD PATH PIPESTATUS ' +
-    'POSIXLY_CORRECT PPID PWD RANDOM READNULLCMD REPLY SAVEHIST SECONDS SHELL SHELLOPTS SHLVL SRANDOM TTY TTYIDLE ' +
-    'UID USERNAME ZDOTDIR aliases argv builtins cdpath commands dirstack errnos fignore fpath functions galiases ' +
-    'history historywords jobdirs jobstates jobtexts keymaps langinfo mailpath manpath mapfile match mbegin mend ' +
+    'GROUPS HOME IFS KEYBOARD_HACK KEYTIMEOUT LANG LINENO LINES LISTMAX MAILCHECK MAPFILE MATCH MBEGIN MEND NULLCMD ' +
+    'OLDPWD PATH PIPESTATUS POSIXLY_CORRECT PPID PWD RANDOM READNULLCMD REPLY SAVEHIST SECONDS SHELL SHELLOPTS SHLVL ' +
+    'SRANDOM TTY TTYIDLE UID USERNAME ZDOTDIR aliases argv builtins cdpath commands dirstack errnos fignore fpath ' +
+    'funcfiletrace funcsourcetrace funcstack functions functions_source functrace galiases histchars history ' +
+    'historywords jobdirs jobstates jobtexts keymaps langinfo mailpath manpath mapfile match mbegin mend ' +
     'module_path modules nameddirs options parameters patchars path pipestatus prompt psvar reswords saliases ' +
     'signals status sysparams termcap terminfo userdirs usergroups watch widgets'
   ).split(' '),
 )
-const SPECIAL_KIND = /^(?:BASH|ZSH|zsh|COMP_|EPOCH|HIST|LC_|OPT|PROMPT|PS\d|RPROMPT|dis_)/
+const SPECIAL_KIND = /^(?:BASH|ZSH|zsh|COMP_|EPOCH|HIST|LC_|OPT|PROMPT|PS\d|RPROMPT|TRY_BLOCK_|dis_)/
 
 /** Programs that only read, print or make folders, so no file written in the same line runs. */
 const INERT = new Set([
@@ -103,7 +105,9 @@ class Literals {
     if (program === undefined || (STATEFUL.has(program) && !harmlessSet(rest))) {
       return false
     }
-    for (const span of [...rest.slice(1), ...statement.targets]) {
+    // A cd that fails leaves the old folder, so where it goes stays unknown.
+    const args = program === 'cd' ? [] : rest.slice(1)
+    for (const span of [...args, ...statement.targets]) {
       const text = this.filled(span.text)
       if (text !== span.text) {
         this.edits.push({ from: span.from, to: span.to, text })
@@ -180,9 +184,18 @@ function inert(statement: PlainStatement): boolean {
     : assigned.length === 0 && (INERT.has(rest[0]?.text ?? '') || harmlessSet(rest))
 }
 
+/** Whether a statement writes a file that could pass for a program the line runs. */
+function shadows({ words, targets }: PlainStatement): boolean {
+  const written = words[0]?.text === 'tee' ? [...targets, ...words.slice(1)] : targets
+  return written.some(({ text }) => {
+    const name = path.basename(text.replace(/["'\\]/g, '')).toLowerCase()
+    return /[$*?]/.test(text) || INERT.has(name)
+  })
+}
+
 /** Heredoc bodies that are only text: a copier takes them and nothing in the line runs a file. */
 function textEdits({ statements, complete }: PlainLine): Edit[] {
-  if (!complete || !statements.every(inert)) {
+  if (!complete || !statements.every(inert) || statements.some(shadows)) {
     return []
   }
   return statements

@@ -44,7 +44,7 @@ const PATTERNS = {
   blank: /[ \t]+/y,
   heredoc: /<<(-?)[ \t]*(['"]?)(\w+)\2(?=[ \t\n;&|>]|$)/y,
   copied: /\d*>&\d(?=[ \t\n;&|]|$)/y,
-  redirect: /&>>?|\d*(?:>>|>\||>|<(?![<>&]))/y,
+  redirect: /\d*(?:>>|>\||>|<(?![<>&]))/y,
   separator: /&&|\|\||\|&|\||;(?![;&|])|\n/y,
   word: new RegExp(`(?:${PIECE})+`, 'y'),
 }
