@@ -2,9 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { SHARED_TOOL_SERVER, type Task, type ToolCall } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
 import { decideRelayedCall } from './codex-decide.js'
+import { runtimePins } from './integration-registry.js'
 import { startHostProcess, type HostProcess } from './mcp-host-process.js'
 import { fingerprint, hostedEntries, type HostEntry } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
+import { nativeProcess } from './native-runtime.js'
 import { gatedServers } from './relay-gate.js'
 import { scrubValue } from './scrub.js'
 import type { RelayedServer } from './tool-relay.js'
@@ -51,16 +53,31 @@ export async function openHostServers(
   const servers = new Map<string, Hosted>()
   open.set(task.id, servers)
   const session = `host-${randomBytes(4).toString('hex')}`
-  for (const entry of await entriesFor(task, taken)) {
-    const started = await startHostProcess(task.id, entry).catch(() => null)
-    if (started === null) {
-      continue
-    }
+  const attach = (entry: { name: string }, started: HostProcess, pin: string) => {
     const relayed: RelayedServer = { name: entry.name, tools: started.tools, call: started.call }
     const decide = async (call: ToolCall, signal: AbortSignal) => decideRelayedCall(task.id, call, signal)
     const [gated] = gatedServers([relayed], decide, `${session}-${entry.name}`)
     if (gated !== undefined) {
-      servers.set(entry.name, { process: started, gated, pin: fingerprint(entry) })
+      servers.set(entry.name, { process: started, gated, pin })
+    }
+  }
+  const reserved = new Set(taken)
+  if (await sandboxed(task)) {
+    for (const pin of await runtimePins()) {
+      if (reserved.has(pin.name) || pin.name === SHARED_TOOL_SERVER) {
+        continue
+      }
+      reserved.add(pin.name)
+      const process = await nativeProcess(task.id, pin)
+      if (process !== null) {
+        attach(pin, process, pin.revision)
+      }
+    }
+  }
+  for (const entry of await entriesFor(task, reserved)) {
+    const process = await startHostProcess(task.id, entry).catch(() => null)
+    if (process !== null) {
+      attach(entry, process, fingerprint(entry))
     }
   }
   return [...servers.entries()].map(([name, { process }]) => ({ name, tools: process.tools }))

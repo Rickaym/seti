@@ -2,6 +2,7 @@ import type { Task } from '@seti/shared'
 import { taskSsh } from './agent-access.js'
 import { taskAws } from './aws-access.js'
 import { instructionVersions } from './instruction-files.js'
+import { runtimeStamp } from './native-runtime.js'
 import { mcpTargets } from './sandbox-mcp.js'
 import { keyStamp, sshStamp } from './ssh-files.js'
 import { profiles } from './store/credentials.js'
@@ -31,6 +32,7 @@ export async function sandboxStamp(task: Task) {
   const hostProxy = task.unsandboxed_proxy && !(policy.enabled && task.sandbox)
   return {
     ...policy,
+    ...(await runtimeStamp(task)),
     updated_at: null,
     task: task.sandbox,
     home: task.home_access,

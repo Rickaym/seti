@@ -121,6 +121,11 @@ async function readJson(token: string, url: string, max: number, fetcher: Fetch)
   }
 }
 
+/** A bounded, authenticated read under the current Gmail user's REST API. */
+export async function readGmailPath(token: string, path: string, max: number, fetcher: Fetch) {
+  return readJson(token, `${API}/${path}`, max, fetcher)
+}
+
 const str = (value: unknown) => (typeof value === 'string' ? value : '')
 
 /** The newest message of a thread that is not a draft: the one a thread-naming send answers. */
@@ -165,11 +170,17 @@ async function contentOf(reading: Reading, part: GmailPart, max: number) {
   return data === null ? null : Buffer.from(data, 'base64url')
 }
 
-async function textOf(reading: Reading, part: GmailPart | null) {
+export async function textOf(reading: Reading, part: GmailPart | null, max = MAX_MESSAGE) {
   if (part === null) {
     return null
   }
-  const bytes = await contentOf(reading, part, MAX_MESSAGE)
+  if (part.size !== null && part.size > max) {
+    throw new MailFailure('too_large')
+  }
+  const bytes = await contentOf(reading, part, max)
+  if (bytes !== null && bytes.byteLength > max) {
+    throw new MailFailure('too_large')
+  }
   return bytes === null ? null : decodeText(bytes, param(part, 'charset'))
 }
 

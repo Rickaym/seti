@@ -9,6 +9,7 @@
         "src/pollers/worker.ts",
         "src/storage-child.ts",
         "src/loop-watch-worker.ts",
+        "src/whatsapp/native-store.ts",
         "src/channels/filter-worker.ts",
         "src/sandbox-view-worker.ts",
         "src/reminders/runner.ts",

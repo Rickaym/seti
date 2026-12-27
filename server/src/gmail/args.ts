@@ -27,7 +27,7 @@ const common = {
 }
 
 /** The connector's `reply` arguments. */
-const replySchema = z.object({ ...common, messageId: id, replyAll: z.boolean().optional() })
+export const replySchema = z.object({ ...common, messageId: id, replyAll: z.boolean().optional() })
 
 /** The connector's `send_message` arguments when it names the thread or message it answers. */
 const sendSchema = z.object({

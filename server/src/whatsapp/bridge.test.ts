@@ -77,6 +77,36 @@ describe('bridge connection controls', () => {
     }
     expect(request).not.toHaveBeenCalled()
   })
+  it('reports health without exposing pairing secrets or asking the bridge to reconnect', async () => {
+    const { request, pin } = setup()
+    const healthPath = '/whatsapp/whatsapp/health'
+    await pin()
+    expect((await api('GET', healthPath, undefined, EA_AUTH)).status).toBe(403)
+    expect(request).not.toHaveBeenCalled()
+    request.mockResolvedValueOnce(
+      Response.json({
+        state: 'pairing',
+        connected: false,
+        paired: false,
+        qrCode: code,
+        qrExpiresAt: new Date(Date.now() + 30000).toISOString(),
+        message: token,
+      }),
+    )
+    const response = await api('GET', healthPath)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toContain('no-store')
+    const result = (await response.json()) as { data: { checked_at: string } }
+    expect(Date.parse(result.data.checked_at)).toBeGreaterThan(0)
+    expect(result).toEqual({
+      meta: {},
+      data: { connected: false, paired: false, outdated: false, checked_at: result.data.checked_at },
+    })
+    expect(request).toHaveBeenCalledWith(
+      'http://127.0.0.1:9001/api/connection',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
   it('distinguishes rejected credentials without echoing the bridge response', async () => {
     const { request, pin } = setup()
     await pin()
