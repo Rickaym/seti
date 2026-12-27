@@ -121,7 +121,8 @@ const lifecycle = settingsSection({
           enabled: 'Archive finished agents that sit idle',
           days: 'Days idle before a finished agent is archived',
           delete_after_days: 'Days after archiving that an agent is deleted with its files; null keeps them',
-          resume_after_restart: 'Agents a restart cut off get one message to go on at startup',
+          resume_after_restart:
+            'Agents a restart cut off, or whose background work it stopped, get one message at startup',
           repeat_guard: 'An agent that repeats a call with the same result waits for you',
         },
       ),

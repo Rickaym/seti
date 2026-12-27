@@ -4,6 +4,7 @@ import { NODE_SOCKET } from './config.js'
 import { watchInterrupted } from './ea-turn-watch.js'
 import { errorText } from './error-text.js'
 import { wakeWaiting } from './inputs.js'
+import { resumeAfterRestart } from './lost-work.js'
 import { checkOwnSocket } from './node/socket.js'
 import { NodeClient } from './node-client.js'
 import { controlLink, nodeLink, reachNode } from './node-link.js'
@@ -11,7 +12,7 @@ import { setNodePid } from './node-pid.js'
 import { notifyInterrupted } from './notifications.js'
 import { proxiesRunBy } from './proxy-owner.js'
 import { recordAndCut } from './restart-cut.js'
-import { markRestartCut, resumeInterrupted } from './restart-resume.js'
+import { markRestartCut } from './restart-resume.js'
 import { keepLeftoverRequests } from './restart-waits.js'
 import { openQuerySince } from './session-ingest.js'
 import { mirroredAgents } from './session-mirror.js'
@@ -36,6 +37,7 @@ async function forgetLostSessions(): Promise<void> {
  * them, and resume once the new node is taken.
  */
 async function takeUpLostTurns(): Promise<() => void> {
+  const at = Date.now()
   await forgetLostSessions()
   await stopLeftoverScopes()
   const interrupted = await markRestartCut()
@@ -43,7 +45,7 @@ async function takeUpLostTurns(): Promise<() => void> {
   watchInterrupted(interrupted.notify)
   return () => {
     void wakeWaiting(interrupted.resume.map((each) => each.taskId))
-    inBackground('resume', async () => resumeInterrupted(interrupted.resume))
+    inBackground('resume', async () => resumeAfterRestart(interrupted.resume, at))
   }
 }
 
