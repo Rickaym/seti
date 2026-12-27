@@ -1,7 +1,7 @@
 import { CITE_HINT, RECEIPT_RULE, type SetiControlLevel, type Task } from '@seti/shared'
 import { z } from 'zod'
 import { asAgent } from '../access.js'
-import { setiPlan } from '../context-plan.js'
+import { keepsLeanTools } from '../context-plan.js'
 import { STARTED_BY_AGENT, WORKERS_OFF } from '../crew/delegate-limits.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
@@ -120,9 +120,8 @@ function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostToo
  */
 export async function sessionSetiServers(task: Task): Promise<Record<string, readonly HostTool[]>> {
   noteProcessControl(task)
-  const { leanTools } = await setiPlan(task)
   const { full, lean } = await setiToolSets(task)
-  return { [SETI_SERVER]: setiMcpServer(task, leanTools ? lean : full) }
+  return { [SETI_SERVER]: setiMcpServer(task, (await keepsLeanTools(task)) ? lean : full) }
 }
 
 /** The agent's seti tools, and the lean set it keeps on a small model window. */
