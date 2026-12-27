@@ -51,7 +51,8 @@ export function bottomGlide(scroller: () => GlideScroller | null, sticks: () => 
     if (el === null || !sticks()) {
       return
     }
-    const t = Math.min(1, (now - start) / GLIDE_MS)
+    // A frame's time can be from before the glide began, and a step up would read as reading up.
+    const t = Math.min(1, Math.max(0, now - start) / GLIDE_MS)
     el.scrollTop = t >= 1 ? bottom(el) : from + (bottom(el) - from) * easeOut(t)
     if (t < 1) {
       frame = frames.request(step)

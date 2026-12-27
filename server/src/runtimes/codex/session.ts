@@ -277,6 +277,15 @@ class Driver {
     })
   }
 
+  /** Asks Codex for the name of a subagent that starts before the call naming it was reported. */
+  private async nameChild(message: RpcCall): Promise<void> {
+    const unnamed = this.children.unnamed(message, this.root)
+    if (unnamed !== null) {
+      const record = await this.rpc.request('thread/read', { threadId: unnamed }).catch(() => null)
+      this.children.named(unnamed, record, this.root)
+    }
+  }
+
   private async notified(message: RpcCall): Promise<void> {
     if (OPTED_OUT.includes(message.method)) {
       return
@@ -285,6 +294,7 @@ class Driver {
     if (lost !== null) {
       await this.notified(lost)
     }
+    await this.nameChild(message)
     const { own, child, obsolete } = this.children.note(message, this.root)
     if (obsolete === true) {
       return

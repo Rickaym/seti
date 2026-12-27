@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { foldsSettled } from './support/fold-motion.js'
 import { declareGmail } from './support/gmail-sends.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -60,6 +61,7 @@ test('on a phone a long message opens whole in place and the answer buttons stay
   await openLongText(card, async (more) => {
     await more.tap()
   })
+  await foldsSettled(page)
   await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeInViewport()
   await expectFitsPhone(page, 'a reply notification with a long message open')
   await card.screenshot({ path: test.info().outputPath('replying-long-open-notice-phone.png') })

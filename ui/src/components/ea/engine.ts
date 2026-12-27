@@ -5,7 +5,7 @@ import {
   type Participant,
   type RTVIMessage,
 } from '@pipecat-ai/client-js'
-import { type SmallWebRTCTransport, WavMediaManager } from '@pipecat-ai/small-webrtc-transport'
+import type { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { EA_CLIENT_MESSAGES, eaCallEndMessage, type EaCallEndReason, type EaRequestData } from '@seti/shared'
 import { withMicDefaults } from './audio-prefs'
 import { micHealth, sourceEnergy, type Hearing } from './away'
@@ -17,6 +17,7 @@ import { evidenceOf, HearingWatch, watchFreezes, type HearingDeps } from './hear
 import { responseError } from './ice'
 import { LinkMonitor } from './link-monitor'
 import { describeBotError } from './media'
+import { micManager, type CallMic } from './mic-manager'
 import { handOver, Rerouter, watchDevices } from './reroute'
 import { everySecond } from './ticker'
 import {
@@ -37,28 +38,6 @@ const BOT_ERROR_TTL_MS = 10_000
 /** The EA answers a rebuild of a call it no longer holds with 410: it ended the call. */
 const GONE = 410
 const STATS_EVERY_TICKS = 2
-
-/** The package types this class against an unpublished module, so it reads as unresolved. */
-const WavManager = WavMediaManager as unknown as new () => MicManager
-
-/** Switches run one at a time: the manager's own fallback on unplug can overlap ours and break it. */
-function micManager(): MicManager & { switching: () => boolean } {
-  const manager = new WavManager()
-  const update = manager.updateMic.bind(manager)
-  let queue = Promise.resolve()
-  let open = 0
-  manager.updateMic = async (micId) => {
-    open += 1
-    queue = queue
-      .then(async () => update(micId))
-      .catch(() => undefined)
-      .finally(() => {
-        open -= 1
-      })
-    return queue
-  }
-  return Object.assign(manager, { switching: () => open > 0 })
-}
 
 function withoutDevice(constraints: MediaTrackConstraints): MediaTrackConstraints {
   const copy = { ...constraints }
@@ -159,7 +138,7 @@ function routeCall(manager: MicManager, transport: SmallWebRTCTransport, handler
 /** Watches that the microphone reaches the EA, and mends the call when it does not. */
 function watchHearing(
   transport: SmallWebRTCTransport,
-  manager: MicManager & { switching: () => boolean },
+  manager: CallMic,
   mend: Pick<HearingDeps, 'reopenMic' | 'rebuild' | 'report'>,
 ): HearingWatch {
   const internals = transport as unknown as TransportInternals
@@ -197,7 +176,6 @@ export function createCall(
   let systemDefault = false
   const opens = () => (systemDefault ? withoutDevice(mic()) : mic())
   installMicDefaults(opens)
-  let stopping = false
   let note: EndNote | null = null
   const recent = () => (note !== null && Date.now() - note.at < BOT_ERROR_TTL_MS ? note : null)
   const recentReason = () => recent()?.text ?? null
@@ -276,7 +254,7 @@ export function createCall(
     callbacks: {
       onDisconnected: () => {
         release()
-        if (!stopping) {
+        if (!manager.closed()) {
           dropped(recentReason(), recent()?.reason ?? 'server-closed')
         }
       },
@@ -312,9 +290,12 @@ export function createCall(
   return {
     connect: async (requestData: EaRequestData) => {
       await client.initDevices()
+      if (manager.closed()) {
+        return
+      }
       stopPings = keepAlive(transport, link, meter)
       await client.connect({ webrtcRequestParams: { endpoint: OFFER_PATH, requestData } })
-      if (!stopping) {
+      if (!manager.closed()) {
         stopWatching = watchDevices(navigator.mediaDevices, rerouter.devicesChanged)
         const stopLooks = ears.start()
         const stopFreezes = watchFreezes(ears.froze)
@@ -327,7 +308,7 @@ export function createCall(
       }
     },
     stop: async () => {
-      stopping = true
+      manager.close()
       release()
       await announceHangUp(internals.dc, () => {
         client.sendClientMessage(EA_CLIENT_MESSAGES.hangUp)
