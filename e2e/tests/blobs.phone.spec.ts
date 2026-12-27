@@ -37,26 +37,31 @@ test('on a phone, rows show bookmark blobs with the same names and height, and t
   expect(await samePage(page)).toBe(true)
 })
 
-test('every size stays whole inside its row down to a 320 px screen', async ({ page, request }) => {
-  const agents = await seedBlobAgents()
-  await page.goto('/#agents')
-  const rows = await rowsOf(page, agents)
-  await setModEnabled(request, 'blobs', true)
-  const width = page.viewportSize()?.width ?? 0
-  for (const viewport of [width, 320]) {
-    await page.setViewportSize({ width: viewport, height: page.viewportSize()?.height ?? 800 })
-    for (const size of ['Small', 'Medium', 'Large'] as const) {
-      await setBlobSettings(request, { size })
-      await page.reload()
-      await expectMarkers(page, agents, true)
-      await expectInsideRows(page, agents, SIZE_PX[size].coarse)
-      if (viewport === width) {
-        expect(await rowsOf(page, agents)).toEqual(rows)
-      }
-      await expectFitsPhone(page, `agent list with ${size} blobs at ${String(viewport)} px`)
-    }
-  }
-})
+for (const size of ['Small', 'Medium', 'Large'] as const) {
+  test(`${size} blobs stay whole inside rows that keep their height`, async ({ page, request }) => {
+    const agents = await seedBlobAgents()
+    await page.goto('/#agents')
+    const rows = await rowsOf(page, agents)
+    await setModEnabled(request, 'blobs', true)
+    await setBlobSettings(request, { size })
+    await page.reload()
+    await expectMarkers(page, agents, true)
+    await expectInsideRows(page, agents, SIZE_PX[size].coarse)
+    expect(await rowsOf(page, agents)).toEqual(rows)
+    await expectFitsPhone(page, `agent list with ${size} blobs`)
+  })
+
+  test(`${size} blobs stay whole inside their rows on a 320 px screen`, async ({ page, request }) => {
+    const agents = await seedBlobAgents()
+    await page.setViewportSize({ width: 320, height: page.viewportSize()?.height ?? 800 })
+    await setModEnabled(request, 'blobs', true)
+    await setBlobSettings(request, { size })
+    await page.goto('/#agents')
+    await expectMarkers(page, agents, true)
+    await expectInsideRows(page, agents, SIZE_PX[size].coarse)
+    await expectFitsPhone(page, `agent list with ${size} blobs at 320 px`)
+  })
+}
 
 test('on a phone, blobs keep their colours and faces the same in light and dark mode', async ({ page, request }) => {
   await expectSamePaintInBothThemes(page, request)
