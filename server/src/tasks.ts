@@ -156,7 +156,11 @@ export async function startTask(
   track('agent_started', { runtime, sandboxed: input.sandbox, delegated: (input.delegated_by ?? null) !== null })
   await onCreated?.(id)
   const first = await placeAttachments(id, input.prompt, input.attachments ?? [])
-  await runTurn(id, first.prompt, { attachments: first.attachments, from: promptAuthor() })
+  await runTurn(id, first.prompt, {
+    attachments: first.attachments,
+    from: promptAuthor(),
+    ...(input.client_id === undefined ? {} : { clientId: input.client_id }),
+  })
   return requireTask(id)
 }
 

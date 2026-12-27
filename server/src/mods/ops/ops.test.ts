@@ -8,7 +8,8 @@ import { messages, sql, tasks } from '../../db.js'
 import { DIRECT_HIDDEN } from '../../direct-privacy.js'
 import { contextPacks, taskContextPacks } from '../../store/context.js'
 import { bash } from '../../subtask-fixtures.js'
-import { ensureMember, postTeamMessage } from '../../team.js'
+import { ensureMember } from '../../team.js'
+import { postAndSettle } from '../../test-team.js'
 import { waitIdle } from '../../wait-idle.js'
 import { dispatchModOp, EventCounters } from '../logic/dispatch.js'
 import { modAuditKinds, notifyKinds } from '../points.js'
@@ -234,9 +235,9 @@ describe('tasks.read', () => {
 
   it("hides direct messages but the mod's own, and redacts credentials", async () => {
     const chat = probeManifest([{ name: 'tasks.read' }, { name: 'chat.post', public: true, direct: true }])
-    await postTeamMessage({ kind: 'task', taskId: other.task.id }, 'the vault slot is nine', { to: builder.handle })
+    await postAndSettle({ kind: 'task', taskId: other.task.id }, 'the vault slot is nine', { to: builder.handle })
     valueOf(await callAs(chat, 'chat.post.direct', { text: 'a note from the probe', to: builder.handle }))
-    await postTeamMessage({ kind: 'user' }, `@${builder.handle} use ${GH_TOKEN} for this`)
+    await postAndSettle({ kind: 'user' }, `@${builder.handle} use ${GH_TOKEN} for this`)
     await waitIdle(builder.task.id)
     const page = valueOf(await callAs(chat, 'tasks.transcript', { id: builder.task.id })) as {
       messages: MessageRow[]

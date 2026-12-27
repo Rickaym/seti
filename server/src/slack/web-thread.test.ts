@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { downloadSlackFile, readSlackThread } from './web-thread.js'
+import { downloadSlackFile, readSlackHistory, readSlackThread } from './web-thread.js'
 
 const channel = 'C1234567890'
 const ts = '1700000000.000100'
@@ -145,4 +145,45 @@ it('refuses redirects, incomplete or oversized bodies and revoked access', async
   check.mockRejectedValueOnce(new Error('revoked'))
   await expect(downloadSlackFile({ channel, ts, id: file.id }, token, check, fetcher)).rejects.toThrow('revoked')
   expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('pages history by timestamp with no redirects, private links or credentials in results', async () => {
+  const before = '1700000000.000300'
+  const broadcast = '1700000000.000200'
+  const messages = [
+    { channel, ts: broadcast, thread_ts: ts, text: token, files: [file] },
+    { channel, ts, reply_count: 7, text: 'Root' },
+  ]
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true, messages, has_more: true }))
+  const result = await readSlackHistory({ channel, before }, token, fetcher)
+  expect(fetcher).toHaveBeenCalledWith(
+    'https://slack.com/api/conversations.history?channel=C1234567890&limit=15&latest=1700000000.000300&inclusive=false',
+    expect.objectContaining({
+      redirect: 'error',
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+    }),
+  )
+  expect(result).toMatchObject({
+    channel,
+    before: ts,
+    messages: [
+      { ts: broadcast, parent: ts, text: '[redacted]' },
+      { ts, parent: ts, replies: 7 },
+    ],
+  })
+  expect(JSON.stringify(result)).not.toContain('files.slack.com')
+})
+
+it('rejects invalid pagination, mismatched channels and repeated message IDs', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+  await expect(readSlackHistory({ channel, before: `${ts}&limit=99` }, token, fetcher)).rejects.toMatchObject({
+    status: 400,
+  })
+  expect(fetcher).not.toHaveBeenCalled()
+  for (const messages of [[{ channel: 'C9876543210', ts }], [{ ts }, { ts }], [{ ts, thread_ts: 'bad' }]]) {
+    fetcher.mockResolvedValueOnce(Response.json({ ok: true, messages }))
+    await expect(readSlackHistory({ channel }, token, fetcher)).rejects.toMatchObject({ status: 502 })
+  }
+  fetcher.mockResolvedValueOnce(Response.json({ ok: true, messages: [] }))
+  await expect(readSlackHistory({ channel }, token, fetcher)).resolves.toEqual({ channel, messages: [], before: null })
 })

@@ -43,7 +43,7 @@ function sample(prompt: string): void {
     return nodes.indexOf(node)
   }
   const firstShown = (main: Element) =>
-    [...main.querySelectorAll('[data-find-text], [data-testid="first-message"] div')].some(
+    [...main.querySelectorAll('[data-find-text], [data-own-bubble]')].some(
       (element) => element.textContent.trim() === prompt && element.getBoundingClientRect().height > 0,
     )
   const noteMoves = () => {
@@ -104,6 +104,25 @@ export async function slowStart(page: Page, ms = 1200): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, ms))
     await route.continue()
   })
+}
+
+/** Keeps every stored message of new agents from the page, as while a session is slow to start. */
+export async function holdMessages(page: Page): Promise<() => Promise<void>> {
+  const messages = /\/api\/tasks\/[\da-f-]{36}\/(messages|stream)\b/
+  let open = () => undefined
+  const opened = new Promise<undefined>((resolve) => {
+    open = () => {
+      resolve(undefined)
+    }
+  })
+  await page.route(messages, async (route) => {
+    await opened
+    await route.continue().catch(() => undefined)
+  })
+  return async () => {
+    open()
+    await page.unroute(messages)
+  }
 }
 
 /** A first message whose turn keeps running, so the agent stays in its first turn. */

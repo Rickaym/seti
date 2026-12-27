@@ -1,4 +1,4 @@
-import type { CapabilitiesSnapshot, IntegrationStatus } from '@seti/shared'
+import type { CapabilitiesSnapshot, IntegrationStatus, MailReplies, ChannelInfo } from '@seti/shared'
 import { apiPost, errorText } from '@/api'
 import { createPolledResource } from '@/lib/polled'
 import { toast } from '@/lib/toast'
@@ -13,3 +13,6 @@ export function refreshAccounts() {
     accounts.refresh()
   })
 }
+
+export const reader = createPolledResource<MailReplies>('/channels/mail-replies', 60_000)
+export const routes = createPolledResource<ChannelInfo[]>('/channels', 60_000)

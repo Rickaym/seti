@@ -11,10 +11,10 @@ import { requireGeminiEntry } from './gemini-status.js'
 import { launchPlan } from './launch-plan.js'
 import { bearerTargets } from './mcp-bearers.js'
 import { borrowedStamp, taskBorrowedServers } from './mcp-borrowed.js'
-import { hostedNames } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { tokenServers } from './mcp-sign-in.js'
 import { startEndpoint } from './model-endpoints.js'
+import { relayedNames } from './native-runtime.js'
 import type { PermissionSettings } from './permission-policy.js'
 import { taskPluginConfigs } from './plugins.js'
 import { proxyGrant } from './proxy-grant.js'
@@ -109,7 +109,7 @@ async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
       ? {}
       : { endpoint: { baseUrl: endpoint.base_url, contextK: endpoint.context_k, images: endpoint.images } }),
     skills: userSkills(),
-    servers: (await codexToolServers(task, grant, new Set([...denied, ...(await hostedNames())]))).servers,
+    servers: (await codexToolServers(task, grant, new Set([...denied, ...(await relayedNames())]))).servers,
   }
 }
 

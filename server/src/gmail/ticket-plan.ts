@@ -3,9 +3,9 @@ import { provedService } from '../mcp-identity.js'
 import type { McpLogin } from '../mcp-oauth.js'
 import { taskDeniedServers } from '../mcp-selection.js'
 import { mcpTokens } from '../sandbox-mcp.js'
-import { gmailLogin } from '../threads/gmail-client.js'
 import type { ReplyArgs } from './args.js'
 import { prepareReply } from './deliver.js'
+import { gmailLogin } from './grant.js'
 import type { ReplyPlan, ReplyView } from './plan.js'
 import { ensureMailThreading } from './readiness.js'
 import { openedInThread, seenAttachmentMessage } from './reads.js'
@@ -57,7 +57,7 @@ async function blocked(server: string, read: ReadonlySet<string>): Promise<MissR
 export async function planTicket(taskId: string, server: string, args: ReplyArgs, read: ReadonlySet<string>) {
   const stop = await blocked(server, read)
   const login = stop === null ? await usableLogin(taskId) : null
-  if (stop !== null || login === null) {
+  if (stop !== null || login?.name !== server) {
     return miss(stop ?? 'no_sign_in')
   }
   const token = await mcpTokens.tokenFor(login.url, (one) => one.key === login.key)

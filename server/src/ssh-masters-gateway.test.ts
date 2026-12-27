@@ -1,9 +1,11 @@
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loginLimits } from './ssh-master-budget.js'
 import { stateFile } from './ssh-master-wake.js'
+import { masterSocket } from './ssh-master.js'
 import { demandSshMaster, masterTiming } from './ssh-masters.js'
 import { deleteSshHost } from './ssh.js'
 import { mastersHarness, settle } from './test-ssh-masters.js'
@@ -97,6 +99,23 @@ describe.skipIf(!available)('a password host behind a managed gateway', () => {
       expect(host.server.logins()).toBe(2)
     } finally {
       await host.cleanup()
+    }
+  }, 60_000)
+
+  it('logs in again when the master is exiting: its socket is there, but it greets nobody', async () => {
+    const host = await gateway('exiting', {})
+    const exiting = net.createServer((client) => client.end())
+    try {
+      expect(await host.useOnce()).toBe(true)
+      const socket = masterSocket(host.dirs.mux, 'exiting')
+      fs.rmSync(socket)
+      await new Promise<void>((resolve) => exiting.listen(socket, resolve))
+      expect(up(host.dirs, 'exiting')).toBe(true)
+      expect(await host.useOnce()).toBe(true)
+      expect(host.server.logins()).toBe(2)
+    } finally {
+      await host.cleanup()
+      exiting.close()
     }
   }, 60_000)
 

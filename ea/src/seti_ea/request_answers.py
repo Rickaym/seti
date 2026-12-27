@@ -12,7 +12,7 @@ from typing import Any
 from seti_ea.consent import own_words
 from seti_ea.gate import ANSWER, Confirmations, Heard, ask_word, gate_key
 from seti_ea.question_tools import ID_CHARS, INPUT_CHARS, PROMPT_CHARS, data, pr_line
-from seti_ea.request_gist import body_of, call_gist, outside_text, plain_words
+from seti_ea.request_gist import UNCLEAR, body_of, call_gist, outside_text, plain_words
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, arg_bool, arg_str, dicts
 
@@ -43,7 +43,7 @@ def whole_input(text: str) -> str | None:
     """The call's input on one line when it can be read back whole: not cut short, within the bound."""
     try:
         json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     flat = " ".join(text.split())
     return flat if len(flat) <= READ_BACK_CHARS else None
@@ -76,7 +76,7 @@ def _allow_text(request: Mapping[str, Any]) -> str:
             "Too long to read back",
         )
     gist, outward, _ = call_gist(request, fenced=True)
-    body = body_of(request) if outward else None
+    body = body_of(request) if outward and gist != UNCLEAR else None
     if body is not None:
         lines = [f"That allows {title} to {gist}. The text: {data(body, limit=READ_BACK_CHARS)}."]
     elif not outward and plain_words(request) is not None:

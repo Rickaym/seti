@@ -20,6 +20,7 @@ export function IntegrationInventory({
   onChange: () => void
 }) {
   const snapshot = usePolled(accounts)
+  const drivers = usePolled(statuses).data?.find((s) => s.provider === provider)?.drivers ?? []
   const marking = useMarks()
   const [info, setInfo] = useState<IntegrationDependencies>()
   const [error, setError] = useState('')
@@ -70,6 +71,7 @@ export function IntegrationInventory({
         const mark = marking.marks.get(row.name)
         const server = snapshot.data?.servers.find((s) => s.name === row.name)
         const host = entry?.host ?? null
+        const native = drivers.some((d) => d.name === row.name && d.native === true)
         return (
           <div key={row.name} className="space-y-1 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +107,7 @@ export function IntegrationInventory({
               {row.agents} agents with configured access &middot; {row.credentials} credential rules &middot;{' '}
               {row.permissions} permission rules
             </div>
-            {server && <IntegrationTools provider={provider} server={server} />}
+            {server && !native && <IntegrationTools provider={provider} server={server} />}
             {row.pending > 0 && <p>{row.pending} requests pending</p>}
             <IntegrationOwner name={row.name} provider={provider} onChange={statuses.refresh} />
           </div>

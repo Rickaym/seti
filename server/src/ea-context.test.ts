@@ -15,9 +15,9 @@ import { CONTEXT_BUDGET_CHARS, renderContext } from './ea-context-render.js'
 import { span, type ContextInput } from './ea-context-tasks.js'
 import { followLiveContext, invalidateContext, isHardChange, liveContext } from './ea-context.js'
 import { assistant, toolResult, toolUse } from './subtask-fixtures.js'
-import { postTeamMessage } from './team.js'
 import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 
 const NOW = Date.parse('2026-09-28T12:00:00Z')
 const MIN = 60_000
@@ -539,7 +539,7 @@ describe('GET /api/ea/context', () => {
   it('picks up a new group chat message at once', async () => {
     followLiveContext()
     expect((await fetchContext()).text).not.toContain('Deploy window opens at four')
-    await postTeamMessage({ kind: 'user' }, 'Deploy window opens at four')
+    await postAndSettle({ kind: 'user' }, 'Deploy window opens at four')
     expect((await fetchContext()).text).toContain('user: Deploy window opens at four')
   })
 

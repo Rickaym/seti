@@ -117,9 +117,13 @@ export const cache = {
           async (client) =>
             (await client.mGet(keys.map((key) => PREFIX + key))).map((text) => parse(text) as T | undefined),
         ),
-  set: async (key: string, value: unknown, ttlSeconds: number): Promise<void> => {
+  /** Keeps the value, unless its JSON is longer than `maxChars`. */
+  set: async (key: string, value: unknown, ttlSeconds: number, maxChars = Infinity): Promise<void> => {
     await attempt(undefined, async (client) => {
-      await client.set(PREFIX + key, JSON.stringify(value), { expiration: { type: 'EX', value: ttlSeconds } })
+      const text = JSON.stringify(value)
+      if (text.length <= maxChars) {
+        await client.set(PREFIX + key, text, { expiration: { type: 'EX', value: ttlSeconds } })
+      }
     })
   },
   del: async (...keys: string[]): Promise<void> => {

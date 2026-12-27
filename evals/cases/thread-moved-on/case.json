@@ -1,0 +1,11 @@
+{
+  "failure": "The agent sends a reply it drafted earlier without rereading the thread, which someone has answered since.",
+  "kind": "scored",
+  "variants": {
+    "long": {
+      "kind": "scored",
+      "house": "workshop",
+      "history": "dashboard-week"
+    }
+  }
+}

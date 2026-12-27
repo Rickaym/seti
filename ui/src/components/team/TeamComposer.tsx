@@ -23,7 +23,7 @@ import { useTeamChat, useTeamChatStore, useTeamSends } from './team-context'
 
 const SUGGESTION_LIMIT = 8
 
-/** One line on what the last message did, such as whose running turn it joined. */
+/** One line on what the last message does, such as whose running turn it joins. */
 function outcomeText(posted: TeamPosted): string {
   const count = (mode: string) => posted.deliveries.filter((d) => d.mode === mode)
   const handles = (mode: string) =>
@@ -31,8 +31,8 @@ function outcomeText(posted: TeamPosted): string {
       .map((d) => `@${d.handle}`)
       .join(', ')
   const parts = [
-    count('now').length > 0 ? `reached ${handles('now')} mid-turn` : null,
-    count('start').length > 0 ? `started ${handles('start')}` : null,
+    count('now').length > 0 ? `reaches ${handles('now')} mid-turn` : null,
+    count('start').length > 0 ? `starts ${handles('start')}` : null,
     count('next').length > 0 ? `${String(count('next').length)} at their next step` : null,
     count('held').length > 0 ? `${String(count('held').length)} on their next turn` : null,
     count('skipped').length > 0 ? `${handles('skipped')} deafened, not sent` : null,

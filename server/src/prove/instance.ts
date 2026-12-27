@@ -65,6 +65,29 @@ function instanceEnv(root: string, database: string, port: number, ownClaude: bo
   }
 }
 
+/** What a sealed run keeps of the host's environment: the account, the locale and the user bus. */
+const SEALED_ENV = ['LANG', 'LOGNAME', 'SHELL', 'TERM', 'TZ', 'USER', 'XDG_RUNTIME_DIR']
+
+/**
+ * A sealed private Seti's environment, named rather than filtered: a Claude home of its own, the
+ * model token read in place from the host's login, and no program folder of the user's.
+ */
+function sealedEnv(root: string, database: string, port: number, sealed: Sealed): NodeJS.ProcessEnv {
+  const base = instanceEnv(root, database, port, true)
+  const own = Object.entries(base).filter(([key]) => /^(HOME$|XDG_CONFIG_HOME$|SETI_|NODE_ENV$)/.test(key))
+  return {
+    ...Object.fromEntries(own),
+    ...Object.fromEntries(
+      SEALED_ENV.flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]])),
+    ),
+    PATH: [...sealed.programs, path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
+    SETI_PROVING_LOGIN_FILE: path.join(os.homedir(), '.claude', '.credentials.json'),
+    SETI_REDIS_URL: 'off',
+    SETI_ANALYTICS: 'off',
+    ...sealed.env,
+  }
+}
+
 function seedToken(root: string): { token: string; file: string } {
   const dir = path.join(root, 'credentials')
   const file = path.join(dir, 'local-token-user')
@@ -140,6 +163,15 @@ async function removeRun(root: string): Promise<string> {
   return refusal ?? (fs.existsSync(root) ? `${root} is still there` : `${root} removed`)
 }
 
+/** A private Seti that holds nothing of the user's but the model token its proxy adds. */
+export interface Sealed {
+  /** Fills the run's own folders before Seti starts. */
+  seed: (root: string) => void
+  /** Folders first on its PATH, such as one with a stand-in for gh. */
+  programs: readonly string[]
+  env: Readonly<Record<string, string>>
+}
+
 export interface InstanceOptions {
   /** A folder to keep between runs, so a key connection added there by hand stays. */
   root?: string | undefined
@@ -149,6 +181,8 @@ export interface InstanceOptions {
   keys: readonly KeySource[]
   /** A Claude home of the run's own in place of the user's, with a typical user's overhead. */
   ownClaude?: boolean
+  /** Makes the folder and environment from this alone, in place of the user's Claude home. */
+  sealed?: (root: string) => Sealed
 }
 
 /**
@@ -169,14 +203,20 @@ export async function startInstance(options: InstanceOptions): Promise<Instance>
   if (options.ownClaude === true) {
     seedTypicalOverhead(path.join(root, 'claude', '.claude'))
   }
+  const sealed = options.sealed?.(root)
+  sealed?.seed(root)
   const database = `seti_prove_${createHash('sha256').update(root).digest('hex').slice(0, 12)}`
   const { token, file } = seedToken(root)
   const log = fs.createWriteStream(path.join(root, 'server.log'), { flags: 'a' })
   const preload = options.keys.length > 0 ? ['--import', './src/prove/key-preload.ts'] : []
   const keyEnv = options.keys.length > 0 ? { [KEY_SOURCES_ENV]: JSON.stringify(options.keys) } : {}
+  const env =
+    sealed === undefined
+      ? instanceEnv(root, database, options.port, options.ownClaude === true)
+      : sealedEnv(root, database, options.port, sealed)
   const child = spawn(process.execPath, ['--import', 'tsx', ...preload, 'src/index.ts'], {
     cwd: SERVER_DIR,
-    env: { ...instanceEnv(root, database, options.port, options.ownClaude === true), ...keyEnv },
+    env: { ...env, ...keyEnv },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })

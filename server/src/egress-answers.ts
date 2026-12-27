@@ -106,11 +106,16 @@ export const signInExpiredText = (server: string) =>
 /** A host as people read it: with its port when that is not 443. */
 export const hostLabel = (host: string, port = 443) => (port === 443 ? host : `${host}:${String(port)}`)
 
+/** How an agent asks the user for a host, as a refusal words it. */
+export function hostAsk(host: string, port = 443): string {
+  const ask = port === 443 ? `host: "${host}"` : `host: "${host}", port: ${String(port)}`
+  return `with the request_change tool ({kind: "allow_host", ${ask}})`
+}
+
 /** Why a host was refused, in the words a command's error output shows the agent. */
 export function refusalText(host: string, port = 443): string {
-  const ask = port === 443 ? `host: "${host}"` : `host: "${host}", port: ${String(port)}`
   return (
     `Seti sandbox: ${hostLabel(host, port)} is not on the allowed hosts list, so retrying will not help. Ask ` +
-    `for it with the request_change tool ({kind: "allow_host", ${ask}}), or tell the user, and wait.`
+    `for it ${hostAsk(host, port)}, or tell the user, and wait.`
   )
 }

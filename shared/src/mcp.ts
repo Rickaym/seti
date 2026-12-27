@@ -302,8 +302,16 @@ export interface IntegrationDriver {
   name: string
   source: 'plugin' | 'user'
   managed: boolean
+  native?: boolean
+  native_stale?: boolean
+  native_tools?: string[]
+  google_project?: string
   revision: string
 }
+export const integrationRuntimeInput = z.object({
+  revision: z.string().regex(/^[a-f0-9]{64}$/u),
+  native: z.boolean(),
+})
 export const integrationOwnerInput = z.object({
   provider: z.enum(['gmail', 'slack', 'whatsapp']),
   managed: z.boolean(),

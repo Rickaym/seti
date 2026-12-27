@@ -52,14 +52,18 @@ describe('handOverDue', () => {
 
 describe('firstTurnStarting', () => {
   it('holds while a running agent has only the user messages', () => {
-    expect(firstTurnStarting(true, [{ kind: 'prompt' }])).toBe(true)
-    expect(firstTurnStarting(true, [{ kind: 'prompt' }, { kind: 'prompt' }])).toBe(true)
+    expect(firstTurnStarting(true, [{ kind: 'prompt' }], 0)).toBe(true)
+    expect(firstTurnStarting(true, [{ kind: 'prompt' }, { kind: 'prompt' }], 0)).toBe(true)
+  })
+
+  it('holds before the first message has a row', () => {
+    expect(firstTurnStarting(true, [], 1)).toBe(true)
   })
 
   it('ends once the agent writes anything, and never shows for an idle or empty agent', () => {
-    expect(firstTurnStarting(true, [{ kind: 'prompt' }, { kind: 'sdk' }])).toBe(false)
-    expect(firstTurnStarting(false, [{ kind: 'prompt' }])).toBe(false)
-    expect(firstTurnStarting(true, [])).toBe(false)
+    expect(firstTurnStarting(true, [{ kind: 'prompt' }, { kind: 'sdk' }], 0)).toBe(false)
+    expect(firstTurnStarting(false, [{ kind: 'prompt' }], 0)).toBe(false)
+    expect(firstTurnStarting(true, [], 0)).toBe(false)
   })
 })
 

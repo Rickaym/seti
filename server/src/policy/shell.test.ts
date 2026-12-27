@@ -29,10 +29,17 @@ describe('splitting a shell line', () => {
     ['cat <<EOF\nhi\nEOF', 'a heredoc'],
     ['for f in *; do rm "$f"; done', 'a loop'],
     ['if true; then ls; fi', 'a branch'],
+    ["echo hi # don't", 'a comment with a quote'],
+    ['echo hi # then; ls', 'a comment with an operator'],
     ['', 'nothing'],
     [`echo ${'x'.repeat(10_001)}`, 'over 10,000 characters'],
   ])('never lets allow rules approve %j: %s', (line) => {
     expect(splitShell(line).plain).toBe(false)
+  })
+
+  it('skips comments, so a quote in one does not hide the next line', () => {
+    expect(splitShell("npm test # it's slow; rm x\ngit push").all).toEqual(["npm test # it's slow; rm x", 'git push'])
+    expect(splitShell('echo a#b; npm test # all').plain).toBe(true)
   })
 
   it('finds commands nested in substitutions, subshells, loops and scripts for deny rules', () => {

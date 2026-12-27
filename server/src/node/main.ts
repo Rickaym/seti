@@ -2,6 +2,7 @@ import { NODE_SOCKET, SDK_MODULE } from '../config.js'
 import '../node-commands.js'
 import { onMemoryEvent } from '../memory-scope.js'
 import { controlLink, nodeLink, reachControl } from '../node-link.js'
+import { skipReportNetwork } from '../process-report.js'
 import { loadSdkModule } from '../runtimes/registry.js'
 import { changedEntry, liveSessions } from '../session-host.js'
 import { killSshAgents } from '../ssh-agent.js'
@@ -12,6 +13,8 @@ import { listenNode } from './socket.js'
 
 /** How long a stopping node gives each step: the record, the cut turns, the last entries. */
 const STOP_GRACE_MS = 7000
+
+skipReportNetwork()
 
 const running = () => liveSessions().filter(([, session]) => session.running && !session.closed)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { definitionOf, EMPTY_DRAFT, idFrom, type DeskDraft } from './desk-draft'
+import { definitionOf, EMPTY_DRAFT, idFrom, newField, type DeskDraft } from './desk-draft'
 
 describe('desk drafts', () => {
   it('make ids from labels, unique among the ones taken', () => {
@@ -9,11 +9,19 @@ describe('desk drafts', () => {
     expect(idFrom('', ['f'])).toBe('f_2')
   })
 
+  it('give each new field a row key of its own, also after the first took an id from its label', () => {
+    const first = { ...newField([]), id: 'team', label: 'Team' }
+    const second = newField([first])
+    expect(second.id).toBe('field')
+    expect(second.key).not.toBe(first.key)
+  })
+
   it("turn a choice's lines into options and drop what other kinds do not take", () => {
     const draft: DeskDraft = {
       ...EMPTY_DRAFT,
       fields: [
         {
+          key: 'team',
           id: 'team',
           label: 'Team',
           kind: 'choice',
@@ -21,7 +29,15 @@ describe('desk drafts', () => {
           options: 'Platform\n\n Payments \n',
           max_length: 9,
         },
-        { id: 'count', label: 'Count', kind: 'number', required: false, options: 'stale', max_length: 40 },
+        {
+          key: 'count',
+          id: 'count',
+          label: 'Count',
+          kind: 'number',
+          required: false,
+          options: 'stale',
+          max_length: 40,
+        },
       ],
     }
     const made = definitionOf(draft)
@@ -35,6 +51,7 @@ describe('desk drafts', () => {
       },
     })
     expect(made.ok && made.definition.fields[1]).not.toHaveProperty('max_length')
+    expect(made.ok && made.definition.fields[0]).not.toHaveProperty('key')
   })
 
   it('names the first problem with a draft the server would refuse', () => {

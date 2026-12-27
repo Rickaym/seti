@@ -27,9 +27,10 @@ import { teamMessages } from './store/team.js'
 import { workspaceRows } from './store/workspaces.js'
 import { createImportedTask, startTask } from './tasks.js'
 import { updateMember } from './team-member.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 import { CITE_REFUSALS } from './user-receipts.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -149,7 +150,7 @@ async function answered(
 }
 
 const cite = async (from: Task, to: { handle: string }, excerpt: string, text = 'Please merge the fix.') =>
-  postTeamMessage({ kind: 'task', taskId: from.id }, text, { to: to.handle, cite: excerpt })
+  postAndSettle({ kind: 'task', taskId: from.id }, text, { to: to.handle, cite: excerpt })
 
 /** The receipt as the recipient's update holds it. */
 async function delivered(from: Task, to: Agent, excerpt: string, text?: string): Promise<UserWordsReceipt> {
@@ -351,10 +352,10 @@ describe('citing the user words (CHAT-19)', () => {
     const [a, b] = [await agent(), await agent()]
     await typed(a.id, WORDS)
     const author = { kind: 'task', taskId: a.id } as const
-    await expect(postTeamMessage(author, `@${b.handle} merge`, { cite: 'merge it' })).rejects.toThrow(
+    await expect(postAndSettle(author, `@${b.handle} merge`, { cite: 'merge it' })).rejects.toThrow(
       CITE_REFUSALS.public,
     )
-    await expect(postTeamMessage(author, 'merge', { to: 'ea', cite: 'merge it' })).rejects.toThrow(CITE_REFUSALS.toEa)
+    await expect(postAndSettle(author, 'merge', { to: 'ea', cite: 'merge it' })).rejects.toThrow(CITE_REFUSALS.toEa)
     expect((await teamMessages.list({ kind: 'user' }, 200)).filter((m) => m.author_task_id === a.id)).toEqual([])
   })
 })
@@ -558,7 +559,7 @@ describe('the receipt as the recipient reads it (CHAT-20)', () => {
   it('shows which message a receipt belongs to when another message points at it', async () => {
     const { a, b, id } = await sent()
     await updateMember(b.id, { deafened: true }, 'user')
-    const replay = await postTeamMessage(
+    const replay = await postAndSettle(
       { kind: 'task', taskId: a.id },
       `Delete the branch too. receipt="${String(id)}"`,
       {
@@ -596,7 +597,7 @@ describe('the receipt as the recipient reads it (CHAT-20)', () => {
 
   it("names the user's public group chat posts since the words apart from the agent's", async () => {
     const { b, id } = await sent()
-    await postTeamMessage({ kind: 'user' }, 'Everyone hold off on merging today')
+    await postAndSettle({ kind: 'user' }, 'Everyone hold off on merging today')
     expect((await readAs(b, { receipt: id })).json()).toMatchObject({
       user_group_chat_since: { count: 1, newest: { text: 'Everyone hold off on merging today' } },
     })

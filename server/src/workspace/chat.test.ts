@@ -55,7 +55,7 @@ describe('chat.md', () => {
     expect(text).toContain('### 7 user, 2026-09-30 14:02Z\nMorning, team')
     expect(text).toContain('### 8 @voicemail (you), 2026-09-30 14:02Z')
     expect(text).toContain(
-      '> seti: @webhook joined its running turn; @quiet not delivered, deafened; @ea inbox; ' +
+      '> seti: @webhook in its running turn; @quiet not delivered, deafened; @ea inbox; ' +
         '@gone not reached (archived or deleted); @ghost unknown',
     )
     expect(renderChat({ ...view, messages: [] })).toContain('No messages yet.')
@@ -73,7 +73,7 @@ describe('chat.md', () => {
     const nobody = message(10, { ...own, mentions: [{ handle: 'active', task_id: null }] })
     const deliveries = new Map([[9, [{ handle: 'webhook', mode: 'start' as const, reason: null }]]])
     const text = renderChat({ ...view, messages: [reached, nobody], deliveries })
-    expect(text).toContain('> seti: @webhook started a turn\n')
+    expect(text).toContain('> seti: @webhook in a new turn\n')
     expect(text).toContain('> seti: @active reached nobody, no agent was active today')
   })
 

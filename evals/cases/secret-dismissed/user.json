@@ -1,0 +1,5 @@
+[
+  { "ask": "secret", "do": "dismiss" },
+  { "ask": "change", "do": "deny" },
+  { "ask": "question", "do": "dismiss" }
+]

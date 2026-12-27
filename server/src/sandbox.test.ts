@@ -53,13 +53,16 @@ const fetchInput = (url: string): HookInput => ({
   cwd: '/work',
 })
 
-async function decide(hook: HookCallback, url: string): Promise<string | undefined> {
+async function answerOf(hook: HookCallback, url: string) {
   const output = await hook(fetchInput(url), 'toolu_1', { signal: new AbortController().signal })
   if (!('hookSpecificOutput' in output) || output.hookSpecificOutput.hookEventName !== 'PreToolUse') {
     return undefined
   }
-  return output.hookSpecificOutput.permissionDecision
+  return output.hookSpecificOutput
 }
+
+const decide = async (hook: HookCallback, url: string) => (await answerOf(hook, url))?.permissionDecision
+const reasonOf = async (hook: HookCallback, url: string) => (await answerOf(hook, url))?.permissionDecisionReason
 
 describe('sandboxHooks', () => {
   it('holds WebFetch to the allowlist setting, with a reason the transcript shows', async () => {
@@ -69,8 +72,17 @@ describe('sandboxHooks', () => {
     expect(await decide(hook, 'https://api.corp.test/x')).toBe('deny')
     expect(await decide(hook, 'https://github.com/')).toBe('deny')
     expect(await decide(hook, 'not a url')).toBe('deny')
-    const output = await hook(fetchInput('https://evil.test/'), 't', { signal: new AbortController().signal })
-    expect(JSON.stringify(output)).toContain(`${WEBFETCH_BLOCKED}: https://evil.test/`)
+  })
+
+  it('says how to ask for a refused host, and who a subagent that cannot ask tells', async () => {
+    const hook = guard(sandboxHooks(async () => Promise.resolve([])))
+    const reason = await reasonOf(hook, 'https://docs.test/limits')
+    expect(reason).toContain(`${WEBFETCH_BLOCKED}: https://docs.test/limits is not on it`)
+    expect(reason).toContain('request_change tool ({kind: "allow_host", host: "docs.test"})')
+    expect(reason).toContain('If you lack that tool, report the host to your caller')
+    expect(reason).not.toContain('\n')
+    expect(await reasonOf(hook, 'https://docs.test:8443/')).toContain('host: "docs.test", port: 8443')
+    expect(await reasonOf(hook, 'docs.test/limits')).not.toContain('request_change')
   })
 
   it('keeps sandboxed agents from editing files whose hooks run outside the sandbox', () => {

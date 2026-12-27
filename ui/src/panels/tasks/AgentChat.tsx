@@ -121,7 +121,7 @@ export function AgentChat({
             <ShellLive progress={shell} />
           </div>
         )}
-        {firstTurnStarting(running, messages) && <StartingLine text={STARTING} />}
+        {firstTurnStarting(running, messages, unsent.count) && <StartingLine text={STARTING} />}
       </TranscriptPane>
       <QueuedInputs task={task} messages={messages} running={running} />
       <Composer

@@ -10,9 +10,10 @@ import { endSession } from '../runner.js'
 import { auditEvents } from '../store/audit.js'
 import { eaInbox, type NewInboxItem } from '../store/inbox.js'
 import { teamMembers } from '../store/team.js'
-import { ensureMember, postTeamMessage } from '../team.js'
+import { ensureMember } from '../team.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { postAndSettle, takeLane } from '../test-team.js'
 import { waitIdle } from '../wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -193,7 +194,7 @@ describe('a relay', () => {
 
   it('reaches the agent that wrote to the EA and the agents its message names', async () => {
     const handle = (await ensureMember(release)).handle
-    const posted = await postTeamMessage({ kind: 'task', taskId: billing.id }, `@ea can @${handle} take the demo test?`)
+    const posted = await postAndSettle({ kind: 'task', taskId: billing.id }, `@ea can @${handle} take the demo test?`)
     const id = await item({ kind: 'team_mention', task_id: billing.id, message_id: posted.message.id, url: null })
     expect((await relay(id, release.id, 'Billing export hands you the browser test for the demo flow.')).status).toBe(
       200,
@@ -248,6 +249,13 @@ describe('a relay', () => {
     expect((await sendRaw('POST', `/relays/${String(sent.id)}/take-back`, {}, USER)).status).toBe(409)
     const event = await lastAudit('ea.relay_taken_back')
     expect(event?.subject_id).toBe(api.id)
+  })
+
+  it('waits, and can be taken back, while Seti is still handing it over', async () => {
+    const free = takeLane(api.id)
+    const sent = await data<EaRelay>(await relay(await item(), api.id, OWN_WORDS))
+    expect(sent).toMatchObject({ mode: 'start', pending: true })
+    await free()
   })
 
   it('shows on the inbox entry that delivered its item', async () => {

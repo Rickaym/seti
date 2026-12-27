@@ -122,6 +122,9 @@ export class ScriptedResponses {
   readonly bodies: string[] = []
   /** The tokens each response reports it used. */
   tokens = 1240
+  /** Where every script answers, once started. */
+  baseUrl = ''
+  private scripts = 0
   private rootThread = ''
   private childSteps: Step[][] = []
   private turns: Step[][] = []
@@ -142,11 +145,16 @@ export class ScriptedResponses {
   /** Starts listening on a free loopback port; resolves with the base URL Codex is given. */
   async start(): Promise<string> {
     await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve))
-    return `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}/v1`
+    this.baseUrl = `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}/v1`
+    return this.baseUrl
   }
 
-  /** Plays this script from its first turn; earlier state is forgotten. */
-  play(turns: Step[][], childSteps: Step[][] = []): void {
+  /**
+   * Plays this script from its first turn; earlier state is forgotten. Returns a base URL that
+   * answers only while this script plays, so a process left from an earlier one gets no part of it.
+   */
+  play(turns: Step[][], childSteps: Step[][] = []): string {
+    this.scripts += 1
     this.childSteps = childSteps
     this.turns = turns
     this.rootThread = ''
@@ -154,6 +162,13 @@ export class ScriptedResponses {
     this.early = false
     this.states.clear()
     this.order.clear()
+    return this.baseUrl.replace(/v1$/, `script-${String(this.scripts)}/v1`)
+  }
+
+  /** Whether a request came to the script that plays now, or to the address every script shares. */
+  private plays(url: string): boolean {
+    const [, script] = /^\/script-(\d+)\//.exec(url) ?? []
+    return script === undefined || Number(script) === this.scripts
   }
 
   close(): void {
@@ -167,7 +182,8 @@ export class ScriptedResponses {
       raw += chunk.toString('utf8')
     })
     req.on('end', () => {
-      if (req.method !== 'POST' || !(req.url ?? '').endsWith('/responses')) {
+      const url = req.url ?? ''
+      if (req.method !== 'POST' || !url.endsWith('/responses') || !this.plays(url)) {
         res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":{"message":"not scripted"}}')
         return
       }

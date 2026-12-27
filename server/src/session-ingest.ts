@@ -30,6 +30,7 @@ import { reportMemoryEvent } from './memory-scope.js'
 import { serveNode } from './node-link.js'
 import { answerOutputScrub, knownValueRedactor } from './output-scrub-task.js'
 import { outwardCalls } from './outward.js'
+import { storeOrOwe } from './owed-entries.js'
 import type { Alongside } from './pg.js'
 import { openPrompt } from './prompt-open.js'
 import { markQueued } from './queued-prompts.js'
@@ -39,7 +40,7 @@ import { followRuleNotes, forgetRuleNotes } from './rule-notes.js'
 import { sessionTotal, withTurnCost } from './runtimes/claude/cost.js'
 import { secretAnswers } from './secret-asks.js'
 import { sessionLost } from './session-lost.js'
-import { mirrorSession } from './session-mirror.js'
+import { isRunning, mirrorSession } from './session-mirror.js'
 import { processStarted, recordStart, settleRewind, setupAnswers } from './session-setup.js'
 import { unstored } from './session-start.js'
 import { forgetSessionTools } from './session-tools.js'
@@ -202,6 +203,10 @@ async function sessionClosed(taskId: string, since: number | null): Promise<void
   }
 }
 
+/** Whether the agent still shows as working though no turn of it runs. */
+const showsEndedTurn = async (taskId: string): Promise<boolean> =>
+  !isRunning(taskId) && (await tasks.get(taskId))?.status === 'running'
+
 type EntryOf<T extends JournalEntry['type']> = Extract<JournalEntry, { type: T }>
 type Ingest = { [T in JournalEntry['type']]: (taskId: string, entry: EntryOf<T>) => unknown }
 
@@ -214,12 +219,19 @@ const ingest: Ingest = {
     await turnStarted(taskId)
     await setStatus(taskId, 'running')
   },
-  'turn.ended': async (taskId, ended) => {
-    const { status, error } = await settleLimitEnd(taskId, ended)
-    await reportTurnEnd(taskId, status, error)
-  },
+  'turn.ended': async (taskId, ended) =>
+    storeOrOwe(
+      taskId,
+      "the turn's end",
+      async () => {
+        const { status, error } = await settleLimitEnd(taskId, ended)
+        await reportTurnEnd(taskId, status, error)
+      },
+      async () => showsEndedTurn(taskId),
+    ),
   note: async (taskId, { error }) => appendMessage(taskId, { kind: 'seti', payload: { error } }),
-  'queued.settled': async (taskId, { promptId, state }) => markQueued(taskId, promptId, state),
+  'queued.settled': async (taskId, { promptId, state }) =>
+    storeOrOwe(taskId, `queued message ${String(promptId)}`, async () => markQueued(taskId, promptId, state)),
   'session.opened': (taskId) => sessionSince.delete(taskId),
   'session.started': (taskId, { warm }) => {
     processStarted(taskId, warm)
