@@ -1,3 +1,4 @@
+import { commentsOf } from '../shell-comments.js'
 import { spend } from './budget.js'
 import { tooLong } from './command-size.js'
 import { rawWords } from './shell-forms.js'
@@ -46,6 +47,7 @@ class Scanner {
   /** Heredocs opened on the current line, whose bodies start at its end. */
   private docs: Heredoc[] = []
   private readonly line: string
+  private readonly comments: ReadonlyMap<number, number>
 
   /** Whether heredoc bodies read as data rather than as commands. */
   private readonly docsAsData: boolean
@@ -54,6 +56,7 @@ class Scanner {
 
   constructor(line: string, docsAsData = false) {
     this.line = line
+    this.comments = tooLong(line) ? new Map() : commentsOf(line)
     this.docsAsData = docsAsData
   }
 
@@ -161,7 +164,20 @@ class Scanner {
       this.quote = char
       return i + 1
     }
-    return this.bracket(char, i) ?? this.operator(i) ?? i + 1
+    return this.unquoted(char, i)
+  }
+
+  private unquoted(char: string, i: number): number {
+    return this.comment(i) ?? this.bracket(char, i) ?? this.operator(i) ?? i + 1
+  }
+
+  /** Skips a comment; one that reads as more than words is left for a person to approve. */
+  private comment(i: number): number | null {
+    const end = this.comments.get(i) ?? null
+    if (end !== null && /['"`\\$();|&<>]/.test(this.line.slice(i, end))) {
+      this.scan.complete = false
+    }
+    return end
   }
 
   /** Inside double quotes only a substitution opens; it reads as a line of its own. */
@@ -260,7 +276,7 @@ const CONTROL = /^(if|for|while|until|case|select|function|\{|\[\[)\s/
 /** A command without the loop, branch and group words in front of it. */
 function bare(part: string): string {
   const text = part.replace(KEYWORDS, '').trimEnd()
-  return (text.endsWith('}') ? text.slice(0, -1) : text).trim()
+  return text.replace(/(?<!\S)\}$/, '').trim()
 }
 
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh'])
