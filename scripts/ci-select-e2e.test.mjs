@@ -252,8 +252,8 @@ describe('planShards', () => {
   it('runs no split shard for phone specs alone, and the full matrix for everything', () => {
     assert.equal(planShards({ all: false, specs: ['card.phone.spec.ts'], reasons: [] }, times, 240).split, 0)
     const full = planShards({ all: true, specs: [], reasons: [] }, times, 240)
-    assert.equal(full.inline, 12)
-    assert.equal(full.split, 6)
+    assert.equal(full.inline, 8)
+    assert.equal(full.split, 4)
   })
 })
 

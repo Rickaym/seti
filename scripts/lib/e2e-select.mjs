@@ -323,8 +323,8 @@ export function selectSpecs(inputs) {
   return { all: false, specs, reasons }
 }
 
-/** Shards of a full run, as the workflow ran them before selection. */
-const FULL_SHARDS = { inline: 12, split: 6 }
+/** Shards of a full run: with three workers each, about eleven minutes of tests per shard. */
+const FULL_SHARDS = { inline: 8, split: 4 }
 
 /**
  * Shards for a selection: enough that each holds about `budget` seconds of measured spec time.

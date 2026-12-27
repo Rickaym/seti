@@ -9,10 +9,10 @@ import { readJson } from './lib/read-json.mjs'
 const ROOT = path.resolve(import.meta.dirname, '..')
 const TIMES = path.join(ROOT, 'e2e', 'shard-times.json')
 const WEBKIT_SPEC = 'share-render-isolation.spec.ts'
-/** Measured spec seconds per shard: about two and a half minutes of tests on two workers. */
-const BUDGET = 240
+/** Measured spec seconds per shard: about two and a half minutes of tests on three workers. */
+const BUDGET = 360
 const SETUP_MINUTES = 1.5
-const WORKERS = 2
+const WORKERS = 3
 const SLOWDOWN = 1.25
 
 const USAGE = `usage:

@@ -335,7 +335,7 @@ jobs:
           SETI_UI_SOURCEMAP: ${{ env.COVERAGE == 'true' && '1' || '' }}
       - run: pnpm e2e --shard=${{ matrix.shard }}/${{ matrix.shards }} ${{ matrix.node == 'split' && '--project=desktop' || '' }}
         env:
-          SETI_E2E_WORKERS: 2
+          SETI_E2E_WORKERS: 3
           SETI_E2E_NODE: ${{ matrix.node }}
           SETI_E2E_TIMES: ${{ runner.temp }}/e2e-times/${{ matrix.node }}-${{ matrix.shard }}.json
           SETI_E2E_FAILED: ${{ runner.temp }}/e2e-failed/${{ matrix.node }}-${{ matrix.shard }}.json
