@@ -1,6 +1,7 @@
 import type { ReachVia } from '@seti/shared'
 import type { Target } from './egress-answers.js'
-import { ANTHROPIC_HOSTS, isGitHub, openHost, type HostChecks } from './egress-hosts.js'
+import { ANTHROPIC_HOSTS } from './egress-anthropic.js'
+import { isGitHub, openHost, type HostChecks } from './egress-hosts.js'
 import { placeholderAllowed, type EgressPlaceholder } from './egress-placeholders.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { classifyGitHub } from './egress-writes.js'

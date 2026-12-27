@@ -6,6 +6,7 @@ import { agentPathsOnDisk } from './agent-paths.js'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
 import { hostLabel, type Target } from './egress-answers.js'
+import { connectorKey } from './egress-anthropic.js'
 import {
   connectionEnv,
   connectionPlaceholders,
@@ -204,7 +205,7 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
     rules: [...connectionRules(grant.connections, value), ...mcpLoginRules(grant.mcp, mcp)],
     placeholders: connectionPlaceholders(grant.connections, value),
     modelHosts: bodyUnread(grant),
-    deniedConnectors: new Set(grant.deniedConnectors),
+    deniedConnectors: new Set(grant.deniedConnectors.map(connectorKey)),
     login: grant.login,
     anthropic: grant.anthropic,
     codexAccount: grant.codexAccount,

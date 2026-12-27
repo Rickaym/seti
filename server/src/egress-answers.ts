@@ -33,12 +33,12 @@ export const NO_CLAUDE_CREDENTIAL = JSON.stringify({
   },
 })
 
-export const connectorOff = (id: string) =>
-  JSON.stringify({ error: `Seti: the MCP server ${id} is turned off for this agent. Ask the user to turn it on.` })
-
 /** GitHub has no write that needs a protocol upgrade, so the proxy refuses one before it is held. */
 export const UPGRADED_WRITE =
   'Seti sandbox proxy: a write to GitHub cannot ask for a protocol upgrade. Send it plainly.'
+
+/** No model call or connector needs an upgrade, and what follows one goes out unread. */
+export const UPGRADED_CLAUDE = 'Seti sandbox proxy: a request to Anthropic cannot ask for a protocol upgrade.'
 
 /** Why the proxy refuses a request to GitHub that another method could be read from. */
 export const OVERRIDDEN_METHOD =

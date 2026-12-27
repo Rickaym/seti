@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { isRecord, type SandboxMcpServer, type SandboxPolicy, urlAllowed } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
-import { MCP_PROXY_HOST } from './egress-hosts.js'
+import { MCP_PROXY_HOST } from './egress-anthropic.js'
 import {
   createMcpTokens,
   holdsToken,

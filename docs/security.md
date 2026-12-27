@@ -546,6 +546,36 @@ because a mask catches only an exact copy: a host that escapes, encodes, compres
 value would pass it anyway, and masking would mean holding and rewriting every response from the
 host. Treat a host with Body on as able to show the value to the agent if it echoes its input.
 
+## What an agent can do with your Claude login
+
+The Claude login opens your account, not only the models, so the proxy signs few requests with it
+and answers every other one to `api.anthropic.com` and `mcp-proxy.anthropic.com` itself, with 403
+([EGR-27](protocol.md#73-egress)). It compares the method and the whole path, so no other spelling of
+a path gets through. The rule is the same for a sign-in, a saved login and the token from
+`claude setup-token`.
+
+| Request                                       | Leaves with          |
+| --------------------------------------------- | -------------------- |
+| Model calls and token counts                  | your Claude login    |
+| Your organization's limits and settings, read | your Claude login    |
+| The list of your claude.ai connectors         | your connector login |
+| A connector the agent has on                  | your connector login |
+| WebFetch's check of a site                    | no login             |
+| Feature flags, the MCP server list, telemetry | no login             |
+| Anything else                                 | not sent             |
+
+So an agent cannot reach your files, sessions, routines, API keys, usage or profile at Anthropic, or
+a connector you turned off. Claude Code's own features that need those, such as `/usage`, routines
+and artifacts, do not work inside an agent, including one outside the sandbox with Seti's proxy on.
+Without a login that has the connector scope, connectors answer 401 and never use the model login.
+The proxy also drops an Anthropic key of your own from requests to these hosts, so a connection
+there does not open other paths.
+
+What remains: a model call can ask for whatever the Messages API offers, such as web search or a file
+named by its ID, and spends your plan. An agent can read the list of your connectors, the ones you
+turned off included. On an agent outside the sandbox none of this is enforced, since it can go
+around the proxy.
+
 ## GitHub App sign-in
 
 A credential can sign its agents in to GitHub as a GitHub App instead of, or beside, its

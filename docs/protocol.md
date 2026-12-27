@@ -2168,6 +2168,21 @@ interrupted only for that.
   characters removed, each cut to 200 characters and secrets redacted; they never reach the audit,
   Settings or the agent.
 
+- EGR-27: The proxy MUST decide each request to Anthropic's hosts by its host, method and whole path
+  as sent, before the query, and nothing else; another spelling of a path (a dot segment, a doubled
+  or trailing slash, an escaped character, an absolute URL) is another path. The agent's Claude
+  login, a sign-in or a stored token alike, signs only model calls (`POST` to `/v1/messages` and
+  `/v1/messages/count_tokens`) and reads of the organization's rules for Claude Code (`GET` of
+  `/api/claude_code/policy_limits` and `/api/claude_code/settings`). The connector token signs only
+  `GET /v1/mcp_servers` and, on the MCP proxy, `POST`, `GET` and `DELETE` of `/v1/mcp/<connector>`
+  for a connector the agent has on, whichever prefix its id is written with; with no such token the
+  answer is 401, never the Claude login. Four requests leave without a login: `GET` of
+  `/api/web/domain_info` and `/api/directory/server-urls`, and `POST` to `/api/eval/sdk-<key>` and
+  `/api/event_logging/v2/batch`. Every other request, and every protocol upgrade, MUST be answered
+  403 by the proxy and not sent. A login the sandbox set never leaves.
+  Why: the login opens the user's whole Claude account, so an agent that was misled could use its
+  files, sessions, routines and keys without ever seeing the login.
+
 ### 7.4 Permission rules and requests
 
 - PERM-1: A rule (`allow`, `ask`, `deny`, `review`) applies to one agent or all.

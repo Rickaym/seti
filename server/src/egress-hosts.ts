@@ -1,28 +1,10 @@
 import dns from 'node:dns/promises'
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http'
 import net from 'node:net'
-import { isGitHubOwner, PROVIDERS, urlAllowed, type ReachVia } from '@seti/shared'
-import { PROVING_LOGIN_FILE } from './config.js'
+import { isGitHubOwner, urlAllowed, type ReachVia } from '@seti/shared'
 import { noValue, type Target, unlessLate } from './egress-answers.js'
+import { ANTHROPIC_HOSTS, anthropicSigner, type SentRequest } from './egress-anthropic.js'
 import { isAwsHost } from './egress-aws.js'
-
-/** Claude Code talks to this host; the proxy always lets it through with the real credential. */
-export const ANTHROPIC_HOST = new URL(PROVIDERS.anthropic.baseUrl).hostname
-
-/** Anthropic's MCP proxy, which serves claude.ai connectors to the account's OAuth token. */
-export const MCP_PROXY_HOST = 'mcp-proxy.anthropic.com'
-
-export const ANTHROPIC_HOSTS: readonly string[] = [ANTHROPIC_HOST, MCP_PROXY_HOST]
-
-/** Paths of api.anthropic.com that act for the account, such as the connector list, not inference. */
-const ACCOUNT_PATHS = ['/v1/mcp_servers', '/api/oauth/']
-
-/** The only requests a sealed proving run signs: the owner's login also opens their account. */
-const INFERENCE_PATHS = ['/v1/messages', '/v1/messages/count_tokens']
-
-/** Whether a request to Anthropic is a model call and nothing else, by its exact path. */
-const isInference = (host: string, requestPath: string): boolean =>
-  host === ANTHROPIC_HOST && INFERENCE_PATHS.includes(requestPath.split('?')[0] ?? '')
 
 /** GitHub hosts whose requests carry the fine-grained token; git uses github.com itself. */
 const GITHUB_HOSTS = ['github.com', 'api.github.com', 'uploads.github.com'] as const
@@ -76,6 +58,15 @@ function picksInstallation(host: string, requestPath: string): boolean {
   return host === 'api.github.com' && (pathname === '/graphql' || pathname.startsWith('/search/'))
 }
 
+/** Headers for a request to Anthropic, without any login the sandbox sent. */
+export function withoutLogin(headers: IncomingHttpHeaders): OutgoingHttpHeaders {
+  const kept = withoutHopByHop(headers)
+  delete kept.authorization
+  delete kept['x-api-key']
+  delete kept.cookie
+  return kept
+}
+
 /**
  * Headers for a request to Anthropic or GitHub: whatever credential the sandbox sent is dropped
  * and the host's real one, if any, put in its place. Null when Claude has no credential.
@@ -85,30 +76,16 @@ export function injectCredentials(
   headers: IncomingHttpHeaders,
   token: string | null,
 ): OutgoingHttpHeaders | null {
+  if (ANTHROPIC_HOSTS.includes(host)) {
+    return token === null ? null : { ...withoutLogin(headers), authorization: `Bearer ${token}` }
+  }
   const out = withoutHopByHop(headers)
   delete out.authorization
-  if (ANTHROPIC_HOSTS.includes(host)) {
-    if (token === null) {
-      return null
-    }
-    delete out['x-api-key']
-    out.authorization = `Bearer ${token}`
-    return out
-  }
   if (token !== null) {
     const basic = Buffer.from(`x-access-token:${token}`).toString('base64')
     out.authorization = host === 'github.com' ? `Basic ${basic}` : `Bearer ${token}`
   }
   return out
-}
-
-/** The connector a request through Anthropic's MCP proxy is for, from /v1/mcp/{server_id}. */
-export function connectorOf(host: string, requestPath: string): string | null {
-  if (host !== MCP_PROXY_HOST) {
-    return null
-  }
-  const match = /^\/v1\/mcp\/([^/?#]+)/.exec(requestPath)
-  return match?.[1] ?? null
 }
 
 /**
@@ -181,23 +158,18 @@ export const modelOnly = (claude: () => Promise<string | null>) => ({
   connectorAllowed: () => false,
 })
 
-/** The Claude or GitHub credential of a request to a host Seti authenticates itself. */
-export async function builtinCredential(
-  credentials: EgressCredentials,
-  host: string,
-  requestPath: string,
-  sealed = PROVING_LOGIN_FILE !== '',
-): Promise<string | null> {
-  const account = host === MCP_PROXY_HOST || ACCOUNT_PATHS.some((prefix) => requestPath.startsWith(prefix))
+/**
+ * The Claude or GitHub credential of a request to a host Seti authenticates itself. The connector
+ * token never gives way to the Claude login, which would open more than connectors.
+ */
+export async function builtinCredential(credentials: EgressCredentials, request: SentRequest): Promise<string | null> {
+  const { host, path } = request
   if (ANTHROPIC_HOSTS.includes(host)) {
-    if (sealed && !isInference(host, requestPath)) {
-      return null
-    }
-    const connector = account ? await credentials.connector().catch(noValue) : null
-    return connector ?? credentials.claude().catch(noValue)
+    const signer = anthropicSigner(request)
+    return signer === 'claude' || signer === 'connector' ? credentials[signer]().catch(noValue) : null
   }
-  const owner = githubOwnerOf(host, requestPath)
-  return credentials.github(owner, owner === null && picksInstallation(host, requestPath)).catch(noValue)
+  const owner = githubOwnerOf(host, path)
+  return credentials.github(owner, owner === null && picksInstallation(host, path)).catch(noValue)
 }
 
 /** What decides whether a host no rule covers is open to the agent. */
