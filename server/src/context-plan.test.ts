@@ -8,7 +8,9 @@ import { sql, tasks } from './db.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { addEndpoint, removeEndpoint } from './model-endpoints.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
+import { registerContextProvider } from './session-options.js'
 import { listSessionTools } from './session-tools.js'
+import { sessionSetiServers } from './seti-tools/server.js'
 import { taskMcpChoices } from './store/mcp.js'
 import { clearConnections } from './test-connections.js'
 
@@ -95,5 +97,18 @@ describe('an agent on a built-in model', () => {
     expect((await setiToolNames(task))?.length).toBeGreaterThan(20)
     expect(await taskDeniedServers(task.id)).not.toContain(SERVER)
     expect((await contextBudget(task)).window).toBeNull()
+  })
+
+  it("gets its tools without building Seti's instructions again", async () => {
+    const task = await agentOn(null)
+    let built = 0
+    registerContextProvider((taskId) => {
+      built += taskId === task.id ? 1 : 0
+      return null
+    })
+    await sessionSetiServers(task)
+    expect(built).toBe(0)
+    await systemAppend(task.id)
+    expect(built).toBe(1)
   })
 })
