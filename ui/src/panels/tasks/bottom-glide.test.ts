@@ -68,6 +68,20 @@ describe('bottomGlide', () => {
     expect(pending()).toBe(false)
   })
 
+  it('never moves up when its first frame carries a time from before it began', () => {
+    const el = scroller(2000, 1000)
+    const { frames, advance } = handFrames()
+    bottomGlide(
+      () => el,
+      () => true,
+      frames,
+    ).toBottom()
+    advance(-4)
+    expect(el.scrollTop).toBe(1000)
+    advance(4 + GLIDE_MS)
+    expect(el.scrollTop).toBe(1200)
+  })
+
   it('follows rows that keep arriving while it glides', () => {
     const el = scroller(2000, 1000)
     const { frames, advance } = handFrames()

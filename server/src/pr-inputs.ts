@@ -6,6 +6,7 @@ import { canPollGithub } from './github-cache.js'
 import { fetchWatchedPrs, viewerLogin, type WatchedPr } from './github.js'
 import { deliverInputs } from './inputs.js'
 import { withActivity } from './pr-activity.js'
+import { ciWatch, type CiWatch } from './pr-ci-watch.js'
 import { unlinkEndedPrs } from './pr-ended.js'
 import { freshPosts, prEvents, type PrPost, type PrReader, type PrSnapshot } from './pr-events.js'
 import { agentEnders, agentPosts, awaitsCi } from './pr-self.js'
@@ -17,6 +18,9 @@ import { inputSubtask } from './subtask-prs.js'
 
 /** Updates held for a running subagent go out after this long even if it never ends. */
 const PR_HOLD_MAX_MS = 30 * 60_000
+
+/** How often PRs with a CI result on its way are asked about, between the polls of every PR. */
+const CI_POLL_MS = 5_000
 
 /** Where the updates of a running subagent's PRs wait, so they outlast a restart. */
 interface HeldStore {
@@ -84,6 +88,10 @@ export interface PrInputDeps {
   canPoll?: () => Promise<boolean>
   /** Holds updates while the subagent that owns the PR runs; without it they go out at once. */
   held?: HeldStore
+  /** Knows which PRs have a CI result on its way; without it every PR is asked about at one pace. */
+  ci?: CiWatch
+  /** The PRs linked to any of the tasks. */
+  linkedTo?: (taskIds: readonly string[]) => Promise<string[]>
   now?: () => number
 }
 
@@ -159,6 +167,13 @@ export function createPrInputPoller(deps: PrInputDeps) {
     }
   }
 
+  /** Whether a pass on a PR Seti already follows is too fresh to report. */
+  function heldBack(previous: PrSnapshot | undefined, pr: WatchedPr): boolean {
+    const passed = previous?.ci?.state === 'success' ? previous.ci.oid : null
+    const settled = deps.ci?.settled(pr, passed, now()) ?? true
+    return previous?.state === 'open' && !settled
+  }
+
   async function collect(urls: readonly string[], found: Map<string, WatchedPr | null>, viewer: string) {
     const perTask = new Map<string, PrInput[]>()
     const perWatch = new Map<string, PrInput[]>()
@@ -168,6 +183,9 @@ export function createPrInputPoller(deps: PrInputDeps) {
         continue
       }
       const previous = await deps.snapshot(url)
+      if (heldBack(previous, pr)) {
+        continue
+      }
       const own = await ownActions(previous, pr, viewer)
       const { inputs, next } = prEvents(previous, pr, { posts: new Set(own.posts.keys()) }, now())
       const asked = freshPosts(previous, pr).some((post) => !own.posts.has(post.id))
@@ -185,36 +203,58 @@ export function createPrInputPoller(deps: PrInputDeps) {
     return { perTask, perWatch }
   }
 
-  async function poll(): Promise<void> {
+  /** Asks GitHub about the PRs and hands each task and the EA what changed. */
+  async function report(urls: readonly string[]): Promise<void> {
+    if (urls.length === 0) {
+      return
+    }
+    if (deps.canPoll !== undefined && !(await deps.canPoll())) {
+      deps.onError(new Error('the GitHub GraphQL budget is low; polling waits for it to refill'))
+      return
+    }
+    const [viewer, found] = await Promise.all([deps.viewer(), deps.fetch(urls)])
+    const { perTask, perWatch } = await collect(urls, found, viewer)
+    for (const [taskId, inputs] of perWatch) {
+      await deps.notifyEa?.(taskId, inputs)
+    }
+    for (const [taskId, inputs] of perTask) {
+      try {
+        await deps.deliver(taskId, inputs)
+      } catch (e) {
+        deps.onError(e)
+      }
+    }
+    await deps.unlinkEnded?.()
+  }
+
+  async function reportAll(): Promise<void> {
+    if (deps.held !== undefined) {
+      await release(deps.held)
+    }
+    const urls = await deps.watched()
+    deps.ci?.keep(urls)
+    await report(urls)
+  }
+
+  /** Only the PRs whose CI result is on its way; asks nothing while there are none. */
+  async function reportCi(ci: CiWatch): Promise<void> {
+    const pushers = ci.pushers(now())
+    const unfinished = ci.unfinished(now())
+    if (pushers.length === 0 && unfinished.length === 0) {
+      return
+    }
+    const pushed = pushers.length === 0 ? [] : ((await deps.linkedTo?.(pushers)) ?? [])
+    const due = new Set([...unfinished, ...pushed])
+    await report((await deps.watched()).filter((url) => due.has(url)))
+  }
+
+  async function alone(work: () => Promise<void>): Promise<void> {
     if (polling) {
       return
     }
     polling = true
     try {
-      if (deps.held !== undefined) {
-        await release(deps.held)
-      }
-      const urls = await deps.watched()
-      if (urls.length === 0) {
-        return
-      }
-      if (deps.canPoll !== undefined && !(await deps.canPoll())) {
-        deps.onError(new Error('the GitHub GraphQL budget is low; polling waits for it to refill'))
-        return
-      }
-      const [viewer, found] = await Promise.all([deps.viewer(), deps.fetch(urls)])
-      const { perTask, perWatch } = await collect(urls, found, viewer)
-      for (const [taskId, inputs] of perWatch) {
-        await deps.notifyEa?.(taskId, inputs)
-      }
-      for (const [taskId, inputs] of perTask) {
-        try {
-          await deps.deliver(taskId, inputs)
-        } catch (e) {
-          deps.onError(e)
-        }
-      }
-      await deps.unlinkEnded?.()
+      await work()
     } catch (e) {
       deps.onError(e)
     } finally {
@@ -222,13 +262,28 @@ export function createPrInputPoller(deps: PrInputDeps) {
     }
   }
 
+  const poll = async () => alone(reportAll)
+  const pollCi = async () => (deps.ci === undefined ? undefined : alone(reportCi.bind(null, deps.ci)))
+
   return {
     poll,
-    /** Polls on an interval, and first drops links to PRs that ended while Seti was down. */
+    pollCi,
+    /**
+     * Polls every PR on an interval and those with CI on its way more often between, and first
+     * drops links to PRs that ended while Seti was down.
+     */
     start: (intervalMs = PR_POLL_MS) => {
       if (timer === null) {
         deps.unlinkEnded?.().catch(deps.onError)
-        timer = setInterval(() => void poll(), intervalMs)
+        let lastFull = now()
+        timer = setInterval(
+          () => {
+            const full = !polling && now() - lastFull >= intervalMs
+            lastFull = full ? now() : lastFull
+            void (full ? poll() : pollCi())
+          },
+          Math.min(CI_POLL_MS, intervalMs),
+        )
       }
     },
     stop: () => {
@@ -260,6 +315,8 @@ export const prInputs = createPrInputPoller({
   changed: prChanged,
   canPoll: async () => canPollGithub(),
   held: prHeld,
+  ci: ciWatch,
+  linkedTo: prWatch.linkedTo,
   onError: (error) => {
     const message = errorText(error)
     if (message !== lastError) {

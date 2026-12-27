@@ -16,6 +16,7 @@ import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
+import { questions } from './store/questions.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
@@ -277,26 +278,25 @@ describe('races on a renamed secret', () => {
           resolve(undefined)
         }
       })
-      const get = tasks.get.bind(tasks)
-      let armed = true
-      const held = vi.spyOn(tasks, 'get').mockImplementation(async (id) => {
-        if (armed && id === task.id) {
-          armed = false
-          await gate
-        }
-        return get(id)
+      const settle = questions.supplied.bind(questions)
+      const held = vi.spyOn(questions, 'supplied').mockImplementationOnce(async (id) => {
+        await gate
+        return settle(id)
       })
       const [first, second, secondValue] = [fresh('FIRST'), fresh('SECOND'), fixtureValue()]
       const saving = supplySecret(question.id, fixtureValue(), first)
-      await vi.waitFor(() => {
-        expect(armed).toBe(false)
-      })
-      await expect(supplySecret(question.id, secondValue, second)).rejects.toThrow(
-        'Another answer to this question is being saved',
-      )
-      release()
-      await saving
-      held.mockRestore()
+      try {
+        await vi.waitFor(() => {
+          expect(held).toHaveBeenCalledOnce()
+        })
+        await expect(supplySecret(question.id, secondValue, second)).rejects.toThrow(
+          'Another answer to this question is being saved',
+        )
+      } finally {
+        release()
+        await saving
+        held.mockRestore()
+      }
       expect(await answer).toContain(`use ${first} from now on`)
       const dir = agentPathsOnDisk(task.id).secrets
       expect(fs.existsSync(path.join(dir, second))).toBe(false)

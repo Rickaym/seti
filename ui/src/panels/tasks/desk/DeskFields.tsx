@@ -113,7 +113,7 @@ export function DeskFields({ fields, onChange, onAdd, onRemove }: DeskFieldsProp
         <ul className="space-y-2">
           {fields.map((field, index) => (
             <FieldRow
-              key={field.id}
+              key={field.key}
               field={field}
               onChange={(next) => {
                 onChange(index, next)
@@ -131,7 +131,7 @@ export function DeskFields({ fields, onChange, onAdd, onRemove }: DeskFieldsProp
         variant="outline"
         disabled={fields.length >= DESK_LIMITS.fields}
         onClick={() => {
-          onAdd(newField(fields.map((field) => field.id)))
+          onAdd(newField(fields))
         }}
       >
         <Plus />

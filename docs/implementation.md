@@ -150,10 +150,13 @@ with another top-level folder.
   `LoadCredential=`. Values set in the UI are sealed into PostgreSQL by `server/src/secret-box.ts`
   under the `secret-key` file (SEC-5). [Security](security.md#where-each-secret-lives) lists each.
 - Archiving packs an agent's folder and workspace into
-  `~/.seti/archive/<task id>/files-<stamp>.tar.zst`, leaving out the rebuildable folders Storage
-  names (`REBUILDABLE_DIRS` and `REBUILDABLE_IF_IGNORED` in `shared/src/storage.ts`), and reads
-  the bundle back in full before it removes an original. Its transcript moves into a compressed
-  `task_archive` row.
+  `~/.seti/archive/<task id>/files-<stamp>.tar.zst`. `server/src/archive-survey.ts` first lists
+  what is there and picks what stays out: the folders Storage judges rebuildable
+  (`judgeCandidates` in `server/src/rebuildable.ts`), so `dist`, `build`, `target` and `coverage`
+  only where git ignores them. It also keeps build output that only a folder above it makes
+  ignored, one that holds a repository with unsaved work, and every folder in a repository's own
+  data. Before an original goes, the bundle is read back in full and must hold every path the
+  survey kept. Its transcript moves into a compressed `task_archive` row.
 - A published shared tool is written to `shared-tools/<name>-<hash>` under Seti's home (`tool.json`
   and the script); startup rewrites missing folders from the `shared_tool` table and removes the
   rest. Each session gets one stdio MCP server, `shared`, which is `server/src/shared-tool-server.ts`.
