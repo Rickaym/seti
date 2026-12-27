@@ -45,6 +45,18 @@ async function newTask(id: string): Promise<string> {
 
 const statusOf = async (id: string) => (await tasks.get(id))?.status
 
+/** Longer than what the database refused takes to be stored again. */
+const RETRIED_MS = 10_000
+
+async function failed(id: string): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      expect(await statusOf(id)).toBe('error')
+    },
+    { timeout: RETRIED_MS },
+  )
+}
+
 const prompts = async (id: string) =>
   (await messages.page(id, 100)).messages.flatMap((row) =>
     row.kind === 'prompt' ? [[row.payload.text, row.payload.queued ?? null]] : [],
@@ -83,11 +95,14 @@ describe('a turn the database went away from', () => {
     ])
     await finishAway(() => !isRunning(id))
     expect(sessionState(id)).toEqual({ open: false, background: 0 })
-    await vi.waitFor(async () => {
-      expect(await statusOf(id)).toBe('error')
-    })
+    await failed(id)
     expect((await tasks.get(id))?.last_error).toBeTruthy()
-    expect((await prompts(id))[1]).toEqual(['and this', 'removed'])
+    await vi.waitFor(
+      async () => {
+        expect((await prompts(id))[1]).toEqual(['and this', 'removed'])
+      },
+      { timeout: RETRIED_MS },
+    )
 
     await runTurn(id, 'next')
     await waitIdle(id)
@@ -100,9 +115,7 @@ describe('a turn the database went away from', () => {
     await startWork(id)
     await runTurn(id, 'instead', { interrupt: true })
     await finishAway(() => startFailed(id))
-    await vi.waitFor(async () => {
-      expect(await statusOf(id)).toBe('error')
-    })
+    await failed(id)
     expect(await retryLastPrompt(id)).toEqual({ prompt: 'instead', outcome: 'started' })
     await waitIdle(id)
     expect(await statusOf(id)).toBe('idle')
