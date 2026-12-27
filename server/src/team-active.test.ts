@@ -6,9 +6,10 @@ import { messages, sql, tasks } from './db.js'
 import { endSession, runTurn } from './runner.js'
 import { activity } from './store/activity.js'
 import { activeToday, startOfDay, todayZone } from './team-active.js'
-import { ensureMember, postTeamMessage, TEAM_LOOP } from './team.js'
+import { ensureMember, TEAM_LOOP } from './team.js'
 import { USER_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
+import { postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -169,7 +170,7 @@ describe('@active', () => {
     const stale = await newTask('Stale agent')
     const archived = await workedToday('Archived agent')
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${archived}`
-    const posted = await postTeamMessage({ kind: 'user' }, '@active please rebase on main')
+    const posted = await postAndSettle({ kind: 'user' }, '@active please rebase on main')
     expect(modes(posted)).toEqual({ [first]: 'start', [second]: 'start' })
     const reached = [
       { handle: await handleOf(first), task_id: first, via: 'active' },
@@ -188,7 +189,7 @@ describe('@active', () => {
   it('joins a running turn at once for the user, like a named mention', async () => {
     const running = await workedToday('Deploy watcher')
     await busy(running)
-    const posted = await postTeamMessage({ kind: 'user' }, '@active stop deploying')
+    const posted = await postAndSettle({ kind: 'user' }, '@active stop deploying')
     expect(modes(posted)).toEqual({ [running]: 'now' })
     await release(running)
   })
@@ -203,7 +204,7 @@ describe('@active', () => {
       body: JSON.stringify({ deafened: true }),
     })
     await busy(running)
-    const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@active main is green')
+    const posted = await postAndSettle({ kind: 'task', taskId: author }, '@active main is green')
     expect(modes(posted)).toEqual({ [running]: 'next', [muted]: 'skipped' })
     expect(posted.message.mentions.map((mention) => mention.task_id)).not.toContain(author)
     await release(running)
@@ -214,16 +215,16 @@ describe('@active', () => {
     const b = await workedToday('Loop beta')
     for (let turn = 0; turn <= TEAM_LOOP.exchanges; turn += 1) {
       const [from, to] = turn % 2 === 0 ? [a, b] : [b, a]
-      await postTeamMessage({ kind: 'task', taskId: from }, `@active round ${String(turn)}`)
+      await postAndSettle({ kind: 'task', taskId: from }, `@active round ${String(turn)}`)
       await waitIdle(to)
     }
-    const looped = await postTeamMessage({ kind: 'task', taskId: b }, '@active and again')
+    const looped = await postAndSettle({ kind: 'task', taskId: b }, '@active and again')
     expect(looped.deliveries).toMatchObject([{ task_id: a, mode: 'held', reason: 'loop' }])
   })
 
   it('posts and reaches nobody when no agent worked today', async () => {
     await newTask('Quiet agent')
-    const posted = await postTeamMessage({ kind: 'user' }, '@active anyone around?')
+    const posted = await postAndSettle({ kind: 'user' }, '@active anyone around?')
     expect(posted.deliveries).toEqual([])
     expect(posted.message.mentions).toEqual([{ handle: 'active', task_id: null }])
   })

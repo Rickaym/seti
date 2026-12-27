@@ -11,9 +11,10 @@ import { auditEvents } from './store/audit.js'
 import { rewinds } from './store/rewinds.js'
 import { teamMessages } from './store/team.js'
 import { withReceipts } from './team-receipts.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -90,7 +91,7 @@ async function sent() {
   const [a, b] = [await agent(), await agent()]
   await agentSays(a.id, ASKED)
   const row = await messages.insert(a.id, { kind: 'prompt', payload: { text: WORDS } }, [])
-  const posted = await postTeamMessage({ kind: 'task', taskId: a.id }, 'Please ship it.', {
+  const posted = await postAndSettle({ kind: 'task', taskId: a.id }, 'Please ship it.', {
     to: b.handle,
     cite: 'ship the fix',
   })
@@ -232,14 +233,14 @@ describe('receipts in the group chat (CHAT-22)', () => {
     const message = eventData(await until(user, 'event: receipt'), 'receipt') as TeamMessage
     expect(message.id).toBe(id)
     expect(message.receipt?.words).toBe(WORDS)
-    await postTeamMessage({ kind: 'user' }, 'a public line after it')
+    await postAndSettle({ kind: 'user' }, 'a public line after it')
     const seen = await until(ea, 'a public line after it')
     expect(seen).not.toContain('event: receipt')
     expect(seen).not.toContain(WORDS)
   })
 
   it('opens a stream with receipts already stored, from the newest, after a catch-up and after a reset', async () => {
-    const anchor = await postTeamMessage({ kind: 'user' }, 'before the flood')
+    const anchor = await postAndSettle({ kind: 'user' }, 'before the flood')
     const flood = { author_kind: 'user' as const, author_task_id: null, author_handle: null, mentions: [] }
     for (let i = 0; i < 501; i++) {
       await teamMessages.insert({ ...flood, text: `flood ${String(i)}` })

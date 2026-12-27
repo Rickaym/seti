@@ -3958,6 +3958,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   starts a turn; a running one takes a user or EA mention now and others at its next step. Agent
   traffic is held past `chat_burst` deliveries to one agent and `chat_loop` exchanges between two.
   Deafened agents skip mentions (CHAT-14).
+- CHAT-23: A post MUST answer once the message and what it is set to do for each agent are stored
+  together, never waiting for an agent to take it. Its `deliveries` give that plan: `now`, `next`,
+  `start`, `held` or `skipped`, with the reason for the last two. Seti then hands the message to
+  the agents side by side, each in the order the messages were stored. Each delivery MUST then
+  hold, and be audited once with, the mode and reason it really had. A delivery a restart left
+  open MUST be taken up at startup, never twice; an agent whose cut turn resumes takes it with
+  that turn (`held`, reason `restart`).
+  Why: one agent that is slow to start must not hold up the author or the other agents.
 - CHAT-6: Only author, recipient and user see a direct message; others read
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line

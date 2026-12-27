@@ -3,9 +3,9 @@ import { tasks } from './db.js'
 import { HttpError } from './http.js'
 import { teamMessages, type MemberRow } from './store/team.js'
 import { auditPost } from './team-audit.js'
-import { publishTeam } from './team-events.js'
+import { storeAndHandOver, type Plan } from './team-handover.js'
 import { stripSelfHeader } from './team-header.js'
-import { authorFields, ensureMember, handOverAll, postDirect, resolveMentions, type Plan } from './team.js'
+import { authorFields, ensureMember, postDirect, resolveMentions } from './team.js'
 
 /** The task that asked the EA, with its current handle; null for the user or a deleted task. */
 async function askerOf(asked: TeamMessage): Promise<{ task: Task; member: MemberRow } | null> {
@@ -58,9 +58,6 @@ export async function replyToMention(replyTo: number, posted: string): Promise<T
   }
   const body = handle === null || parseMentions(text).includes(handle) ? text : `@${handle} ${text}`
   const { mentions, unknown } = await resolveMentions(parseMentions(body))
-  const message = await teamMessages.insert({ ...(await authorFields({ kind: 'ea' })), text: body, mentions })
-  publishTeam({ type: 'message', message })
-  await auditPost({ kind: 'ea' }, message, replyTo)
   const archived = asker !== null && asker.task.archived_at !== null ? [asker.member.handle] : []
   const targets: Plan[] =
     asker === null || archived.length > 0
@@ -75,5 +72,10 @@ export async function replyToMention(replyTo: number, posted: string): Promise<T
             startIdle: true,
           },
         ]
-  return { message, deliveries: await handOverAll(message, targets), unknown, archived }
+  const { message, deliveries } = await storeAndHandOver(
+    { ...(await authorFields({ kind: 'ea' })), text: body, mentions },
+    async () => Promise.resolve(targets),
+    async (stored) => auditPost({ kind: 'ea' }, stored, replyTo),
+  )
+  return { message, deliveries, unknown, archived }
 }

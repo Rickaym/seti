@@ -3,29 +3,23 @@ import {
   handleCandidates,
   isDirect,
   isReservedHandle,
-  oneLine,
   parseMentions,
   type Task,
-  type TeamDelivery,
-  type TeamDeliveryMode,
-  type TeamInput,
   type TeamMember,
   type TeamMention,
   type TeamMessage,
   type TeamPosted,
   type UserWordsReceipt,
 } from '@seti/shared'
-import { audit } from './audit.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
-import { appendMessage, isRunning, runAutoTurn, sessionState } from './runner.js'
+import { sessionState } from './runner.js'
 import { eaInbox } from './store/inbox.js'
 import { teamDeliveries, teamMembers, teamMessages, type MemberRow } from './store/team.js'
-import { inLane } from './task-lane.js'
 import { activeToday } from './team-active.js'
 import { auditDirect, auditPost } from './team-audit.js'
 import { authorLabel, paced, speakerOf } from './team-author.js'
-import { publishTeam } from './team-events.js'
+import { storeAndHandOver, type Plan } from './team-handover.js'
 import { stripSelfHeader } from './team-header.js'
 import { refuseIfMuted } from './team-mute.js'
 import {
@@ -36,7 +30,7 @@ import {
   type TaskRecipient,
   type TeamAuthor,
 } from './team-recipient.js'
-import { auditReceipt, citeFor, receiptAck, refusePublicCite } from './user-receipts.js'
+import { citeFor, receiptAck, refusePublicCite } from './user-receipts.js'
 
 /** Busy within this window, a task still counts as active and hears @all and the EA. */
 const ACTIVE_WINDOW_MS = 12 * 60 * 60_000
@@ -46,7 +40,6 @@ export const TEAM_BURST = { deliveries: 12, windowMs: 15 * 60_000 } as const
 export const TEAM_LOOP = { exchanges: 6, windowMs: 15 * 60_000 } as const
 
 const NUMBERED_MAX = 99
-const TITLE_CHARS = 140
 const INBOX_CHARS = 1200
 
 export type { TeamAuthor } from './team-recipient.js'
@@ -169,27 +162,13 @@ export async function resolveMentions(
   return { mentions: [...mentions, ...active], unknown }
 }
 
-export interface Plan {
-  task: Task
-  member: MemberRow
-  kind: TeamInput['kind']
-  /** A person's mention joins a running turn at once; anything else at the turn's next step. */
-  priority: 'now' | 'next'
-  /** Why the message is not handed over, or waits for the task's next turn; null to hand it over. */
-  skip: string | null
-  hold: string | null
-  startIdle: boolean
-  /** The user's words Seti attaches to a direct message beside it. */
-  receipt?: UserWordsReceipt | undefined
-}
-
 /**
  * Mentioned tasks, those @active reached among them, plus every active one for @all and for the
  * EA; never the author itself.
  */
-async function plan(author: TeamAuthor, message: TeamMessage, at: number): Promise<Plan[]> {
-  const handles = new Set(message.mentions.map((mention) => mention.handle))
-  const mentioned = new Set(message.mentions.flatMap((mention) => (mention.task_id === null ? [] : [mention.task_id])))
+async function plan(author: TeamAuthor, mentions: readonly TeamMention[], at: number): Promise<Plan[]> {
+  const handles = new Set(mentions.map((mention) => mention.handle))
+  const mentioned = new Set(mentions.flatMap((mention) => (mention.task_id === null ? [] : [mention.task_id])))
   const toAll = handles.has('all') || author.kind === 'ea'
   const members = new Map((await teamMembers.list()).map((member) => [member.task_id, member]))
   const plans: Plan[] = []
@@ -241,13 +220,13 @@ async function directPlan(author: TeamAuthor, to: TaskRecipient, reply: boolean)
   }
 }
 
-/** Two agents that keep mentioning each other wait for their next turns until the window passes. */
+/** Two agents that keep mentioning each other wait; asked before the new mention is stored. */
 async function loopReason(author: TeamAuthor, task: Task, at: number): Promise<string | null> {
   if (author.kind !== 'task') {
     return null
   }
   const since = new Date(at - TEAM_LOOP.windowMs).toISOString()
-  return (await teamMessages.exchangesSince(author.taskId, task.id, since)) > TEAM_LOOP.exchanges ? 'loop' : null
+  return (await teamMessages.exchangesSince(author.taskId, task.id, since)) >= TEAM_LOOP.exchanges ? 'loop' : null
 }
 
 async function holdReason(author: TeamAuthor, task: Task, at: number): Promise<string | null> {
@@ -256,72 +235,6 @@ async function holdReason(author: TeamAuthor, task: Task, at: number): Promise<s
   }
   const since = new Date(at - TEAM_BURST.windowMs).toISOString()
   return (await teamDeliveries.fromAgentsSince(task.id, since)) >= TEAM_BURST.deliveries ? 'burst' : null
-}
-
-function inputFor(message: TeamMessage, { kind, receipt }: Pick<Plan, 'kind' | 'receipt'>): TeamInput {
-  const from = authorLabel(message)
-  const who = speakerOf(message)
-  const title =
-    kind === 'direct' ? `${who} sent you a direct message` : `${who} in the group chat: ${oneLine(message.text)}`
-  return {
-    source: 'team',
-    kind,
-    message_id: message.id,
-    subject: from,
-    title: clip(title, TITLE_CHARS),
-    body: message.text,
-    url: null,
-    ...(receipt === undefined ? {} : { receipt: { ...receipt, cited_at: message.created_at } }),
-  }
-}
-
-/** Records the message in the task's transcript and hands it to the agent as the plan says. */
-async function handOver(message: TeamMessage, target: Plan): Promise<Pick<TeamDelivery, 'mode' | 'reason'>> {
-  if (target.skip !== null) {
-    return { mode: 'skipped', reason: target.skip }
-  }
-  return inLane(target.task.id, async () => {
-    await appendMessage(target.task.id, { kind: 'input', payload: inputFor(message, target) })
-    if (target.hold !== null) {
-      return { mode: 'held', reason: target.hold }
-    }
-    try {
-      const running = isRunning(target.task.id)
-      if (!running && !target.startIdle) {
-        return { mode: 'held', reason: 'idle' }
-      }
-      await runAutoTurn(target.task.id, { priority: target.priority })
-      return { mode: running ? target.priority : 'start', reason: null }
-    } catch (e) {
-      return { mode: 'held', reason: e instanceof HttpError ? e.message : 'busy' }
-    }
-  })
-}
-
-const MODE_WORDS: Record<TeamDeliveryMode, string> = {
-  now: 'joined the running turn of',
-  next: 'reached at its next step',
-  start: 'started a turn of',
-  held: 'waits for the next turn of',
-  skipped: 'was not handed to',
-}
-
-async function auditDelivery(message: TeamMessage, target: Plan, delivery: TeamDelivery): Promise<void> {
-  const why = delivery.reason === null ? '' : ` (${delivery.reason})`
-  await audit.record({
-    actor: 'system',
-    kind: 'team.message_delivered',
-    subject_type: 'task',
-    subject_id: target.task.id,
-    summary: `Team message from ${authorLabel(message)} ${MODE_WORDS[delivery.mode]} task "${target.task.title}"${why}`,
-    detail: {
-      message_id: String(message.id),
-      title: target.task.title,
-      handle: delivery.handle,
-      mode: delivery.mode,
-      reason: delivery.reason,
-    },
-  })
 }
 
 async function notifyEa(message: TeamMessage): Promise<void> {
@@ -356,18 +269,6 @@ async function archivedHandles(mentions: readonly TeamMention[]): Promise<string
   return handles
 }
 
-export async function handOverAll(message: TeamMessage, targets: readonly Plan[]): Promise<TeamDelivery[]> {
-  const deliveries: TeamDelivery[] = []
-  for (const target of targets) {
-    const outcome = await handOver(message, target)
-    const delivery: TeamDelivery = { task_id: target.task.id, handle: target.member.handle, ...outcome }
-    await teamDeliveries.record({ ...delivery, message_id: message.id, author_kind: message.author_kind })
-    await auditDelivery(message, target, delivery)
-    deliveries.push(delivery)
-  }
-  return deliveries
-}
-
 export interface PostOptions {
   to?: string | undefined
   clientId?: string | undefined
@@ -378,7 +279,8 @@ export interface PostOptions {
 }
 
 /**
- * Stores a message, shows it to those who may see it, and hands it to the tasks it reaches. A
+ * Stores a message, shows it to those who may see it, and answers with what it is set to do for
+ * the tasks it reaches; handing it to them goes on in the background, as storeAndHandOver says. A
  * muted agent's own post or direct message is refused and audited before anything is stored.
  */
 export async function postTeamMessage(
@@ -402,13 +304,15 @@ export async function postTeamMessage(
   refusePublicCite(options.cite)
   const { mentions, unknown } = await resolveMentions(parseMentions(text), fields.author_task_id)
   const archived = await archivedHandles(mentions)
-  const message = await teamMessages.insert({ ...fields, text, mentions })
-  publishTeam({ type: 'message', message })
-  await auditPost(author, message)
+  const { message, deliveries } = await storeAndHandOver(
+    { ...fields, text, mentions },
+    async () => plan(author, mentions, Date.now()),
+    async (stored) => auditPost(author, stored),
+  )
   if (author.kind !== 'ea' && mentions.some((mention) => mention.handle === 'ea')) {
     await notifyEa(message)
   }
-  return { message, deliveries: await handOverAll(message, await plan(author, message, Date.now())), unknown, archived }
+  return { message, deliveries, unknown, archived }
 }
 
 /** What else a direct message carries: the message it answers, or the user's words to its author. */
@@ -424,19 +328,14 @@ export async function postDirect(
   to: Recipient,
   { replyTo, receipt }: DirectExtras = {},
 ): Promise<TeamPosted> {
-  const message = await teamMessages.insert({ ...fields, ...recipientFields(to), mentions: [recipientMention(to)] })
-  publishTeam({ type: 'message', message })
-  await auditDirect(message, replyTo)
+  const { message, deliveries } = await storeAndHandOver(
+    { ...fields, ...recipientFields(to), mentions: [recipientMention(to)] },
+    async () => (to.kind === 'ea' ? [] : [{ ...(await directPlan(author, to, replyTo !== undefined)), receipt }]),
+    async (stored) => auditDirect(stored, replyTo),
+  )
   if (to.kind === 'ea') {
     await notifyEa(message)
-    return { message, deliveries: [], unknown: [], archived: [] }
   }
-  const target = { ...(await directPlan(author, to, replyTo !== undefined)), receipt }
-  const deliveries = await handOverAll(message, [target])
-  if (receipt === undefined || deliveries.every((delivery) => delivery.mode === 'skipped')) {
-    return { message, deliveries, unknown: [], archived: [] }
-  }
-  await auditReceipt(message, to, receipt)
-  publishTeam({ type: 'receipt', message_id: message.id })
-  return { message, deliveries, unknown: [], archived: [], user_words: receiptAck(receipt) }
+  const posted = { message, deliveries, unknown: [], archived: [] }
+  return receipt === undefined ? posted : { ...posted, user_words: receiptAck(receipt) }
 }

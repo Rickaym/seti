@@ -30,9 +30,9 @@ export interface ChatView {
 }
 
 const MODES: Record<TeamDeliveryMode, string> = {
-  now: 'joined its running turn',
+  now: 'in its running turn',
   next: 'at its next step',
-  start: 'started a turn',
+  start: 'in a new turn',
   held: 'held for its next turn',
   skipped: 'not delivered',
 }
@@ -42,6 +42,7 @@ const REASONS: Partial<Record<string, string>> = {
   loop: 'mention loop, add @user to escalate',
   burst: 'too many agent messages',
   idle: 'idle, only a mention wakes it',
+  restart: 'its turn resumes after a restart',
 }
 
 const stamp = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`

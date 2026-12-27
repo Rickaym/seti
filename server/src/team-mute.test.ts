@@ -12,8 +12,9 @@ import { auditEvents } from './store/audit.js'
 import { teamMembers, teamMessages, USER_READER } from './store/team.js'
 import { subscribeTeam } from './team-events.js'
 import { LEAD_MUTED_TEXT, MUTED_TEXT, MutedRefusal } from './team-mute.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
+import { postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 import { workspaceDir } from './workspace/dir.js'
 
@@ -105,7 +106,7 @@ beforeEach(async () => {
 describe('a muted agent', () => {
   it('has its public post refused, stored nowhere, and audited without the text', async () => {
     const before = await newestId()
-    await expect(postTeamMessage({ kind: 'task', taskId: muted.task.id }, 'secret plan @all')).rejects.toThrow(
+    await expect(postAndSettle({ kind: 'task', taskId: muted.task.id }, 'secret plan @all')).rejects.toThrow(
       MutedRefusal,
     )
     expect(await newestId()).toBe(before)
@@ -117,7 +118,7 @@ describe('a muted agent', () => {
 
   it('has its direct message refused the same way', async () => {
     const before = await newestId()
-    const direct = postTeamMessage({ kind: 'task', taskId: muted.task.id }, 'psst', { to: `@${peer.handle}` })
+    const direct = postAndSettle({ kind: 'task', taskId: muted.task.id }, 'psst', { to: `@${peer.handle}` })
     await expect(direct).rejects.toThrow(MUTED_TEXT)
     expect(await newestId()).toBe(before)
     expect((await latestRefusal())?.detail).toMatchObject({ channel: 'direct', to: peer.handle })
@@ -152,7 +153,7 @@ describe('a muted agent', () => {
   it('still receives a mention, while a deafened agent is skipped', async () => {
     const deaf = await newAgent('Deaf reviewer')
     await teamMembers.setDeafened(deaf.task.id, true)
-    const posted = await postTeamMessage({ kind: 'user' }, `@${muted.handle} @${deaf.handle} status?`)
+    const posted = await postAndSettle({ kind: 'user' }, `@${muted.handle} @${deaf.handle} status?`)
     const of = (id: string) => posted.deliveries.find((delivery) => delivery.task_id === id)
     expect(of(deaf.task.id)).toMatchObject({ mode: 'skipped', reason: 'deafened' })
     expect(of(muted.task.id)?.mode).not.toBe('skipped')
@@ -167,20 +168,20 @@ describe('a muted agent', () => {
       text: LEAD_MUTED_TEXT,
       isError: false,
     })
-    await expect(postTeamMessage({ kind: 'task', taskId: worker.task.id }, 'psst')).rejects.toThrow(LEAD_MUTED_TEXT)
+    await expect(postAndSettle({ kind: 'task', taskId: worker.task.id }, 'psst')).rejects.toThrow(LEAD_MUTED_TEXT)
     expect(await newestId()).toBe(before)
     const refused = await latestRefusal()
     expect(refused).toMatchObject({ subject_id: worker.task.id })
     expect(refused?.detail).toMatchObject({ channel: 'post', muted_lead: muted.handle, handle: worker.handle })
     await teamMembers.setMuted(muted.task.id, false)
-    expect((await postTeamMessage({ kind: 'task', taskId: nested.task.id }, 'free again')).message.text).toBe(
+    expect((await postAndSettle({ kind: 'task', taskId: nested.task.id }, 'free again')).message.text).toBe(
       'free again',
     )
   })
 
   it('posts again once the user unmutes it', async () => {
     await teamMembers.setMuted(muted.task.id, false)
-    const posted = await postTeamMessage({ kind: 'task', taskId: muted.task.id }, 'back again')
+    const posted = await postAndSettle({ kind: 'task', taskId: muted.task.id }, 'back again')
     expect(posted.message.author_task_id).toBe(muted.task.id)
   })
 })

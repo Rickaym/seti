@@ -1,6 +1,7 @@
 import type { EaInboxKind, EaRelay, TeamDeliveryMode } from '@seti/shared'
 import { sql } from '../db.js'
 import { taskInputs } from './inputs.js'
+import { OPEN_DELIVERY } from './team.js'
 
 /** A stored relay with its agent's title and how the message reached it. */
 export interface RelayRow {
@@ -11,13 +12,17 @@ export interface RelayRow {
   title: string
   message_id: number | null
   mode: TeamDeliveryMode
+  /** Whether Seti is still handing the message over. */
+  open: boolean
   created_at: string
   taken_back_at: string | null
 }
 
 const SELECT = sql`SELECT r.id, r.item_id, i.entry_id, r.task_id, COALESCE(t.title, '') AS title, r.message_id,
     COALESCE((SELECT d.mode FROM team_delivery d WHERE d.message_id = r.message_id AND d.task_id = r.task_id
-      ORDER BY d.id DESC LIMIT 1), 'held') AS mode, r.created_at, r.taken_back_at
+      ORDER BY d.id DESC LIMIT 1), 'held') AS mode, r.created_at, r.taken_back_at,
+    EXISTS (SELECT 1 FROM team_delivery d WHERE d.message_id = r.message_id AND d.task_id = r.task_id
+      AND ${OPEN_DELIVERY}) AS open
   FROM ea_relay r
   LEFT JOIN ea_inbox i ON i.id = r.item_id
   LEFT JOIN task t ON t.id = r.task_id`
@@ -94,7 +99,7 @@ export async function relayView(row: RelayRow): Promise<EaRelay> {
   const waiting =
     row.task_id === null || row.message_id === null || row.taken_back_at !== null
       ? false
-      : (await taskInputs.waitingTeamMessages(row.task_id, [row.message_id])).has(row.message_id)
+      : row.open || (await taskInputs.waitingTeamMessages(row.task_id, [row.message_id])).has(row.message_id)
   return {
     id: row.id,
     item_id: row.item_id,

@@ -7,6 +7,7 @@ import { removeTaskFiles } from '../archive-files.js'
 import { messages, sql, tasks } from '../db.js'
 import { endSession } from '../runner.js'
 import { teamDeliveries, teamMessages } from '../store/team.js'
+import { laneSettled } from '../task-lane.js'
 import { authorLabel } from '../team-author.js'
 import { ensureMember } from '../team.js'
 import { workspaceDir } from './dir.js'
@@ -96,6 +97,7 @@ async function auditedBy(kind: 'team.direct_posted' | 'team.message_posted', tas
 }
 
 async function teamInputs(taskId: string, messageId: number) {
+  await laneSettled(taskId)
   return (await messages.page(taskId, 200)).messages.flatMap((row) =>
     row.kind === 'input' && row.payload.source === 'team' && row.payload.message_id === messageId ? [row.payload] : [],
   )

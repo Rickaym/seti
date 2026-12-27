@@ -856,15 +856,15 @@ def team_author(message: Mapping[str, Any]) -> str:
 
 
 TEAM_MODES = (
-    ("now", "reached mid-turn"),
-    ("next", "reached at the next step"),
-    ("start", "started"),
-    ("held", "waiting for the next turn"),
+    ("now", "reaches mid-turn"),
+    ("next", "reaches at the next step"),
+    ("start", "starts"),
+    ("held", "waits for the next turn of"),
 )
 
 
 def team_outcome(deliveries: list[dict[str, Any]], unknown: list[str], archived: Sequence[str] = ()) -> str:
-    """What a post did for the tasks it reached, in a sentence or two."""
+    """What a post is set to do for the tasks it reaches, in a sentence or two."""
     by_mode: dict[str, list[str]] = {}
     for d in deliveries:
         by_mode.setdefault(str(d.get("mode")), []).append(f"@{d.get('handle')}")
@@ -892,22 +892,22 @@ def archived_note(archived: Sequence[str]) -> str:
 
 REPLY_OUTCOMES = {
     "next": "It reaches {who} at its next step.",
-    "start": "It started a turn of {who}.",
+    "start": "It starts a turn of {who}.",
     "held": "{who} sees it on its next turn.",
     "skipped": "{who} is deafened, so it sees the reply only when it reads the chat.",
 }
 
 
 DIRECT_OUTCOMES = {
-    "now": "it joined its running turn",
+    "now": "it joins its running turn",
     "next": "it reaches it at its next step",
-    "start": "it started a turn",
+    "start": "it starts a turn",
     "held": "it waits for its next turn",
 }
 
 
 def reply_outcome(deliveries: list[dict[str, Any]], archived: Sequence[str] = ()) -> str:
-    """What a reply to a mention did for the agent that asked."""
+    """What a reply to a mention is set to do for the agent that asked."""
     if not deliveries:
         return "Replied in the group chat." + archived_note(archived)
     first = deliveries[0]
