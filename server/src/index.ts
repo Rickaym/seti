@@ -56,6 +56,7 @@ import { runLaunchCanary } from './launch-canary.js'
 import { continueNow, startLimitWaker } from './limit-waker.js'
 import { defaultLocalAuth, readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
+import { resumeAfterRestart } from './lost-work.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
 import { startMemoryFloor } from './memory-floor.js'
 import { modHost } from './mods/bundled.js'
@@ -80,7 +81,7 @@ import { cache } from './redis.js'
 import { reminderTicker } from './reminders/service.js'
 import { resourceSampler } from './resources.js'
 import { cutRunningTurns } from './restart-cut.js'
-import { markRestartCut, resumeInterrupted } from './restart-resume.js'
+import { markRestartCut } from './restart-resume.js'
 import { keepLeftoverRequests } from './restart-waits.js'
 import { startArchiveLifecycle, startTaskRetention } from './retention.js'
 import { recoverAtStart } from './root-move-recover.js'
@@ -263,6 +264,7 @@ startRequestExpiry()
 startSessionSweep()
 startKnowledgeSweep()
 startLimitWaker()
+const startedAt = Date.now()
 // A separate node keeps its turns across this restart and reports any it lost as it connects.
 const interrupted = NODE_SPLIT ? { notify: [], resume: [] } : await markRestartCut()
 await cutDreamsAtStart()
@@ -343,7 +345,9 @@ serve(listen, (info) => {
   process.stdout.write(`seti listening on http://${info.address}:${String(info.port)}\n`)
   void signInHint(PUBLIC_ACCESS)
   void wakeWaiting(interrupted.resume.map((each) => each.taskId))
-  inBackground('resume', async () => resumeInterrupted(interrupted.resume))
+  if (!NODE_SPLIT) {
+    inBackground('resume', async () => resumeAfterRestart(interrupted.resume, startedAt))
+  }
   inBackground('permission timeouts', resumePermissionTimeouts)
   inBackground('away', resumeAway)
   inBackground('launch canary', async () => runLaunchCanary('start'))

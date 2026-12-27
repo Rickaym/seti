@@ -64,8 +64,8 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
   )
   const agents = pending.filter((input) => input.source === 'agent')
   const setis = pending.filter((input) => input.source === 'seti')
-  const answers = setis.filter((input) => input.kind !== 'back' && input.kind !== 'answered')
-  const back = setis.filter((input) => input.kind === 'back')
+  const notices = setis.filter((input) => input.kind === 'back' || input.kind === 'work_stopped')
+  const answers = setis.filter((input) => input.kind !== 'answered' && !notices.includes(input))
   const asked = await describeAnswers(setis.filter((input) => input.kind === 'answered'))
   const sections = [
     ...(prs.length === 0 ? [] : [INTRO, ...prs.map(describeInput)]),
@@ -76,7 +76,7 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
     ...(agents.length === 0 ? [] : [AGENT_INTRO, ...agents.map(describeInput)]),
     ...(asked === null ? [] : [asked]),
     ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
-    ...back.map(describeInput),
+    ...notices.map(describeInput),
   ]
   return { text: sections.join('\n\n'), count: pending.length }
 }
