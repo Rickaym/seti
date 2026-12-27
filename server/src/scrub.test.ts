@@ -31,18 +31,42 @@ describe('redactSecrets', () => {
     ['GITHUB_TOKEN=abc123 gh pr create', 'GITHUB_TOKEN=[redacted] gh pr create'],
     ['{"password": "pw", "user": "me"}', '"password": [redacted], "user": "me"'],
     ['curl -H "X-Api-Key: abc123" x', 'X-Api-Key: [redacted]'],
+    ['curl -u ada:hunter2 https://x.test', 'curl -u [redacted] https://x.test'],
+    ['curl -fsSu "ada:hunter2 x" https://x.test', '-fsSu [redacted] https://x.test'],
+    ["curl 'https://x.test/?a=1&b=2' --user=ada:hunter2", '--user=[redacted]'],
+    ['DB_PASS=hunter2 ./migrate', 'DB_PASS=[redacted] ./migrate'],
+    ['PASS="hunter2 x" ./run', 'PASS=[redacted] ./run'],
+    ['mysql -u root -phunter2 shop', 'mysql -u root -p[redacted] shop'],
+    ["mysqldump -p'hunter2 x' shop", '-p[redacted] shop'],
+    ['curl "https://x.test/a?sv=1&sig=hunter2%2Bx%3D&se=2"', '&sig=[redacted]&se=2'],
+    ['curl "https://x.test/a?X-Amz-Signature=hunter2"', '?X-Amz-Signature=[redacted]"'],
+    ['{"pwd": "hunter2", "user": "me"}', '"pwd": [redacted], "user": "me"'],
   ])('redacts %s', (input, expected) => {
     const out = redactSecrets(input)
     expect(out).toContain(expected)
     expect(out).not.toMatch(/hunter2|ghp_1234|sk-ant|sk_live|xoxb-1234|AKIAABCD|whsec_|s3cret|abc123|abcd&|abcdef123/)
   })
 
-  it.each(['git push origin feat/audit-log', 'gh pr create --fill --base dev', 'kubectl apply -f deploy.yaml'])(
-    'leaves ordinary commands alone: %s',
-    (command) => {
-      expect(redactSecrets(command)).toBe(command)
-    },
-  )
+  it.each([
+    'git push origin feat/audit-log',
+    'gh pr create --fill --base dev',
+    'kubectl apply -f deploy.yaml',
+    '{"pwd": "/home/ada/web"}',
+    'PWD=/srv/app OLDPWD=/srv ./run',
+    'mkdir -p src/app && curl -o out.txt https://x.test:8443/a',
+    'mysql -P 3306 -p shop',
+    'sort -u names:all.txt',
+  ])('leaves ordinary commands alone: %s', (command) => {
+    expect(redactSecrets(command)).toBe(command)
+  })
+})
+
+describe('the passwords a command line holds', () => {
+  it.each([' -u a:b', ' -px', ' -', 'a_pass=', '&sig=x', 'pwd: '])('are found fast in long text of "%s"', (part) => {
+    const started = performance.now()
+    redactSecrets(part.repeat(Math.ceil(200_000 / part.length)))
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
 })
 
 describe('scrubSummary', () => {

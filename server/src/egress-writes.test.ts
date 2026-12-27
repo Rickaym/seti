@@ -209,6 +209,39 @@ describe('the GitHub request classifier', () => {
     expect(writeOf('api.github.com', 'PUT', '/repos/acme/web/pulls/12')).toMatchObject({ merge: null })
   })
 
+  it('marks a write that may change the branch a pull request merges into', () => {
+    const settled = (method: string, path: string, body: Buffer | null) => {
+      const read = classifyGitHub('api.github.com', method, path)
+      if (read.read) {
+        throw new Error('a read')
+      }
+      return read.need === null ? read.write : settleWithBody(read.write, read.need, body)
+    }
+    const moves = (method: string, path: string, body: unknown) =>
+      settled(method, path, body === null ? null : json(body))?.retargets === true
+    expect(moves('PATCH', '/repos/acme/web/pulls/1', { base: 'main' })).toBe(true)
+    expect(moves('POST', '/repositories/9/pulls/1', { base: 'main' })).toBe(true)
+    expect(moves('PATCH', '/repos/acme/web/pulls/1', null), 'a body Seti did not read').toBe(true)
+    expect(moves('PATCH', '/repos/acme/web/pulls/1', { title: 'Fix' })).toBe(false)
+    expect(moves('POST', '/repos/acme/web/branches/main/rename', { new_name: 'old' })).toBe(true)
+    expect(moves('POST', '/repos/acme/web/branches/feat/x/rename', { new_name: 'main' })).toBe(true)
+    expect(moves('PATCH', '/repos/acme/web', { default_branch: 'develop' })).toBe(true)
+    expect(moves('PATCH', '/repos/acme/web', null)).toBe(true)
+    expect(moves('PATCH', '/repos/acme/web', { description: 'x' })).toBe(false)
+    const edit =
+      'mutation PullRequestUpdate($input: UpdatePullRequestInput!) { updatePullRequest(input: $input) { x } }'
+    const graphql = (query: string, input?: unknown) =>
+      settled('POST', '/graphql', json({ query, variables: input === undefined ? {} : { input } }))
+    expect(graphql(edit, { pullRequestId: 'PR_1', baseRefName: 'main' })).toMatchObject({
+      retargets: true,
+      edits: 'PR_1',
+    })
+    expect(graphql(edit)?.retargets, 'an input Seti cannot read').toBe(true)
+    expect(graphql(edit, { pullRequestId: 'PR_1', title: 'Fix' })).not.toHaveProperty('retargets')
+    const inline = 'mutation { a: updatePullRequest(input: {pullRequestId: "PR_1", baseRefName: "main"}) { x } }'
+    expect(graphql(inline)?.retargets).toBe(true)
+  })
+
   it('finds a mutation past strings, comments and nesting, and refuses what does not close', () => {
     expect(onlyQueries('query { search(query: "mutation { x }") { n } } # mutation')).toBe(true)
     expect(onlyQueries('query { a(t: """ mutation \\""" still """) { n } }')).toBe(true)

@@ -1971,7 +1971,7 @@ interrupted only for that.
   Seti cannot name asks as a merge. A GraphQL write or a push whose body the proxy does not read in
   full (larger than 1 MiB, compressed, or a push whose refs do not parse) asks as a merge that names
   no pull request. The proxy reads the refs a push updates from the head of its body, a REST merge's
-  method, a repository or release change and a contents commit's branch from its body, and a GraphQL
+  method, a repository, release or pull request change and a contents commit's branch from its body, and a GraphQL
   request by parsing its documents as GitHub does: the root fields of each mutation, through
   fragments and inline fragments and by field name, never an alias or a fragment's name, with each
   argument read from the variable the document passes or its default. Each write has kinds:
@@ -2007,13 +2007,26 @@ interrupted only for that.
   Audit, Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny
   wins over Ask over Audit over Allow, and an Allow or Audit covers a write only when the rules cover
   every kind it makes. A `merge` rule MAY name the branch merged into,
-  `GitHub(merge: <owner>/<repo>@<branch>)`, the repo part `*` as before; the branch is matched whole.
+  `GitHub(merge: <owner>/<repo>@<branch>)`, the repo part `*` as before; the branch is matched whole
+  and by case, as GitHub tells branches apart, a leading `refs/heads/` is dropped and a comma is
+  refused. The rule editor warns when none of the repositories Seti knows in the rule's scope that its
+  `gh` can read has the branch (`POST /permissions/rules/branches`, the user's only).
   The proxy takes it from GitHub's answer about the pull request as the write arrives, not from a kept
   answer or the agent's words, and for a push, commit or ref change from the refs the write moves. When
   such a rule could decide the write and a branch is not known (GitHub does not answer, the write names
   no pull request, or auto-merge would merge later into what may be another base by then), the write
-  asks, naming the rule, unless a Deny or Ask rule without a branch holds it first. A write an Audit
-  rule names is saved as PERM-38 says before it goes on.
+  asks, naming the rule, unless a Deny rule refuses it first. A branch that is itself the head of an
+  open pull request with auto-merge on, or that GitHub does not answer about, leaves the branch not
+  known too, since the merge goes on into another. While a merge rule in scope names a branch, a write
+  that may change where a pull request merges asks as well, whatever its kind: a pull request's base
+  set through REST or `updatePullRequest`, a branch renamed, the default branch changed, a branch
+  deleted that open pull requests merge into, a body the proxy cannot read for one of these, or a push
+  of more refs than the proxy reads. That also keeps an auto-merge the user approved on its base. A
+  merge whose repository is not known asks while any Ask or Deny merge rule names a repository. The
+  user's answer to the command that names the write stands for each of these. A write an Audit rule
+  names is saved as PERM-38 says before it goes on; when a rule named a branch, Seti reads the branch
+  from GitHub again once the record is saved, and a merge that would now go elsewhere is decided again
+  or asks, its record `stopped`.
   `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must name. When
   no rule decides, the write goes through on an open shell call of the agent's own that names it as
   PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel` and
@@ -2022,7 +2035,8 @@ interrupted only for that.
   Claude Code settings, never a built-in rule, the read-only list or a project's settings file; a
   merge's grant covers only the pull request the command names, by number or URL, never one that
   names none, and the delete of that PR's own branch, and a merge through `gh api` counts as one);
-  an Ask rule yields only to the user's answer to that command, so one merge asks once; on a
+  an Ask or Audit rule on a write of any kind yields only to the user's answer to that command, so
+  one write asks once and an Audit rule saves what nobody answered; on a
   `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
   destructive change, so Bypass holds no merge inside them by design. Anything else asks, as it does
   by default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
@@ -2854,13 +2868,18 @@ text/plain`), the message quoted as written and the format then; the card offers
   an ask rule does, by any step of a shell line, and a call it names never runs unsaved: one the audit
   and allow rules do not cover in full, or that only the classifier could let run, asks. The record
   MUST be written before the call runs, and a call whose record cannot be written asks, saying so. A
-  call the user already answered runs on that answer, with no record.
+  call the user already answered runs on that answer, with no record. A call asks when the runtime's
+  hook did not say whether the agent plans, and when Claude Code gives a reason of its own for asking
+  and names no rule, such as a safety check.
   A record holds the agent and its title, the time, the tool, `summary`, `plain` (PERM-19) and `prs`
   (PERM-16), the branch a merge goes into, the input as a request shows it, the rule, the message of
   the transcript that holds the call and how it ended: `running`, `done`, `failed`, `stopped` (it did
-  not run) or `unknown` (Seti did not see its end). Every text is scrubbed as a request's is. A call
-  makes one record: a shell command and the writes it sends to the GitHub hold share it, and the
-  write adds what GitHub says of the PR and its branch. A write with no call of its own, from a process
+  not run) or `unknown` (Seti did not see its end). Every text is scrubbed of credentials, then a long
+  one is cut in the middle with a note saying how much, so its start and its end both show. A saved
+  shell command and the writes it sends to the GitHub hold share one record, and the write adds what
+  GitHub says of the PR and its branch; a write the record does not hold yet, told by its request and
+  the SHA-256 of its body, puts a record already seen back in the list. Where the command has no
+  record, each write makes its own. A write with no call of its own, from a process
   that outlived it, makes its own record, which ends by what GitHub says of the pull request ten
   seconds later. Each record is audited as `task.call_audited`; none is deleted, and one of a deleted
   agent stays with its title.

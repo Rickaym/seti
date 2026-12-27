@@ -79,11 +79,15 @@ const covers = (named: NamedWrite, kind: GitHubKind, held: HeldWrite) =>
 const meets = (ruled: Ruled, need: GrantNeed) =>
   need === 'any' || (need === 'ruled' ? ruled !== null : ruled === 'answer')
 
-/** Whether a call's grant covers every kind of the write, decided as a kind needs it. */
+/**
+ * Whether a call's grant covers every kind of the write, decided as a kind needs it: the user's
+ * answer whatever the kind when that is needed, else a ruled call for the kinds that need one.
+ */
 const grantCovers = (grant: CallGrant, held: HeldWrite, need: GrantNeed) =>
   held.kinds.every(
     (kind) =>
-      (!needsRuled(kind) || meets(grant.ruled, need)) && grant.writes.some((named) => covers(named, kind, held)),
+      ((need !== 'answered' && !needsRuled(kind)) || meets(grant.ruled, need)) &&
+      grant.writes.some((named) => covers(named, kind, held)),
   )
 
 /**

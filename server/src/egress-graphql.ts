@@ -248,7 +248,34 @@ function writeCalls(ops: readonly Op[]): Called[] | null {
  * a merge it cannot name.
  */
 export type GraphqlRead =
-  { reads: true } | { reads: false; mutations: string[]; merge: EgressWrite['merge']; commit: GraphqlCommit | null }
+  | { reads: true }
+  | {
+      reads: false
+      mutations: string[]
+      merge: EgressWrite['merge']
+      commit: GraphqlCommit | null
+      /** Set when a mutation may change which branch a pull request merges into. */
+      retargets?: { retargets: true; edits?: string }
+    }
+
+/** Whether a mutation sets a pull request's base, or may since its input does not read. */
+function setsBase(call: Called): boolean {
+  if (call.field.name !== 'updatePullRequest') {
+    return false
+  }
+  const input = inputOf(call)
+  return !isRecord(input) || (Object.hasOwn(input, 'baseRefName') && input.baseRefName !== null)
+}
+
+/** What a request may do to the base of a pull request, with the one it names when it is alone. */
+function retargetOf(calls: readonly Called[]): Pick<Extract<GraphqlRead, { reads: false }>, 'retargets'> {
+  const edit = calls.find(setsBase)
+  if (edit === undefined) {
+    return {}
+  }
+  const node = calls.length === 1 ? text(inputOf(edit), 'pullRequestId') : null
+  return { retargets: { retargets: true, ...(node === null || node.length > 200 ? {} : { edits: node }) } }
+}
 
 /** Reads a GraphQL request body, one operation or a batch. */
 export function readGraphql(body: Buffer): GraphqlRead {
@@ -266,7 +293,8 @@ export function readGraphql(body: Buffer): GraphqlRead {
   const commit = commitOf(calls)
   const unnamed = commit === 'unnamed' || mutations.length > MAX_MUTATIONS
   const merge = mergeOf(calls) ?? (unnamed ? UNNAMED_MERGE : null)
-  return { reads: false, mutations, merge, commit: commit === 'unnamed' ? null : commit }
+  const named = commit === 'unnamed' ? null : commit
+  return { reads: false, mutations, merge, commit: named, ...retargetOf(calls) }
 }
 
 /** The request's one root field when it is a merge, with the request as JSON; else null. */

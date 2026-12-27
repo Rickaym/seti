@@ -3,7 +3,7 @@ import { messagingService } from './mcp-identity.js'
 import { messagingAdapter } from './messaging/registry.js'
 import { INPUT_CHARS } from './permission-edits.js'
 import { TOO_LONG, tooLong } from './policy/command-size.js'
-import { redactSecrets, scrubValue } from './scrub.js'
+import { redactSecrets, scrubInput, scrubValue } from './scrub.js'
 
 /** What the runtime says of why it asks: its reason, and a path outside the agent's folders. */
 interface AskOptions {
@@ -15,6 +15,22 @@ interface AskOptions {
 export function inputText(input: Record<string, unknown>): string {
   return clip(JSON.stringify(scrubValue(input), null, 2), INPUT_CHARS)
 }
+
+/** A text cut in the middle to at most `max` characters, saying so, with its start and end kept. */
+export function cutMiddle(text: string, max: number): string {
+  if (text.length <= max) {
+    return text
+  }
+  const note = (left: number) => ` [Seti cut ${String(left)} characters] `
+  const room = max - note(text.length).length
+  const start = Math.ceil(room / 2)
+  const end = room - start
+  return `${text.slice(0, start)}${note(text.length - room)}${text.slice(text.length - end)}`
+}
+
+/** A call's input as its saved record keeps it: secrets hidden, a long one cut in the middle. */
+export const recordedInput = (input: Record<string, unknown>): string =>
+  cutMiddle(JSON.stringify(scrubInput(input), null, 2), INPUT_CHARS)
 
 const SUMMARY_CHARS = 300
 
@@ -29,7 +45,7 @@ const MESSAGE_KEYS = ['text', 'message', 'body', 'content', 'subject']
  * send on a server Seti knows as a messaging service reads as its adapter words it, such as a
  * Slack send naming where it goes by name when Seti knows it, else saying the name is not known.
  */
-export async function summarize(tool: string, input: Record<string, unknown>): Promise<string> {
+export async function summarize(tool: string, input: Record<string, unknown>, cut = clip): Promise<string> {
   if (tool === 'ExitPlanMode') {
     return 'Approve the plan and start on it'
   }
@@ -37,7 +53,7 @@ export async function summarize(tool: string, input: Record<string, unknown>): P
   const [, server = ''] = tool.split('__')
   const service = tool.startsWith('mcp__') ? await messagingService(server) : null
   const shown = (await messagingAdapter(service)?.summary(tool, input)) ?? text
-  return clip(redactSecrets(oneLine(shown)), SUMMARY_CHARS)
+  return cut(redactSecrets(oneLine(shown)), SUMMARY_CHARS)
 }
 
 const DESCRIPTION_CHARS = 200

@@ -131,6 +131,11 @@ export async function agentThatDeploys(request: APIRequestContext, title: string
   return id
 }
 
+/** A rule for a branch its repository does not have, and the warning the editor gives for it. */
+export const WRONG_BRANCH = 'GitHub(merge: acme/web@production)'
+export const WRONG_BRANCH_WARNING =
+  'No repository Seti can read in acme/web has the branch production, so this rule matches no merge.'
+
 /** Removes every audited call and Audit rule, so later specs on the worker see none. */
 export async function clearAudited(request: APIRequestContext): Promise<void> {
   const db = openSeedDb()
@@ -141,7 +146,7 @@ export async function clearAudited(request: APIRequestContext): Promise<void> {
     await db.close()
   }
   for (const { id, rule, behavior } of (await apiData<PermissionPolicy>(request, '/permissions')).rules) {
-    if (behavior === 'audit' || rule === MERGE_AUDIT) {
+    if (behavior === 'audit' || rule === MERGE_AUDIT || rule === WRONG_BRANCH) {
       await request.delete(`/api/permissions/rules/${String(id)}`)
     }
   }

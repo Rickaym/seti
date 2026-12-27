@@ -1,5 +1,6 @@
 import { REQUEST_PR_STATES } from '@seti/shared'
 import { z } from 'zod'
+import type { GitHubLookup } from './egress-github-get.js'
 import { branchPath } from './egress-path.js'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
@@ -10,11 +11,22 @@ const HOUR_S = 60 * 60
 const notFound = (e: unknown) => e instanceof Error && /HTTP 404|Not Found/i.test(e.message)
 
 /** A repository's default branch as the host's gh reads it, cached an hour; null when it cannot. */
-export async function defaultBranch(repo: string): Promise<string | null> {
+async function defaultBranch(repo: string): Promise<string | null> {
   try {
     const name = await cache.remember(`gh:default:${repo.toLowerCase()}`, HOUR_S, async () =>
       (await gh(['api', `repos/${repo}`, '--jq', '.default_branch'])).trim(),
     )
+    return name === '' ? null : name
+  } catch {
+    return null
+  }
+}
+
+/** A repository's default branch as GitHub has it now, never from a cache; null when it cannot. */
+export async function defaultBranchNow(repo: string): Promise<string | null> {
+  try {
+    const args = ['api', `repos/${repo}`, '--jq', '.default_branch']
+    const name = (await gh(args, { timeoutMs: PULL_WAIT_MS })).trim()
     return name === '' ? null : name
   } catch {
     return null
@@ -93,6 +105,29 @@ export async function pullNow(repo: string, number: number): Promise<PullNow | n
     return pullNowSchema.parse(JSON.parse(await gh(['api', path, '--jq', PULL_JQ], { timeoutMs: PULL_WAIT_MS })))
   } catch {
     return null
+  }
+}
+
+/** GETs from GitHub's API as the host's gh reads it; any failure is one, never a cached answer. */
+export const hostLookup: GitHubLookup = {
+  key: 'host',
+  get: async (path) => {
+    try {
+      const said = await gh(['api', path.replace(/^\//, '')], { timeoutMs: PULL_WAIT_MS })
+      return { status: 200, body: Buffer.from(said) }
+    } catch (e) {
+      return e instanceof Error ? e : new Error('GitHub gave no answer')
+    }
+  },
+}
+
+/** Whether an open pull request merges into the branch; true when Seti cannot tell. */
+export async function pullsInto(repo: string, branch: string): Promise<boolean> {
+  try {
+    const path = `repos/${repo}/pulls?state=open&per_page=1&base=${encodeURIComponent(branch)}`
+    return (await gh(['api', path, '--jq', 'length'], { timeoutMs: PULL_WAIT_MS })).trim() !== '0'
+  } catch {
+    return true
   }
 }
 

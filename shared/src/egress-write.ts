@@ -82,6 +82,13 @@ export const egressWrite = z.object({
     .max(50)
     .optional(),
   /**
+   * The request may change which branch a pull request merges into: its base, the name of a
+   * branch or the repository's default branch.
+   */
+  retargets: z.boolean().optional(),
+  /** The one pull request such an edit names by GraphQL node id, where the path names none. */
+  edits: z.string().max(200).optional(),
+  /**
    * A SHA-256 of the body the proxy read, or a value of its own where it read none, so that only
    * a byte-identical retry waits on another request's answer.
    */

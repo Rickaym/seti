@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { AuditedCall, AuditedState, RequestPlain, RequestPr, RuntimeEvent, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
@@ -7,7 +8,7 @@ import { callHash } from './permission-grants.js'
 import { plainCall } from './request-plain-call.js'
 import { plainWords } from './request-plain.js'
 import { namedPrs, type PrSource } from './request-prs.js'
-import { inputText, summarize } from './request-text.js'
+import { cutMiddle, recordedInput, summarize } from './request-text.js'
 import { redactSecrets, scrubValue } from './scrub.js'
 import { auditedCalls, type CallWords } from './store/audited-calls.js'
 import { permissionRules } from './store/permissions.js'
@@ -29,6 +30,8 @@ export interface AuditedRun {
   shell?: PrSource | undefined
   /** What the record says of a call that is no tool call, such as a write a process sent. */
   words?: CallWords & { summary: string }
+  /** What tells a write from another of the same call and request, such as its body's digest. */
+  digest?: string
 }
 
 /** Saved calls whose message was not stored yet, by agent and call. */
@@ -59,7 +62,7 @@ async function wordsOf(task: Task, run: AuditedRun): Promise<CallWords & { summa
   }
   const { shell } = run
   const [summary, plain, prs] = await Promise.all([
-    summarize(run.tool, run.input),
+    summarize(run.tool, run.input, cutMiddle),
     shell === undefined ? plainCall(task.id, run.tool, run.input) : plainWords(task.id, shell),
     shell === undefined ? [] : namedPrs(task, shell).catch(() => []),
   ])
@@ -94,8 +97,8 @@ export async function saveAudited(task: Task, run: AuditedRun): Promise<string |
       tool_name: run.tool,
       call_id: callId,
       message_id: messageId,
-      input_hash: callHash(run.tool, run.input),
-      input: inputText(run.input),
+      input_hash: callHash(run.tool, run.digest === undefined ? run.input : { ...run.input, digest: run.digest }),
+      input: recordedInput(run.input),
       rule: run.rule.text,
       rule_task_id: run.rule.taskId,
     }
@@ -140,15 +143,30 @@ function withWrite(plain: RequestPlain | null, more: CallWords, named: boolean):
   return { ...plain, actions: [...plain.actions, ...other.actions.filter((action) => !seen.has(action.text))] }
 }
 
-/** Adds a write to the running record of the call that makes it; false when the call has none. */
-export async function joinAudited(taskId: string, callId: string, more: CallWords): Promise<boolean> {
+/** The most writes a record remembers by key; a write past them needs another look again. */
+const WRITES_KEPT = 200
+
+/**
+ * Adds a write to the running record of the command that makes it, which needs another look
+ * unless it is one the record holds; false when the command has none.
+ */
+export async function joinAudited(
+  taskId: string,
+  callId: string,
+  { digest, ...more }: CallWords & { digest: string },
+): Promise<boolean> {
+  const key = createHash('sha256').update(digest).digest('hex')
   return auditedCalls
-    .describe({ taskId, callId }, (call) => {
+    .describe({ taskId, callId }, (call, writes) => {
       const named = more.prs.length > 0 && more.prs.every((pr) => call.prs.some((one) => sameUrl(one, pr)))
+      const branch = more.branch ?? call.branch
+      const repeats = writes.includes(key)
       return {
         plain: withWrite(call.plain, more, named),
         prs: joined(call.prs, more.prs),
-        branch: more.branch ?? call.branch,
+        branch,
+        writes: repeats ? writes : [...writes, key].slice(-WRITES_KEPT),
+        unseen: !repeats || branch !== call.branch,
       }
     })
     .catch(() => false)
@@ -169,11 +187,10 @@ async function rereadPrs(id: string): Promise<AuditedCall | undefined> {
   const prs = read.map(({ pr, now }) => (now === null ? pr : { ...pr, title: now.title, state: now.state }))
   const bases = new Set(read.flatMap(({ now }) => (now?.state === 'merged' ? [now.base] : [])))
   const [base] = bases
-  await auditedCalls.describe({ id }, (current) => ({
-    plain: current.plain,
-    prs: joined(current.prs, prs),
-    branch: current.branch !== null && base !== undefined ? [...bases].join(', ') : current.branch,
-  }))
+  await auditedCalls.describe({ id }, (current) => {
+    const branch = current.branch !== null && base !== undefined ? [...bases].join(', ') : current.branch
+    return { plain: current.plain, prs: joined(current.prs, prs), branch, unseen: branch !== current.branch }
+  })
   return auditedCalls.get(id)
 }
 
@@ -213,6 +230,15 @@ export async function followAudited(taskId: string, events: readonly RuntimeEven
     } else if (event.type === 'turn.ended') {
       await auditedCalls.lose(taskId, openCallIds(taskId))
     }
+  }
+}
+
+/** Ends the record of a write that Seti did not let run after all; nothing for a write with none. */
+export async function stopAudited(id: string | null): Promise<void> {
+  if (id !== null) {
+    await auditedCalls.end(id, 'stopped').catch((e: unknown) => {
+      process.stderr.write(`audited calls: could not end record ${id}: ${errorText(e)}\n`)
+    })
   }
 }
 

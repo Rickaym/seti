@@ -28,14 +28,20 @@ export interface GitHubRule {
 }
 
 const KINDS = new Set<string>([...GITHUB_KINDS, 'merge', ...EGRESS_DANGERS, '*'])
-const RULE = /^GitHub\(([\w*-]+)(?::\s*([\w.-]+\/(?:[\w.-]+|\*))(?:@([^\s~^:?*[\\()]+))?)?\)$/
+const RULE = /^GitHub\(([\w*-]+)(?::\s*([\w.-]+\/(?:[\w.-]+|\*))(?:@([^\s,~^:?*[\\()]+))?)?\)$/
 
 /** The GitHub rule a rule's text names, or null for any other rule. */
 export function githubRule(text: string): GitHubRule | null {
   const match = RULE.exec(text)
   const kind = match?.[1]
-  const branch = match?.[3] ?? null
-  if (match === null || kind === undefined || !KINDS.has(kind) || (branch !== null && kind !== 'merge')) {
+  const branch = match?.[3]?.replace(/^refs\/heads\//, '') ?? null
+  if (
+    match === null ||
+    kind === undefined ||
+    !KINDS.has(kind) ||
+    (branch !== null && kind !== 'merge') ||
+    branch === ''
+  ) {
     return null
   }
   return { kind: kind as GitHubRule['kind'], scope: match[2]?.toLowerCase() ?? null, branch }

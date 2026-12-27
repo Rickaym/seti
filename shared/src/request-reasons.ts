@@ -13,6 +13,8 @@ export const REQUEST_REASONS = {
   auditMore: { text: 'Your Audit rule names this call, but could not let all of it run', routine: true },
   auditAnswers: { text: 'Your Audit rule names this call, but you answer each call of this agent', routine: true },
   auditUnsaved: { text: 'Your Audit rule names this call, but Seti could not save it to look over', routine: false },
+  auditMoved: { text: 'The branch this merges into changed while Seti saved it to look over', routine: false },
+  auditPlans: { text: 'Your Audit rule names this call, but Seti could not tell if the agent plans', routine: false },
   question: { text: 'Only the user answers a question', routine: true },
   plan: { text: 'Only the user approves a plan', routine: true },
   planMode: { text: 'Plan mode edits nothing until the user approves the plan', routine: true },

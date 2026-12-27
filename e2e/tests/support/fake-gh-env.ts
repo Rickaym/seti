@@ -69,6 +69,18 @@ export function prNode(
   }
 }
 
+/** The branches each repository has from now on, for a fake gh that knows no PR. */
+export function setFakeBranches(branches: Record<string, string[]>): void {
+  writeState({ viewer: 'e2e', prs: {}, branches })
+}
+
+/** Writes the state in one step, so a gh that runs meanwhile reads the old or the new one. */
+function writeState(state: Record<string, unknown>): void {
+  const next = `${stateFile}.next`
+  fs.writeFileSync(next, JSON.stringify(state))
+  fs.renameSync(next, stateFile)
+}
+
 /**
  * What the fake gh answers from now on: who is signed in, each PR by URL, the login's open PRs,
  * and how long a PR lookup takes.
@@ -79,7 +91,5 @@ export function setFakeGh(
   authored: readonly unknown[] = [],
   delayMs = 0,
 ): void {
-  const next = `${stateFile}.next`
-  fs.writeFileSync(next, JSON.stringify({ viewer, prs, authored, delayMs }))
-  fs.renameSync(next, stateFile)
+  writeState({ viewer, prs, authored, delayMs })
 }

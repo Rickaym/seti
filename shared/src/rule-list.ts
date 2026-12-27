@@ -21,6 +21,15 @@ export interface RuleEffectOf {
 
 export const ruleEffectsInput = z.object({ rules: z.array(permissionRuleText).min(1).max(LIST_MAX) })
 
+/** A merge rule that names a branch no repository Seti can read in its scope has. */
+export interface RuleBranch {
+  rule: string
+  scope: string
+  branch: string
+}
+
+export const ruleBranchesInput = z.object({ rules: z.array(permissionRuleText).min(1).max(50) })
+
 /** Takes back a batch: removes the rules it made and puts back the modes it changed. */
 export const undoPermissionRulesInput = z
   .object({

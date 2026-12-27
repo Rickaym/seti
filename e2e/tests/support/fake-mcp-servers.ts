@@ -14,6 +14,7 @@ export const asksForServers = (prompt: string) => prompt.includes(SERVERS_PROMPT
 /** The session's settings as far as this fake reads them: the servers Seti leaves out. */
 export interface FakeSettings {
   deniedMcpServers?: { serverName: string }[]
+  permissions?: { ask?: string[] }
 }
 
 function loadedNames(settings: FakeSettings | undefined): string[] {

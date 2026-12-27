@@ -7,6 +7,8 @@ import { endAudited, saveAudited } from './audited-calls.js'
 import { sql, tasks } from './db.js'
 import { forgetCallGrants, grantCall } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
+import { classifyGitHub, settleWithBody } from './egress-writes.js'
+import { namedWrites } from './outward-push.js'
 import { answerPermission } from './permission-rules.js'
 import { auditedCalls } from './store/audited-calls.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
@@ -15,18 +17,50 @@ import { trackToolCalls } from './tool-calls.js'
 /** The base branch GitHub gives each PR now; one it does not hold cannot be read. */
 const bases = vi.hoisted(() => new Map<string, string>())
 const reads = vi.hoisted((): string[] => [])
+/** The base a PR has once GitHub was asked about it, as when it is pointed elsewhere meanwhile. */
+const later = vi.hoisted(() => new Map<string, string>())
+/** The branches that are the head of an open PR set to auto-merge, or that GitHub is silent on. */
+const heads = vi.hoisted(() => new Map<string, 'auto' | 'silent'>())
+/** The branches open PRs merge into. */
+const into = vi.hoisted(() => new Set<string>())
+
+/** What GitHub answers of a repository's open PRs, by head or by base; null for another call. */
+const pullsOf = vi.hoisted(() => (line: string): string | null => {
+  const head = /pulls\?state=open&per_page=30&head=acme%3A(\S+)/.exec(line)?.[1]
+  if (head !== undefined) {
+    const is = heads.get(decodeURIComponent(head))
+    if (is === 'silent') {
+      throw new Error('HTTP 502')
+    }
+    return JSON.stringify(is === 'auto' ? [{ number: 9, auto_merge: { merge_method: 'squash' } }] : [])
+  }
+  const base = /pulls\?state=open&per_page=1&base=(\S+)/.exec(line)?.[1]
+  return base === undefined ? null : `${String(Number(into.has(decodeURIComponent(base))))}\n`
+})
 
 vi.mock('./github.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   viewerLogin: async () => Promise.resolve('me'),
   gh: async (args: string[]) => {
     const line = args.join(' ')
+    const listed = pullsOf(line)
+    if (listed !== null) {
+      return Promise.resolve(listed)
+    }
+    if (line.includes('api graphql')) {
+      return Promise.resolve('acme/web 5\n')
+    }
+    if (line === 'api repos/acme/web') {
+      return Promise.resolve(JSON.stringify({ default_branch: 'main' }))
+    }
     const pull = /repos\/(\S+)\/pulls\/(\d+)/.exec(line)
-    const base = pull === null ? undefined : bases.get(`${pull[1] ?? ''}#${pull[2] ?? ''}`)
+    const key = `${pull?.[1] ?? ''}#${pull?.[2] ?? ''}`
+    const base = bases.get(key)
     if (pull !== null) {
       reads.push(line)
+      bases.set(key, later.get(key) ?? base ?? '')
     }
-    if (base !== undefined) {
+    if (base !== undefined && base !== '') {
       return Promise.resolve(JSON.stringify({ title: 'Fix the login', state: 'open', base }))
     }
     return line.includes('.default_branch')
@@ -75,6 +109,34 @@ const push = (branch: string): EgressWrite => ({
 const add = async (behavior: PermissionRule['behavior'], rule: string, scope: string | null = ID) =>
   permissionRules.add(scope, behavior, rule)
 
+const comment = (digest: string): EgressWrite => ({
+  ...merge(1),
+  method: 'POST',
+  path: '/repos/acme/web/issues/1/comments',
+  merge: null,
+  digest,
+})
+
+/** The write the proxy sends for a request, with its body read. */
+const sent = (method: string, url: string, body: unknown): EgressWrite => {
+  const read = classifyGitHub('api.github.com', method, url)
+  if (read.read) {
+    throw new Error('a read')
+  }
+  const write =
+    read.need === null ? read.write : settleWithBody(read.write, read.need, Buffer.from(JSON.stringify(body)))
+  if (write === null) {
+    throw new Error('a read once its body was read')
+  }
+  return write
+}
+
+const EDIT = 'mutation Edit($input: UpdatePullRequestInput!) { updatePullRequest(input: $input) { clientMutationId } }'
+
+/** `gh pr edit 5 --base <base>` as gh sends it. */
+const editBase = (base: string) =>
+  sent('POST', '/graphql', { query: EDIT, variables: { input: { pullRequestId: 'PR_5', baseRefName: base } } })
+
 /** The rules that ask for main and production and audit every other merge. */
 const setUp = async () => {
   await add('ask', 'GitHub(merge: acme/*@main)', null)
@@ -101,6 +163,9 @@ async function askedWhy(write: EgressWrite): Promise<string | null> {
 
 beforeEach(() => {
   bases.clear()
+  later.clear()
+  heads.clear()
+  into.clear()
   reads.length = 0
 })
 
@@ -196,6 +261,143 @@ describe('a merge the audit rules name', () => {
     vi.spyOn(auditedCalls, 'insert').mockRejectedValue(new Error('disk full'))
     expect(await askedWhy(merge(1))).toMatch(/could not/i)
     expect(await records()).toEqual([])
+  })
+})
+
+describe('an ordinary write a rule holds, named by a command nobody answered', () => {
+  const COMMAND = 'gh pr comment 1 -R acme/web -b one'
+  const open = async (ruled: 'answer' | 'rule' | null) => {
+    grantCall(ID, 'call-1', { writes: await namedWrites(task, COMMAND, '/tmp'), ruled })
+  }
+
+  it.each(['GitHub(comment: acme/*)', 'GitHub(*)'])('is saved by Audit %s', async (rule) => {
+    await add('audit', rule)
+    await open(null)
+    expect(await decideEgressWrite(ID, comment('one'))).toEqual({ allow: true })
+    expect(await records()).toEqual([expect.objectContaining({ summary: 'Comment on acme/web#1', rule })])
+  })
+
+  it('is saved for a push and a pull request change too', async () => {
+    await add('audit', 'GitHub(push: acme/*)')
+    await add('audit', 'GitHub(pr: acme/*)')
+    grantCall(ID, 'call-1', { writes: [{ kind: 'push', repo: 'acme/web' }], ruled: 'rule' })
+    grantCall(ID, 'call-2', { writes: [{ kind: 'pr', repo: 'acme/web' }], ruled: null })
+    expect(await decideEgressWrite(ID, { ...push('feat'), bases: [{ branch: 'feat', base: false }] })).toEqual({
+      allow: true,
+    })
+    expect(await decideEgressWrite(ID, sent('PATCH', '/repos/acme/web/pulls/1', { title: 'x' }))).toEqual({
+      allow: true,
+    })
+    expect(await records()).toHaveLength(2)
+  })
+
+  it('asks under Ask, and once when the user answered the command', async () => {
+    await add('ask', 'GitHub(comment: acme/*)')
+    await open(null)
+    expect(await askedWhy(comment('one'))).toMatch(/^Your Ask rule holds this: GitHub\(comment: acme\/\*\)/)
+    await open('answer')
+    expect(await decideEgressWrite(ID, comment('two'))).toEqual({ allow: true })
+    expect(await permissionRequests.pending(ID)).toEqual([])
+  })
+})
+
+describe('a merge that would reach another branch than the one saved', () => {
+  it('asks for a merge into the head of a pull request set to auto-merge, or one GitHub is silent on', async () => {
+    await setUp()
+    bases.set('acme/web#5', 'feature-y')
+    heads.set('feature-y', 'auto')
+    expect(await askedWhy(merge(5))).toMatch(/names a branch, and GitHub did not say which one this merges into/)
+    heads.set('feature-y', 'silent')
+    expect(await askedWhy(merge(5))).toMatch(/names a branch, and GitHub did not say/)
+    expect(await records()).toEqual([])
+    heads.clear()
+    expect(await decideEgressWrite(ID, merge(5))).toEqual({ allow: true })
+  })
+
+  it('reads the branch again once the record is saved, and asks when it moved to main', async () => {
+    await setUp()
+    bases.set('acme/web#5', 'develop')
+    later.set('acme/web#5', 'main')
+    expect(await askedWhy(merge(5))).toMatch(/^Your Ask rule holds this: GitHub\(merge: acme\/\*@main\)/)
+    expect(await records()).toEqual([expect.objectContaining({ branch: 'develop', state: 'stopped' })])
+    bases.set('acme/web#6', 'develop')
+    later.set('acme/web#6', 'other')
+    expect(await askedWhy(merge(6))).toMatch(/^The branch this merges into changed/)
+  })
+
+  it.each<[string, () => EgressWrite]>([
+    ['a base set through REST', () => sent('PATCH', '/repos/acme/web/pulls/5', { base: 'main' })],
+    ['gh pr edit --base', () => editBase('main')],
+    ['a branch renamed', () => sent('POST', '/repos/acme/web/branches/develop/rename', { new_name: 'main' })],
+    ['a new default branch', () => sent('PATCH', '/repos/acme/web', { default_branch: 'develop' })],
+    ['a deleted branch PRs merge into', () => ({ ...push('delete develop'), bases: [] })],
+  ])('asks for %s while a merge rule names a branch', async (_name, write) => {
+    into.add('develop')
+    await add('audit', 'GitHub(pr: acme/*)')
+    await add('allow', 'GitHub(write: acme/*)')
+    await add('allow', 'GitHub(push: acme/*)')
+    expect(await decideEgressWrite(ID, write()), 'with no such rule').toEqual({ allow: true })
+    await setUp()
+    expect(await askedWhy(write())).toMatch(/names a branch, and this may change where a pull request merges/)
+  })
+
+  it('lets a base the user answered at the shell change, other edits and other deletes go', async () => {
+    await setUp()
+    await add('allow', 'GitHub(pr: acme/*)')
+    await add('allow', 'GitHub(push: acme/*)')
+    expect(await decideEgressWrite(ID, sent('PATCH', '/repos/acme/web/pulls/5', { title: 'x' }))).toEqual({
+      allow: true,
+    })
+    expect(await decideEgressWrite(ID, { ...push('delete feat'), bases: [] })).toEqual({ allow: true })
+    const writes = await namedWrites(task, 'gh pr edit 5 -R acme/web --base main', '/tmp')
+    grantCall(ID, 'call-1', { writes, ruled: 'answer' })
+    expect(await decideEgressWrite(ID, editBase('main'))).toEqual({ allow: true })
+  })
+})
+
+describe('a merge in a repository GitHub did not name', () => {
+  const unnamed = () =>
+    sent('POST', '/graphql', {
+      query: 'mutation { mergeBranch(input: {repositoryId: "R_1", base: "main", head: "x"}) { clientMutationId } }',
+    })
+
+  it.each(['ask', 'deny'] as const)('asks while a scoped %s merge rule exists', async (behavior) => {
+    await add('audit', 'GitHub(merge)')
+    expect(await decideEgressWrite(ID, unnamed()), 'with no such rule').toEqual({ allow: true })
+    await add(behavior, 'GitHub(merge: acme/web)', null)
+    expect(await askedWhy(unnamed())).toMatch(/names a repository, and GitHub did not say which one this merges in/)
+    expect(await records()).toHaveLength(1)
+  })
+})
+
+describe('two writes of one command', () => {
+  const COMMAND = 'gh pr comment 1 -R acme/web -b one; gh pr comment 1 -R acme/web -b two'
+  const seen = async () => {
+    const ids = (await records()).map((record) => record.id)
+    await auditedCalls.see(sql, { ids })
+  }
+
+  it('puts a record already seen back in the list, and leaves it be for the same write again', async () => {
+    await add('audit', 'GitHub(comment: acme/*)')
+    grantCall(ID, 'call-1', { writes: await namedWrites(task, COMMAND, '/tmp'), ruled: 'rule' })
+    const rule = { text: 'Bash(gh pr comment:*)', taskId: null }
+    const shell = { command: COMMAND, cwd: '/tmp' }
+    await saveAudited(task, { tool: 'Bash', callId: 'call-1', input: { command: COMMAND }, rule, shell })
+    await decideEgressWrite(ID, comment('one'))
+    await seen()
+    await decideEgressWrite(ID, comment('one'))
+    expect((await records()).map((record) => record.seen_at === null)).toEqual([false])
+    await decideEgressWrite(ID, comment('two'))
+    expect((await records()).map((record) => record.seen_at === null)).toEqual([true])
+  })
+
+  it('makes a record of each comment when the command itself has none', async () => {
+    await add('audit', 'GitHub(comment: acme/*)')
+    grantCall(ID, 'call-1', { writes: await namedWrites(task, COMMAND, '/tmp'), ruled: null })
+    await decideEgressWrite(ID, comment('one'))
+    await decideEgressWrite(ID, comment('one'))
+    await decideEgressWrite(ID, comment('two'))
+    expect(await records()).toHaveLength(2)
   })
 })
 

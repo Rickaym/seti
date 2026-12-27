@@ -374,7 +374,7 @@ export const canUseToolFor =
       return { result: { behavior: 'allow', updatedInput: input } }
     }
     const command = shellCommand(tool, input)
-    const { cwd, plans = false } = where
+    const { cwd, plans } = where
     const shell = command === undefined ? undefined : { command, ...(cwd === undefined ? {} : { cwd }) }
     const word = await auditedCall(taskId, { ...options, tool, input, id: options.toolUseID, shell, plans })
     if (word?.runs === true) {

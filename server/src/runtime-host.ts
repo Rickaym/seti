@@ -50,7 +50,7 @@ const CALLS_KEPT = 500
 /** What the PreToolUse hook saw of a call: its shell's folder for a Bash call, and plan mode. */
 interface CallPlace {
   cwd?: string
-  plans?: true
+  plans?: boolean
 }
 
 /**
@@ -63,7 +63,7 @@ function callPlaces() {
     if (input.hook_event_name === 'PreToolUse') {
       places.set(input.tool_use_id, {
         ...(input.tool_name === 'Bash' ? { cwd: input.cwd } : {}),
-        ...(input.permission_mode === 'plan' ? { plans: true } : {}),
+        ...(input.permission_mode === undefined ? {} : { plans: input.permission_mode === 'plan' }),
       })
       const [oldest] = places.keys()
       if (places.size > CALLS_KEPT && oldest !== undefined) {

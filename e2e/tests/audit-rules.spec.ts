@@ -7,13 +7,16 @@ import {
   reviewList,
   seedAudited,
   shots,
+  WRONG_BRANCH,
+  WRONG_BRANCH_WARNING,
 } from './support/audited-calls.js'
+import { fakeGhEnv, setFakeBranches } from './support/fake-gh-env.js'
 import { PERMISSION_COMMAND, PERMISSION_DONE } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { pickOption } from './support/select.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: { ...FAKE_CLAUDE_ENV, ...fakeGhEnv() } })
 
 test.afterEach(async ({ request }) => {
   await clearAudited(request)
@@ -93,4 +96,25 @@ test('an Audit rule added in Settings runs the call without asking and saves it 
   await expect(page.getByRole('main').getByText(PERMISSION_DONE, { exact: true })).toBeVisible()
   await expect(page.getByTestId('chat-find-count')).toHaveText('1 of 1')
   await expect(page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })).toHaveCount(0)
+})
+
+test('the rule editor warns while a merge rule names a branch no repository has, and once it is added', async ({
+  page,
+}) => {
+  setFakeBranches({ 'acme/web': ['main'] })
+  await page.goto('/#settings/permissions')
+  const editor = page.getByRole('region', { name: 'Global rules' })
+  await pickOption(editor.getByRole('combobox', { name: 'Rule action' }), 'Ask')
+  const field = editor.getByRole('textbox', { name: 'New rule' })
+  const warning = editor.getByRole('status').filter({ hasText: 'No repository' })
+  await field.fill(WRONG_BRANCH)
+  await expect(warning).toHaveText(WRONG_BRANCH_WARNING)
+  await shots(page, 'rule-branch-desktop', (file) => test.info().outputPath(file))
+  await field.fill(WRONG_BRANCH.replace('production', 'main'))
+  await expect(warning).toHaveCount(0)
+  await field.fill(WRONG_BRANCH)
+  await editor.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(editor.getByRole('list', { name: 'Ask rules' })).toContainText(WRONG_BRANCH)
+  await expect(field).toHaveValue('')
+  await expect(warning).toHaveText(WRONG_BRANCH_WARNING)
 })

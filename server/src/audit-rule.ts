@@ -26,10 +26,11 @@ export interface HandedCall {
   id: string
   /** The shell command it runs and where. */
   shell?: PrSource | undefined
-  /** Whether the agent plans, as the runtime's hook reported it. */
-  plans: boolean
+  /** Whether the agent plans, as the runtime's hook reported it; undefined when it did not. */
+  plans: boolean | undefined
   blockedPath?: string | undefined
   matchedAskRule?: unknown
+  decisionReason?: string | undefined
 }
 
 /** The rules a Claude agent runs with, held folder settings read as its session reads them. */
@@ -44,7 +45,7 @@ async function rulesOf(task: Task): Promise<SourcedRule[]> {
 /** Seti's own decision on the call, with no classifier, since Claude Code already handed it on. */
 async function decisionOn(task: Task, handed: HandedCall): Promise<Decision> {
   const ctx: PolicyContext = {
-    mode: handed.plans ? 'plan' : policyMode(await permissionModeOf(task)),
+    mode: handed.plans === true ? 'plan' : policyMode(await permissionModeOf(task)),
     rules: await rulesOf(task),
     cwd: task.cwd,
     dirs: [task.cwd, ...workingDirs(task)],
@@ -63,9 +64,17 @@ const asks = (reason: string): AuditWord => ({ runs: false, reason })
 
 const HOLDS = new Set(['deny', 'review'])
 
-/** Whether Claude Code names a rule other than an Audit rule as why it asks. */
-function askedElsewhere(matched: string | null, audits: readonly string[], decision: Decision): boolean {
-  return decision.step === 'ask-rule' || HOLDS.has(decision.verdict) || !(matched === null || audits.includes(matched))
+/** Whether Claude Code gives a reason of its own and no rule, as for a safety check. */
+function ownReason({ decisionReason, input }: HandedCall): boolean {
+  const given = decisionReason?.trim() ?? ''
+  return given !== '' && given !== input.description
+}
+
+/** Whether a rule other than an Audit rule, or Claude Code's own reason, is why it asks. */
+function askedElsewhere(handed: HandedCall, audits: readonly string[], decision: Decision): boolean {
+  const matched = matchedRule(handed.matchedAskRule)
+  const named = matched === null ? !ownReason(handed) : audits.includes(matched)
+  return decision.step === 'ask-rule' || HOLDS.has(decision.verdict) || !named
 }
 
 /** The reason a call asks for, with any path outside the agent's folders it names. */
@@ -81,6 +90,9 @@ async function wordOn(task: Task, handed: HandedCall, rule: AuditedBy | null, de
   }
   if (decision.verdict !== 'audit') {
     return asks(decision.reason)
+  }
+  if (handed.plans === undefined) {
+    return asks(REQUEST_REASONS.auditPlans.text)
   }
   const { tool, input, id, shell } = handed
   const saved = await saveAudited(task, { tool, callId: id, input, rule, shell })
@@ -99,7 +111,7 @@ async function wordFor(taskId: string, handed: HandedCall): Promise<AuditWord | 
   }
   const decision = await decisionOn(task, handed)
   const matched = matchedRule(handed.matchedAskRule)
-  if (askedElsewhere(matched, audits, decision)) {
+  if (askedElsewhere(handed, audits, decision)) {
     return null
   }
   const rule = await auditRuleOf(taskId, decision.rule)

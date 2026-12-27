@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AuditedCall, AuditedCalls, AuditedCallsQuery, AuditedState, RequestPlain, RequestPr } from '@seti/shared'
+import { z } from 'zod'
 import { now, sql, transaction, type Db } from '../db.js'
 import { readPlain, readPrs } from './permissions.js'
 
@@ -25,18 +26,26 @@ export interface NewAuditedCall {
 /** What a row says of its call beside the call as it was made. */
 export type CallWords = Pick<AuditedCall, 'plain' | 'prs' | 'branch'>
 
-type Row = Omit<AuditedCall, 'plain' | 'prs'> & { plain: string | null; prs: string }
+/** A row's new words, with the writes it holds and whether it needs another look. */
+export type CallChange = CallWords & { writes?: readonly string[]; unseen: boolean }
 
-const toCall = ({ plain, prs, ...row }: Row): AuditedCall => ({
+type Row = Omit<AuditedCall, 'plain' | 'prs'> & { plain: string | null; prs: string; writes: string }
+
+const writeKeys = z.array(z.string())
+
+const toCall = ({ plain, prs, writes: _writes, ...row }: Row): AuditedCall => ({
   ...row,
   plain: readPlain(plain),
   prs: readPrs(prs),
 })
 
-const COLUMNS = sql`c.id, c.task_id, c.task_title, c.tool_name, c.call_id, c.message_id, c.summary, c.plain, c.prs, c.branch,
+const COLUMNS = sql`c.id, c.task_id, c.task_title, c.tool_name, c.call_id, c.message_id, c.summary, c.plain, c.prs, c.branch, c.writes,
   c.input, c.rule, c.rule_task_id IS NULL AS rule_global, c.state, c.created_at, c.ended_at, c.seen_at,
   (SELECT r.behavior FROM permission_rule r WHERE r.rule = c.rule AND r.behavior <> 'review'
     AND COALESCE(r.task_id, '') = COALESCE(c.rule_task_id, '') LIMIT 1) AS rule_now`
+
+/** The tool name of a write the proxy held, whose record is its own and takes no other write. */
+export const WRITE_TOOL = 'GitHub'
 
 export const auditedCalls = {
   get: async (id: string): Promise<AuditedCall | undefined> =>
@@ -62,25 +71,30 @@ export const auditedCalls = {
   },
   /**
    * Changes what the newest matching row says of its call, a row by its id or the running row of a
-   * runtime's call, one change at a time; false when there is no such row.
+   * runtime's own call, one change at a time; false when there is no such row. A change that needs
+   * another look puts a row the user had seen back in the list.
    */
   describe: async (
     which: { id: string } | { taskId: string; callId: string },
-    change: (call: AuditedCall) => CallWords,
+    change: (call: AuditedCall, writes: readonly string[]) => CallChange,
   ): Promise<boolean> =>
     transaction(async (tx) => {
       const chosen =
         'id' in which
           ? sql`c.id = ${which.id}`
-          : sql`c.task_id = ${which.taskId} AND c.call_id = ${which.callId} AND c.state = 'running'`
+          : sql`c.task_id = ${which.taskId} AND c.call_id = ${which.callId} AND c.state = 'running'
+              AND c.tool_name <> ${WRITE_TOOL}`
       const [row] = await tx<Row[]>`SELECT ${COLUMNS} FROM audited_call c WHERE ${chosen}
         ORDER BY c.seq DESC LIMIT 1 FOR UPDATE OF c`
       if (row === undefined) {
         return false
       }
-      const { plain, prs, branch } = change(toCall(row))
+      const held = writeKeys.parse(JSON.parse(row.writes))
+      const { plain, prs, branch, writes = held, unseen } = change(toCall(row), held)
+      const again = unseen ? tx`, seen_at = NULL` : tx``
       await tx`UPDATE audited_call SET plain = ${plain === null ? null : JSON.stringify(plain)},
-        prs = ${JSON.stringify(prs)}, branch = ${branch} WHERE id = ${row.id}`
+        prs = ${JSON.stringify(prs)}, branch = ${branch}, writes = ${JSON.stringify(writes)}
+        ${again} WHERE id = ${row.id}`
       return true
     }),
   /** Says which message of the transcript holds a call. */

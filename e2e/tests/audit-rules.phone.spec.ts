@@ -1,7 +1,19 @@
-import { auditedRow, clearAudited, MERGE_AUDIT, reviewList, seedAudited, shots } from './support/audited-calls.js'
+import {
+  auditedRow,
+  clearAudited,
+  MERGE_AUDIT,
+  reviewList,
+  seedAudited,
+  shots,
+  WRONG_BRANCH,
+  WRONG_BRANCH_WARNING,
+} from './support/audited-calls.js'
+import { fakeGhEnv, setFakeBranches } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
+
+test.use({ serverEnv: fakeGhEnv() })
 
 test.afterEach(async ({ request }) => {
   await clearAudited(request)
@@ -42,4 +54,15 @@ test('on a phone an Audit rule is added in Settings', async ({ page }) => {
   await shots(page, 'rule-editor-phone', (file) => test.info().outputPath(file))
   await editor.getByRole('button', { name: 'Add', exact: true }).tap()
   await expect(editor.getByRole('list', { name: 'Audit rules' })).toContainText(MERGE_AUDIT)
+})
+
+test('on a phone the rule editor warns of a branch no repository has', async ({ page }) => {
+  setFakeBranches({ 'acme/web': ['main'] })
+  await page.goto('/#settings/permissions')
+  const editor = page.getByRole('region', { name: 'Global rules' })
+  await tapOption(editor.getByRole('combobox', { name: 'Rule action' }), 'Ask')
+  await editor.getByRole('textbox', { name: 'New rule' }).fill(WRONG_BRANCH)
+  await expect(editor.getByText(WRONG_BRANCH_WARNING)).toBeVisible()
+  await expectFitsPhone(page, 'the branch warning')
+  await shots(page, 'rule-branch-phone', (file) => test.info().outputPath(file))
 })

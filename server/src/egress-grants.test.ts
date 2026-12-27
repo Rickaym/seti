@@ -33,6 +33,24 @@ describe("the proxy's call grants", () => {
     expect(coveringCall('g3', merge), 'a ruled call stays ruled').toBe('call-1')
   })
 
+  it("needs the user's answer for ordinary kinds too when a rule holds them", () => {
+    for (const [kind, ruled] of [
+      ['comment', null],
+      ['push', 'rule'],
+      ['pr', null],
+      ['*', 'rule'],
+    ] as const) {
+      const held = { kinds: [kind === '*' ? ('comment' as const) : kind], repo: 'acme/web' }
+      const writes = [{ kind, repo: 'acme/web' }]
+      grantCall('g-answered', 'call-1', { writes, ruled })
+      expect(coveringCall('g-answered', held), `${kind} by the call that names it`).toBe('call-1')
+      expect(coveringCall('g-answered', held, 'answered'), `${kind} nobody answered`).toBeNull()
+      grantCall('g-answered', 'call-1', { writes, ruled: 'answer' })
+      expect(coveringCall('g-answered', held, 'answered'), `${kind} the user answered`).toBe('call-1')
+      forgetCallGrants('g-answered')
+    }
+  })
+
   it('ends every call grant with the turn or the session, and none outlives its cap', () => {
     grantCall('g4', 'call-1', { writes: [{ kind: 'comment', repo: 'acme/web' }], ruled: 'answer' })
     followCallGrants('g4', [

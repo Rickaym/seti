@@ -27,6 +27,7 @@ import { RulePreview } from './RulePreview'
 import { hasSiblings, loadCoverage } from './review-coverage'
 import { readDraft } from './rule-draft'
 import { ruleUsage } from './rule-usage'
+import { useMissingBranches } from './use-rule-branches'
 import { useRuleEffects } from './use-rule-effects'
 
 const PLACEHOLDER: Record<PermissionBehavior, string> = {
@@ -137,6 +138,7 @@ export function RuleEditor({
     draft.items.flatMap(({ listed, outcome }) => (outcome.kind === 'invalid' ? [] : [listed.rule])),
     behavior === 'allow' && draft.listed,
   )
+  const branches = useMissingBranches(draft.items.map(({ listed }) => listed.rule))
   const canAdd = !busy && text.trim() !== '' && !(draft.listed && draft.blocked)
 
   const addAll = async () => {
@@ -145,6 +147,7 @@ export function RuleEditor({
       const made = await apiPost<PermissionRule[]>(`${path}/batch`, { behavior, rules: draft.sending })
       setText('')
       onChange()
+      branches.keep(made.map((rule) => rule.rule))
       offerUndo(path, behavior, { remove: made.map((rule) => rule.id), restore: draft.restore }, onChange)
     } catch (e) {
       toast.error(errorText(e))
@@ -177,6 +180,7 @@ export function RuleEditor({
       }
       setText('')
       onChange()
+      branches.keep([parsed.data.rule])
     } catch (e) {
       toast.error(errorText(e))
     } finally {
@@ -263,6 +267,11 @@ export function RuleEditor({
           {unlisted}
         </p>
       )}
+      {branches.warnings.map((warning) => (
+        <p key={warning} role="status" className="px-3 pb-2.5 text-meta wrap-anywhere text-warning-text">
+          {warning}
+        </p>
+      ))}
       {checklist !== null && (
         <ReviewChecklist
           key={`${checklist.server} ${checklist.tool ?? ''}`}

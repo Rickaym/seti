@@ -106,6 +106,15 @@ async function mergesOnPush(lookup: GitHubLookup, repo: string, branch: string, 
   return own !== false || parent === null ? own : autoMerging(lookup, parent, repo, branch)
 }
 
+/**
+ * Whether a change of the branch merges on by itself, since it is the head of an open pull
+ * request set to auto-merge; true too when GitHub gave no answer.
+ */
+export async function mergesOn(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean> {
+  const info = await defaultOf(lookup, repo)
+  return info === null || (await mergesOnPush(lookup, repo, branch, info.parent)) !== false
+}
+
 /** Whether a ruleset the credential can read gates the branch's changes; null with no answer. */
 async function ruled(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean | null> {
   const rules = await lookup.get(`/repos/${repo}/rules/branches/${branchPath(branch)}`)

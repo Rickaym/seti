@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { answersIn, answersReply, workAfter, type Then } from './fake-answers.js'
+import { askingAs } from './fake-asking.js'
 import { stopChildren } from './fake-children.js'
 import { dreamQuery } from './fake-dream.js'
 import type { FakeElicit } from './fake-elicit.js'
@@ -349,7 +350,7 @@ class FakeClaude {
       }
       try {
         await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
-          ? actPermission(this.options.canUseTool, this.actor(), text(m))
+          ? actPermission(askingAs(this.options), this.actor(), text(m))
           : (this.fallback.play(text(m), this.actor()) ?? this.subagent.play(text(m)) ?? this.answer(text(m))))
       } catch (e) {
         this.endOnFailure(e)

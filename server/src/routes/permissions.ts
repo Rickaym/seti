@@ -14,6 +14,7 @@ import {
   reviewCoverageQuery,
   setBypassInput,
   shadowSince,
+  ruleBranchesInput,
   ruleEffectsInput,
   taskPermissionRuleParams,
   undoPermissionRulesInput,
@@ -39,6 +40,7 @@ import {
 } from '../permission-rules.js'
 import { permissionTimeout, setPermissionTimeout } from '../permission-timeout.js'
 import { forReader } from '../request-reader.js'
+import { missingBranches } from '../rule-branches.js'
 import { ruleEffects } from '../rule-effects.js'
 import { applyStarterRules, declineStarterRules, starterRuleSets } from '../starter-rules.js'
 import { policyShadow } from '../store/policy-shadow.js'
@@ -64,6 +66,9 @@ export const permissionRoutes = new Hono()
     ok(c, await undoPermissionRules(null, c.req.valid('json'))),
   )
   .post('/rules/effects', validJson(ruleEffectsInput), async (c) => ok(c, await ruleEffects(c.req.valid('json').rules)))
+  .post('/rules/branches', validJson(ruleBranchesInput), async (c) =>
+    ok(c, await missingBranches(c.req.valid('json').rules)),
+  )
   .get('/rules/coverage', valid('query', reviewCoverageQuery), async (c) =>
     ok(c, await ruleCoverage(null, c.req.valid('query').rule)),
   )

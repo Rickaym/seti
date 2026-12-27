@@ -1,10 +1,13 @@
 import type { EgressWrite, Task } from '@seti/shared'
+import { mergesOn } from './egress-branch-facts.js'
 import {
   baseBranch,
   branchRisk,
-  defaultBranch,
+  defaultBranchNow,
+  hostLookup,
   pullNow,
   pullOfNode,
+  pullsInto,
   repoOfId,
   tagReleased,
   type PullNow,
@@ -108,13 +111,14 @@ async function dangerOf(write: EgressWrite, repo: string | null): Promise<Danger
 /** Why Seti asks about a write, its kinds and repository, and what it merges or destroys. */
 export async function readWrite(task: Task, write: EgressWrite): Promise<Read> {
   const pull = write.merge === null ? null : await pullOf(write)
-  const repo = pull?.repo ?? write.repo
+  const edited = write.edits === undefined ? null : await pullOfNode(write.edits)
+  const repo = pull?.repo ?? write.repo ?? edited?.repo ?? null
   const owner = repo?.split('/')[0]?.toLowerCase()
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
   const danger = await dangerOf(write, repo)
   const bases = await basesOf(write, repo)
   const kinds = writeKinds({ ...write, danger }, bases.length > 0)
-  const held = { kinds, repo, pr: pull?.number ?? null }
+  const held = { kinds, repo, pr: pull?.number ?? edited?.number ?? null }
   return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger, bases }
 }
 
@@ -127,7 +131,7 @@ const REFS_READ = 50
  */
 async function namedBase(write: EgressWrite, repo: string | null, branch: string): Promise<string | null> {
   if (branch === DEFAULT_REF) {
-    return repo === null ? null : defaultBranch(repo)
+    return repo === null ? null : defaultBranchNow(repo)
   }
   return write.bases?.some((one) => one.branch === branch && one.own === true) === true ? branch : null
 }
@@ -140,11 +144,11 @@ export interface MergeTargets {
 }
 
 /**
- * The branches a write merges into, which rules that name one are read against: the base of the
- * pull request read now, never what the agent's request says, and each base branch it updates.
- * Auto-merge names none, since its base may change before it merges.
+ * The branches a write merges into itself, as GitHub says now: the base of the pull request,
+ * never what the agent's request says, and each base branch it updates. Auto-merge names none,
+ * since its base may change before it merges.
  */
-export async function mergeTargets(write: EgressWrite, { held, pull, bases }: Read): Promise<MergeTargets> {
+export async function directTargets(write: EgressWrite, { held, pull, bases }: Read): Promise<MergeTargets> {
   const named = await Promise.all(bases.map(async (branch) => namedBase(write, held.repo, branch)))
   const pushed = write.refs.length < REFS_READ ? named : [...named, null]
   if (write.merge === null) {
@@ -152,6 +156,42 @@ export async function mergeTargets(write: EgressWrite, { held, pull, bases }: Re
   }
   const now = pull === null || write.merge.auto ? null : await pullNow(pull.repo, pull.number)
   return { branches: [now?.base ?? null, ...pushed], pull: now }
+}
+
+/**
+ * The branches a write merges into, which rules that name one are read against: its own, and one
+ * unknown more when any of them is the head of a pull request that merges by itself, or may be.
+ */
+export async function mergeTargets(write: EgressWrite, read: Read): Promise<MergeTargets> {
+  const own = await directTargets(write, read)
+  const { repo } = read.held
+  const named = [...new Set(own.branches)].filter((branch) => branch !== null)
+  if (repo === null || named.length === 0) {
+    return own
+  }
+  const onward = await Promise.all(named.map(async (branch) => mergesOn(hostLookup, repo, branch)))
+  return onward.includes(true) ? { ...own, branches: [...own.branches, null] } : own
+}
+
+/** The branches a write deletes, which moves or closes the pull requests into them. */
+function deletedBranches(write: EgressWrite, danger: Danger | null): string[] {
+  const pushed = write.refs.filter((ref) => ref.startsWith('delete ')).map((ref) => ref.slice('delete '.length))
+  const named = [write.danger, danger].flatMap((one) => (one?.kind === 'branch_delete' ? [one.target] : []))
+  return [...new Set([...pushed, ...named])].flatMap((ref) => (ref === null || ref.startsWith('tag ') ? [] : [ref]))
+}
+
+/** Whether a write may change which branch a pull request goes into, one set to auto-merge too. */
+export async function movesBase(write: EgressWrite, { held, danger }: Read): Promise<boolean> {
+  if (write.retargets === true || write.refs.length >= REFS_READ) {
+    return true
+  }
+  const { repo } = held
+  if (write.danger?.kind === 'branch_delete' && write.danger.target === null) {
+    return true
+  }
+  const deleted = deletedBranches(write, danger)
+  const into = await Promise.all(deleted.map(async (branch) => repo === null || pullsInto(repo, branch)))
+  return into.includes(true)
 }
 
 function whyOf(destroys: boolean, merges: boolean, outside: boolean): Why {

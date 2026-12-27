@@ -50,15 +50,23 @@ const shell = (command: string, callId = 'call-1'): ToolCall => ({
   shell: { action: 'run', command },
 })
 
+interface Asked {
+  task?: Task
+  id?: string
+  rule?: string
+  plans?: boolean | undefined
+}
+
 /** What Claude Code asks once a rule Seti gave it as an ask rule names the call. */
-const claudeAsks = async (command: string, { task = claude, id = 'toolu_1', rule = RULE, plans = false } = {}) => {
+const claudeAsks = async (command: string, { task = claude, id = 'toolu_1', rule = RULE, ...given }: Asked = {}) => {
+  const plans = 'plans' in given ? given.plans : false
   const ruleContent = /^Bash\((.*)\)$/.exec(rule)?.[1]
   const options = {
     toolUseID: id,
     requestId: 'req_1',
     matchedAskRule: { toolName: 'Bash', ruleContent },
   }
-  const call = { tool: 'Bash', input: { command }, options, cwd, plans }
+  const call = { tool: 'Bash', input: { command }, options, cwd, ...(plans === undefined ? {} : { plans }) }
   const { result } = await turnAnswers['permission.ask'](task.id, call, signal)
   return result as PermissionResult
 }
@@ -177,6 +185,57 @@ describe('a call an Audit rule names', () => {
     expect(await records()).toEqual([])
     await edit(false)
     expect(await records()).toEqual([expect.objectContaining({ tool_name: 'Edit' })])
+  })
+
+  it('asks when the hook did not say whether the agent plans', async () => {
+    await addPermissionRule(claude, { behavior: 'audit', rule: RULE })
+    const held = claudeAsks('deploy web', { plans: undefined })
+    expect((await asked(claude)).reason).toMatch(/could not tell if the agent plans/)
+    expect((await held).behavior).toBe('deny')
+    expect(await records()).toEqual([])
+  })
+
+  it("asks for Claude Code's own reason, which names no rule", async () => {
+    await addPermissionRule(claude, { behavior: 'audit', rule: RULE })
+    const ask = async (decisionReason: string) => {
+      const options = { toolUseID: `toolu_${decisionReason}`, requestId: 'req_1', decisionReason }
+      const input = { command: 'deploy web', description: 'Ship it' }
+      return turnAnswers['permission.ask'](claude.id, { tool: 'Bash', input, options, cwd, plans: false }, signal)
+    }
+    const held = ask('This command changes a file that runs code')
+    expect((await asked(claude)).reason).toBe('This command changes a file that runs code')
+    await held
+    expect(await records()).toEqual([])
+    await ask('Ship it')
+    expect(await records()).toHaveLength(1)
+  })
+
+  it('says where a long command was cut, and keeps its start and its end', async () => {
+    await addPermissionRule(claude, { behavior: 'audit', rule: RULE })
+    await saveAudited(claude, {
+      tool: 'Bash',
+      callId: 'long',
+      input: { command: `deploy web ${'x'.repeat(20_000)} && deploy --last` },
+      rule: { text: RULE, taskId: null },
+    })
+    const [record] = await records()
+    for (const text of [record?.input ?? '', record?.summary ?? '']) {
+      expect(text).toMatch(/deploy web x+ \[Seti cut \d+ characters\] x+ && deploy --last/)
+    }
+    expect(record?.input.length).toBeLessThanOrEqual(8000)
+    expect(record?.summary.length).toBeLessThanOrEqual(300)
+  })
+
+  it('hides a password a command or its input holds', async () => {
+    await saveAudited(claude, {
+      tool: 'Bash',
+      callId: 'secrets',
+      input: { command: 'curl -u ada:hunter2 x; DB_PASS=hunter2 mysql -phunter2', pwd: 'hunter2' },
+      rule: { text: RULE, taskId: null },
+    })
+    const saved = JSON.stringify(await records())
+    expect(saved).toContain('curl -u')
+    expect(saved).not.toContain('hunter2')
   })
 
   it('makes one record of a call asked about twice, and keeps secrets out of it', async () => {

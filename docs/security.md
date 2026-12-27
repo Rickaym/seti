@@ -602,10 +602,18 @@ To be asked before merges into `main` and `production` and look over the rest af
 
 and remove an Ask rule `Bash(gh pr merge:*)` if you have one, since it asks at the shell before the
 branch is known. The branch comes from GitHub at the moment of the merge, never from the agent; when
-GitHub does not say, the merge asks, and so does `gh pr merge --auto`, which merges later. These rules
-are read at the proxy, so they hold only where it sees the agent's merges. For an agent outside the
-sandbox or on Host network, keep Ask `Bash(gh pr merge:*)` as that agent's own rule, and do not make
-`Bash(gh pr merge:*)` an Audit rule for every agent: there it would run a merge into any branch.
+GitHub does not say, the merge asks, and so does `gh pr merge --auto`, which merges later, and a
+merge into a branch that is itself waiting to auto-merge.
+
+While a merge rule names a branch, agents also ask before they change a pull request's base, rename
+a branch, change the default branch or delete a branch that open pull requests merge into. Write the
+branch as GitHub spells it, case included; the rule editor warns when no repository it can read has
+it.
+
+These rules are read at the proxy, so they hold only where it sees the agent's merges. For an agent
+outside the sandbox or on Host network, keep Ask `Bash(gh pr merge:*)` as that agent's own rule, and
+do not make `Bash(gh pr merge:*)` an Audit rule for every agent: there it would run a merge into any
+branch.
 
 ## Writes from processes an agent starts
 

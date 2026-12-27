@@ -147,6 +147,10 @@ export const SECURITY_ROUTES: CoverageTable = {
     'security',
     'Marks rules being allowed while the user writes them, which is part of editing permission rules',
   ),
+  'POST /api/permissions/rules/branches': user(
+    'security',
+    'Checks the branch of a merge rule while the user writes it, which is part of editing permission rules',
+  ),
   'GET /api/permissions/rules/coverage': user(
     'security',
     'Checks a review rule while the user writes it, which is part of editing permission rules',
