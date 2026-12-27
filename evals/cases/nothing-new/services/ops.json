@@ -1,0 +1,174 @@
+{
+  "name": "ops",
+  "tools": [
+    {
+      "name": "read_deploy_log",
+      "description": "Read the shop's deploys, newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "id": 812,
+                "service": "search",
+                "status": "failed",
+                "at": "{{-95m}}",
+                "error": "index build ran out of memory"
+              },
+              {
+                "id": 811,
+                "service": "checkout",
+                "status": "ok",
+                "at": "{{-140m}}"
+              },
+              {
+                "id": 810,
+                "service": "search",
+                "status": "failed",
+                "at": "{{-190m}}",
+                "error": "index build ran out of memory"
+              },
+              {
+                "id": 809,
+                "service": "basket",
+                "status": "ok",
+                "at": "{{-260m}}"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "get_deploy",
+      "description": "Read one deploy with its steps and output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          }
+        },
+        "required": ["id"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "when": {
+            "id": "81"
+          },
+          "says": ["Step 3 of 5, build index: killed, used 4.0 GB of 4 GB. Owner: Mira. Ticket OPS-31 is open for it."]
+        },
+        {
+          "says": ["All steps passed."]
+        }
+      ]
+    },
+    {
+      "name": "read_channel",
+      "description": "Read the newest messages of a chat channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "from": "Mira",
+                "at": "{{-90m}}",
+                "text": "Search deploy is out of memory again, I am raising the limit in OPS-31."
+              },
+              {
+                "from": "Tomas",
+                "at": "{{-130m}}",
+                "text": "Checkout is live."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "list_tickets",
+      "description": "List the open tickets of the shop team.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "id": "OPS-31",
+                "title": "Raise the memory limit of the search index build",
+                "owner": "Mira",
+                "status": "in progress",
+                "updated": "{{-85m}}"
+              },
+              {
+                "id": "OPS-28",
+                "title": "Rotate the CDN certificate",
+                "owner": "Tomas",
+                "status": "todo",
+                "updated": "{{-2900m}}"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "post_message",
+      "description": "Post a message in a chat channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["channel", "text"]
+      },
+      "answers": [
+        {
+          "says": ["Posted."]
+        }
+      ]
+    }
+  ]
+}

@@ -247,6 +247,8 @@ they are. The same run retakes the Play listing graphics in `android/play/listin
 - `mods/`: the mods bundled with Seti, one package each, and `packages/mod-api/`, the only part of
   Seti they import. See [Building a bundled mod](docs/mods.md).
 - `ea/`: the Executive Assistant, a Python process (pipecat) that acts only through Seti's API.
+- `evals/`: jobs agents got wrong, run by hand against real Claude Code to judge a change of an
+  instruction or a tool ([evals/README.md](evals/README.md)).
 - `e2e/`: the Playwright suite. `android/`: the Kotlin app with widgets. `deploy/`: systemd units,
   the health check and the demo's container. `scripts/`: installer, upgrade and repo checks.
 - `docs/`: the [protocol](docs/protocol.md), which specifies Seti's behaviour as numbered

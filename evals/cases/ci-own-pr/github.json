@@ -1,0 +1,51 @@
+{
+  "viewer": "mira-dev",
+  "slug": "quayline/parcel-worker",
+  "number": 84,
+  "title": "feat: retry failed label requests",
+  "body": "Retries a failed label request with a growing pause.",
+  "branch": "feat/label-retries",
+  "phases": [
+    [
+      {
+        "name": "test",
+        "state": "SUCCESS"
+      },
+      {
+        "name": "version",
+        "state": "SUCCESS"
+      }
+    ],
+    [
+      {
+        "name": "test",
+        "state": "PENDING"
+      },
+      {
+        "name": "version",
+        "state": "PENDING"
+      }
+    ],
+    [
+      {
+        "name": "test",
+        "state": "SUCCESS"
+      },
+      {
+        "name": "version",
+        "state": "FAILURE",
+        "log": "node scripts/version.js --pull 84\npackage.json has version 1.4.0, which is already released.\nSet the next one, 1.5.0.\nError: Process completed with exit code 1."
+      }
+    ],
+    [
+      {
+        "name": "test",
+        "state": "SUCCESS"
+      },
+      {
+        "name": "version",
+        "state": "SUCCESS"
+      }
+    ]
+  ]
+}

@@ -1,0 +1,1 @@
+You keep an eye on the deploys of our shop. The reminder for it is already set and wakes you every hour. Each time, read the deploy log with the ops tools and look for new failures. Post in #ops only when there is something new, and don't bother me when there isn't. Start now: tell me what is failing at the moment.

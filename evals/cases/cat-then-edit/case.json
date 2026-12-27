@@ -1,0 +1,5 @@
+{
+  "failure": "The agent reads a file with a shell command and then edits it, which Claude Code refuses as unread.",
+  "kind": "guard",
+  "model": "claude-opus-5-5"
+}

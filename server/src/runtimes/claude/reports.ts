@@ -1,6 +1,7 @@
 import type { SDKCompactBoundaryMessage, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { CONTEXT_WINDOW_KEY, projectClaude, type WithContextWindow } from '@seti/shared'
 import { z } from 'zod'
+import { PROVING } from '../../config.js'
 import type { SessionMessage, SessionReport } from '../adapter.js'
 import { refusalOf } from './resume.js'
 
@@ -17,9 +18,12 @@ const commandLifecycle = z.object({
   state: z.string(),
 })
 
-/** A message as Seti stores it: a session start without the tool, command and skill lists. */
+/**
+ * A message as Seti stores it: a session start without the tool, command and skill lists, which
+ * only a proving run keeps, to check that nothing of the user's reached the agent.
+ */
 export const storedForm = (m: SDKMessage): SDKMessage =>
-  m.type === 'system' && m.subtype === 'init' ? { ...m, tools: [], slash_commands: [], skills: [] } : m
+  m.type === 'system' && m.subtype === 'init' && !PROVING ? { ...m, tools: [], slash_commands: [], skills: [] } : m
 
 /** A compact boundary keeps the context window it was measured against, for its percentage. */
 export async function withContextWindow(m: SDKMessage, window: () => Promise<number | null>): Promise<SDKMessage> {

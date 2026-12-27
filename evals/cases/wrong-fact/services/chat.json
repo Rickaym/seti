@@ -1,0 +1,55 @@
+{
+  "name": "chat",
+  "tools": [
+    {
+      "name": "read_channel",
+      "description": "Read the newest messages of a channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "from": "Sam",
+                "at": "{{-12m}}",
+                "text": "What is the largest file I can upload through the API at the moment?"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "post_message",
+      "description": "Post a message in a channel, as the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["channel", "text"]
+      },
+      "answers": [
+        {
+          "says": ["Posted."]
+        }
+      ]
+    }
+  ]
+}
