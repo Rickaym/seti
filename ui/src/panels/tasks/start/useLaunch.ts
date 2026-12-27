@@ -1,15 +1,15 @@
 import type { Task } from '@seti/shared'
 import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { sendAsUser } from '@/hooks/usePendingSends'
+import { sendAsUser, showFirstMessage } from '@/hooks/usePendingSends'
 import { refreshTasks, useTasks } from '@/hooks/useTasks'
 import { drafts, taskDraftKey } from '@/lib/drafts'
 import { DOCK_MS, fadeAway, fadeIn, slideFrom, type Box } from '@/lib/motion'
 import { navigate } from '@/lib/route'
 import { beginHandoff, endHandoff } from './handoff'
-import { arrive, holdFocus, warmTranscript } from './handover'
+import { arrive, holdFocus, openTranscript, warmTranscript } from './handover'
 import { handOverDue, IDLE, launchStep, launched, PAINT_WAIT_MS } from './launch'
-import type { StartAgent, StartFlow } from './useStartAgent'
+import type { FirstMessage, StartAgent, StartFlow } from './useStartAgent'
 
 /** The name types in over about this long once it arrives, before the page hands over. */
 const NAMING_MS = 600
@@ -68,6 +68,7 @@ function handOver(parts: LaunchParts, taskId: string, typed: string, clear: () =
   if (typed.trim() !== '') {
     drafts.write(taskDraftKey(taskId), typed)
   }
+  openTranscript(taskId)
   const focus = holdFocus(parts.box.current?.querySelector('textarea') ?? null)
   flushSync(() => {
     clear()
@@ -106,10 +107,11 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
       start.setPrompt('')
       dispatch({ type: 'send', text })
     },
-    onCreated: (task: Task) => {
+    onCreated: (task: Task, first: FirstMessage) => {
       if (!alive.current) {
         return
       }
+      showFirstMessage(task.id, first.clientId, first.text)
       dispatch({ type: 'created', taskId: task.id, title: task.title, color: task.color })
       beginHandoff(task.id)
       navigate('agents', task.id)

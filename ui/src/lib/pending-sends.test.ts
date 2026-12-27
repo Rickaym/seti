@@ -290,6 +290,19 @@ describe('createPendingStore', () => {
     expect(held.started).toEqual(['id-1'])
   })
 
+  it('shows a message the server already took until its row arrives, and never sends it', () => {
+    const held = heldPost()
+    const store = createPendingStore('t', { post: held.post })
+    store.subscribe(() => undefined)
+    store.show('first', 'one')
+    store.show('first', 'one')
+    expect(ids(store.snapshot().sends)).toEqual(['first:sent'])
+    expect(pendingStorage.read('t')).toEqual([])
+    store.confirm(new Set(['first']))
+    expect(store.snapshot().sends).toEqual([])
+    expect(held.started).toEqual([])
+  })
+
   it('keeps files without their preview or pasted text', () => {
     const file: DraftAttachment = {
       key: 'k',

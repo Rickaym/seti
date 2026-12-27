@@ -144,6 +144,8 @@ export interface PendingStore {
   snapshot: () => PendingSnapshot
   /** Queues the message and returns the id its row will carry. */
   add: (send: NewSend) => string
+  /** Shows a message the server already took until its row, which carries `clientId`, arrives. */
+  show: (clientId: string, text: string) => void
   retry: (clientId: string) => void
   /** Takes a failed message out of the transcript and hands it to the reply box. */
   edit: (clientId: string) => void
@@ -229,6 +231,13 @@ export function createPendingStore(key: string, deps: StoreDeps): PendingStore {
       update({ sends: pendingReducer(state.sends, { type: 'add', send: added }), added: state.added + 1 })
       enqueue(added.clientId)
       return added.clientId
+    },
+    show: (clientId, text) => {
+      const send: PendingSend = {
+        ...{ clientId, text, prompt: text, attachments: [], files: [], interrupt: false },
+        ...{ state: 'sent', error: null, at: now() },
+      }
+      dispatch({ type: 'add', send })
     },
     retry: (clientId) => {
       dispatch({ type: 'retry', clientId })

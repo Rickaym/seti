@@ -24,11 +24,17 @@ const SHELL_IN_PROMPT =
 const inWorkspace = (input: StartAgentInput, workspaceId: string | null): StartAgentInput =>
   workspaceId === null ? input : { ...input, workspace_id: workspaceId }
 
+/** The first message as it was sent, and the id its stored row carries. */
+export interface FirstMessage {
+  clientId: string
+  text: string
+}
+
 /** How the start page takes the message into its chat while the agent is set up. */
 export interface StartFlow {
   /** The message is on its way; the page shows it as sent. */
   onSending: (text: string) => void
-  onCreated: (task: Task) => void
+  onCreated: (task: Task, first: FirstMessage) => void
   /** The start failed after its toast; the page puts the message back. */
   onFailed: (text: string) => void
 }
@@ -79,9 +85,10 @@ export function useStartAgent() {
     }
     flow?.onSending(sent)
     try {
-      const task = await clientSend.run(JSON.stringify(body), async (clientId, options) =>
-        apiSend<Task>('/tasks/start', { ...body, client_id: clientId }, options),
-      )
+      const { task, clientId } = await clientSend.run(JSON.stringify(body), async (id, options) => ({
+        task: await apiSend<Task>('/tasks/start', { ...body, client_id: id }, options),
+        clientId: id,
+      }))
       attachments.sent()
       setSandboxed(true)
       setRole(null)
@@ -91,7 +98,7 @@ export function useStartAgent() {
         navigate('agents', task.id, { force: true })
         return
       }
-      flow.onCreated(task)
+      flow.onCreated(task, { clientId, text: sent })
       refresh()
     } catch (e) {
       toast.error(errorText(e))

@@ -1,7 +1,15 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { auditQuery, type ContextPackSummary, type Task, type TaskAccessView, type UserSettings } from '@seti/shared'
+import {
+  auditQuery,
+  type ContextPackSummary,
+  type MessagePage,
+  type Task,
+  type TaskAccessView,
+  type UserSettings,
+} from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { setPlannerModel, type PlannerRequest } from './planner.js'
@@ -69,6 +77,14 @@ afterEach(() => {
 })
 
 describe('POST /api/tasks/start', () => {
+  it("records the first message with the start's client id, so the page can match its own copy", async () => {
+    answer({ title: 'Match the message' })
+    const clientId = randomUUID()
+    const { data: task } = await send<Task>('POST', '/tasks/start', { prompt: 'Match it', client_id: clientId })
+    const { data } = await send<MessagePage>('GET', `/tasks/${task.id}/messages`)
+    expect(data.messages.find((row) => row.kind === 'prompt')?.payload).toMatchObject({ client_id: clientId })
+  })
+
   it('creates the agent the planner set up, sandboxed, and records the plan', async () => {
     answer({ title: 'Fix invoice rounding', repos: ['acme/billing'], worktree: true, aws: true, role: 'Lead' })
     const { status, data: task } = await send<Task>('POST', '/tasks/start', {

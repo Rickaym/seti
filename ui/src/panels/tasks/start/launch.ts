@@ -48,6 +48,9 @@ export const handOverDue = (painted: boolean, settled: boolean, waitedMs: number
 export const PLANNING = 'Setting up the agent: picking context and tools...'
 export const STARTING = 'Starting its session: workspace and sandbox...'
 
-/** A new agent's first turn is starting: it runs and holds nothing yet but the user's messages. */
-export const firstTurnStarting = (running: boolean, rows: readonly Pick<WireRow, 'kind'>[]) =>
-  running && rows.length > 0 && rows.every((row) => row.kind === 'prompt')
+/**
+ * A new agent's first turn is starting: it runs and holds nothing yet but the user's messages,
+ * `unsent` of which have no row yet.
+ */
+export const firstTurnStarting = (running: boolean, rows: readonly Pick<WireRow, 'kind'>[], unsent: number) =>
+  running && rows.length + unsent > 0 && rows.every((row) => row.kind === 'prompt')
