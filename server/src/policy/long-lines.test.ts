@@ -25,6 +25,11 @@ const SHAPES: Record<string, (count: number) => string> = {
   'huge heredoc': (count) => ['cat > f <<EOF\n', '$(x) line\n'.repeat(count), 'EOF\n'].join(''),
   pipeline: (count) => numbered(count, () => 'git push').join(' | '),
   'cd chain': (count) => 'cd a && '.repeat(count),
+  'cd list': (count) => 'cd a;'.repeat(count),
+  'cd subshells': (count) => '(cd a);'.repeat(count),
+  comments: (count) => "ls # don't\n".repeat(count),
+  'unclosed comments': (count) => '$( #\n'.repeat(count),
+  braces: (count) => ['rm -rf ', '{a,b}'.repeat(count)].join(''),
   variables: (count) => [...numbered(count, (i) => `V${String(i)}=1;`), ' ', '$(a) '.repeat(count)].join(''),
 }
 

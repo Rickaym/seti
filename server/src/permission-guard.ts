@@ -6,7 +6,7 @@ import { beneath } from './path-within.js'
 import { plainForm } from './plain-form.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
-import { named, simpleCommands, walkCommands } from './shell-commands.js'
+import { named, walkCommands } from './shell-commands.js'
 import { Folders } from './shell-folders.js'
 import { commandWords, expandHome, shellCommands, type SimpleCommand } from './shell-words.js'
 
@@ -203,11 +203,10 @@ function learnAliases(words: readonly string[], aliases: Map<string, string[]>):
 
 function segmentsCheck(command: string, scope: GuardScope): string | null {
   const aliases = new Map<string, string[]>()
-  if (killsByLookup(simpleCommands(command))) {
-    return KILL_REFUSED
-  }
+  const commands: SimpleCommand[] = []
   let found: string | null = null
   walkCommands(command, new Folders(scope.home), (given, folders) => {
+    commands.push(given)
     const simple = unaliased(given, aliases)
     if (simple.words[0] === 'alias') {
       learnAliases(simple.words, aliases)
@@ -216,7 +215,7 @@ function segmentsCheck(command: string, scope: GuardScope): string | null {
     }
     return simple.words
   })
-  return found
+  return killsByLookup(commands) ? KILL_REFUSED : found
 }
 
 /** All of the folder a command runs in: `.`, `*`, `./*`, `.*`. */
