@@ -4,6 +4,7 @@ import { messages, tasks } from './db.js'
 import { retryLastPrompt } from './dropped-prompt.js'
 import { isRunning, runTurn, sessionState } from './runner.js'
 import { takeDatabaseAway } from './test-db.js'
+import { startFailed } from './unstarted.js'
 import { waitIdle } from './wait-idle.js'
 
 /** A turn of "work" goes on until `finish`, whatever interrupts it; any other answers at once. */
@@ -58,13 +59,13 @@ async function startWork(id: string): Promise<void> {
   })
 }
 
-/** Runs `during` while PostgreSQL refuses every connection, and waits until the turn is cut. */
-async function whileAway(id: string, during: () => void): Promise<void> {
+/** Lets "work" end while PostgreSQL refuses every connection, until `over` says what that led to. */
+async function finishAway(over: () => boolean): Promise<void> {
   const back = await takeDatabaseAway(process.env.SETI_DATABASE_URL ?? '')
   try {
-    during()
+    sdk.finish()
     await vi.waitFor(() => {
-      expect(isRunning(id)).toBe(false)
+      expect(over()).toBe(true)
     })
   } finally {
     await back()
@@ -80,7 +81,7 @@ describe('a turn the database went away from', () => {
       ['work', null],
       ['and this', 'waiting'],
     ])
-    await whileAway(id, sdk.finish)
+    await finishAway(() => !isRunning(id))
     expect(sessionState(id)).toEqual({ open: false, background: 0 })
     await vi.waitFor(async () => {
       expect(await statusOf(id)).toBe('error')
@@ -98,7 +99,7 @@ describe('a turn the database went away from', () => {
     const id = await newTask('away-replaced')
     await startWork(id)
     await runTurn(id, 'instead', { interrupt: true })
-    await whileAway(id, sdk.finish)
+    await finishAway(() => startFailed(id))
     await vi.waitFor(async () => {
       expect(await statusOf(id)).toBe('error')
     })
