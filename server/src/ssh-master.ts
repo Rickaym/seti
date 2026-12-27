@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type { LoginReason } from '@seti/shared'
@@ -273,6 +274,35 @@ export async function stopMaster(child: ChildProcess): Promise<void> {
   const timer = setTimeout(() => child.kill('SIGKILL'), 5000)
   await exited
   clearTimeout(timer)
+}
+
+/** A master slower than this to greet still counts as serving; only a closed connection ends it. */
+const GREETING_MS = 5000
+
+/**
+ * Whether a master serves the socket: it greets every connection first. One told to exit leaves
+ * its socket a moment longer, but closes the connection without a word.
+ */
+export async function greets(socket: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const client = net.connect(socket)
+    const settle = (serves: boolean) => {
+      client.destroy()
+      resolve(serves)
+    }
+    client.setTimeout(GREETING_MS, () => {
+      settle(true)
+    })
+    client.once('data', () => {
+      settle(true)
+    })
+    client.once('error', () => {
+      settle(false)
+    })
+    client.once('end', () => {
+      settle(false)
+    })
+  })
 }
 
 /** Waits, a little at most, until every line the master wrote has been read. */

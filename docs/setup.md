@@ -550,6 +550,7 @@ Voices. Its id is on the voice's page.
 | ----------------------------------- | ------------------------ | ------------------------------------------------ |
 | `SETI_DIR`, `SETI_REPO`, `SETI_REF` | `scripts/install.sh`     | Clone path, repository and ref for the curl run  |
 | `SETI_URL`, `SETI_TOKEN_FILE`       | `deploy/health-check.sh` | Where Seti answers and the token to call it with |
+| `SETI_UNIT`                         | `deploy/health-check.sh` | The service whose repeated crashes end its wait  |
 
 Development and tests also read `SETI_TEST_DATABASE_URL`, `SETI_TEST_REDIS_URL`,
 `SETI_POLLER_LOOPBACK`, `SETI_PUSH_LOOPBACK`, `SETI_MOD_TEST_UPSTREAM`, `SETI_PLANNER_MODULE`,
@@ -1674,6 +1675,7 @@ On a release install, `seti upgrade`:
 5. Restarts `seti.service` and `seti-ea.service`; a separate node restarts only when what it runs
    changed. Seti applies new migrations as it starts.
 6. Runs `deploy/health-check.sh`: ping, a refused call without the token, an accepted one with it.
+   It waits up to three minutes for the ping, or until the service has crashed five times.
 7. Runs the launch canary: the running Seti starts the runtime with `--version` in the sandbox of
    one idle agent of each sandbox shape, as its next turn would get it, with no model call. A host
    without a sandbox and a Seti with no idle sandboxed agent pass; an agent that cannot start fails.

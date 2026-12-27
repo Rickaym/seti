@@ -18,7 +18,10 @@ test('the owner drafts a desk in the agent settings, fixes a refused one and rem
   const dialog = deskDialog(page, title)
   await dialog.getByRole('textbox', { name: 'Intro' }).fill('Your first weeks, one step at a time.')
   await dialog.getByRole('button', { name: 'Field', exact: true }).click()
-  await dialog.getByRole('textbox', { name: 'Field label' }).fill('Your question')
+  const label = dialog.getByRole('textbox', { name: 'Field label' })
+  await label.pressSequentially('Your question')
+  await expect(label).toHaveValue('Your question')
+  await expect(label).toBeFocused()
   await pickOption(dialog.getByRole('combobox', { name: 'Kind of Your question' }), 'Long text')
   await dialog.getByRole('spinbutton', { name: 'Longest Your question' }).fill('500')
   await dialog

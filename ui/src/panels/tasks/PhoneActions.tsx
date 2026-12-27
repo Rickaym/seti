@@ -1,6 +1,7 @@
 import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
 import { EllipsisVertical, FolderInput, MessagesSquare, Network, TextSearch } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { openPalette } from '@/components/palette/palette-store'
 import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
@@ -117,6 +118,7 @@ export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [
   ]
   const app = useAppActions()
   const badge = running.processes
+  const badgeRef = useValuePop<HTMLSpanElement>(badge)
   const row = (action: AgentAction) => (
     <ActionRow
       key={action.label}
@@ -144,6 +146,7 @@ export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [
         <EllipsisVertical />
         {badge > 0 && (
           <span
+            ref={badgeRef}
             aria-hidden
             className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-meta/4 font-semibold text-primary-foreground tabular-nums"
           >
@@ -172,7 +175,7 @@ export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [
           {app.map(row)}
         </SheetContent>
       </Sheet>
-      {subagentsOpen && <SubagentsSheet taskId={task.id} rows={rows} onClose={closeSubagents} />}
+      <SubagentsSheet open={subagentsOpen} taskId={task.id} rows={rows} onClose={closeSubagents} />
       {folderOpen && (
         <MoveToFolderSheet
           task={task}

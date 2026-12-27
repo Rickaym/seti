@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { CALM_SURFACE } from '@/components/ui/calm-overlay'
+import { OVERLAY_MOTION } from '@/lib/motion'
 import { Z_PORTAL } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
 
@@ -30,7 +31,8 @@ function DialogOverlay({ className, style, ...props }: React.ComponentProps<type
       data-slot="dialog-overlay"
       style={{ zIndex: Z_PORTAL, ...style }}
       className={cn(
-        'fixed inset-0 isolate bg-overlay duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate bg-overlay supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        OVERLAY_MOTION,
         className,
       )}
       {...props}
@@ -57,7 +59,8 @@ function DialogContent({
         data-slot="dialog-content"
         style={{ zIndex: Z_PORTAL, ...style }}
         className={cn(
-          'fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 bg-popover p-4 text-popover-foreground ring-foreground/10 duration-100 outline-none sm:max-w-sm max-md:max-h-[calc(100dvh-2rem)] max-md:grid-cols-[minmax(0,1fr)] max-md:overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 bg-popover p-4 text-popover-foreground ring-foreground/10 outline-none sm:max-w-sm max-md:max-h-[calc(100dvh-2rem)] max-md:grid-cols-[minmax(0,1fr)] max-md:overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          OVERLAY_MOTION,
           'text-ui',
           CALM_SURFACE,
           sheet && CALM_PHONE_SHEET,

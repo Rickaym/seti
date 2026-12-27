@@ -13,6 +13,8 @@ import { CALL_SHORTCUT, LIGHT, listeningLocally, LOCAL_HINT, meterTrack, statusO
 import type { SetupNeed } from './useEaHealth'
 
 interface EaDetailsProps {
+  /** Kept in the page while closed, so the sheet slides away instead of vanishing. */
+  open: boolean
   id: string
   call: CallState
   need: SetupNeed | null
@@ -122,17 +124,19 @@ function Levels({ call }: { call: CallState }) {
 
 /** The details as a bottom sheet. */
 function DetailsSheet({
+  open: shown,
   panel,
   onClose,
   children,
 }: {
+  open: boolean
   panel: RefObject<HTMLDivElement | null>
   onClose: () => void
   children: ReactNode
 }) {
   return (
     <Sheet
-      open
+      open={shown}
       onOpenChange={(open) => {
         if (!open) {
           onClose()
@@ -148,7 +152,7 @@ function DetailsSheet({
 }
 
 /** The call in a sheet: its state, the voice level and the call buttons; the rest is in settings. */
-export function EaDetails({ id, call, need, touch, panel, onClose }: EaDetailsProps) {
+export function EaDetails({ open, id, call, need, touch, panel, onClose }: EaDetailsProps) {
   const setup = need !== null && call.phase !== 'connected'
   const body = (
     <>
@@ -165,7 +169,7 @@ export function EaDetails({ id, call, need, touch, panel, onClose }: EaDetailsPr
     </>
   )
   return (
-    <DetailsSheet panel={panel} onClose={onClose}>
+    <DetailsSheet open={open} panel={panel} onClose={onClose}>
       <section id={id} aria-label="EA call" className="flex flex-col text-xs">
         {body}
       </section>

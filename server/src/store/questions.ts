@@ -34,6 +34,17 @@ export interface NewQuestion {
 
 const TASK_LIMIT = 100
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+/** A last group this far ahead means the clock was set back: a new one takes the clock again. */
+const CLOCK_BACK_MS = 1000
+
+let lastAsked = 0
+
+/** When a group was asked: its own millisecond, so groups list in the order they were asked. */
+function askedAt(): string {
+  const at = Date.now()
+  lastAsked = lastAsked >= at && lastAsked - at < CLOCK_BACK_MS ? lastAsked + 1 : at
+  return new Date(lastAsked).toISOString()
+}
 
 /** Question `q` is an agent's ask_question, which no call waits on. */
 const ASYNC = sql`starts_with(q.tool_use_id, 'ask_question:') AND q.kind <> 'secret' AND q.server IS NULL`
@@ -73,7 +84,7 @@ const RETURNING = sql`RETURNING id, group_id, task_id,
 export const questions = {
   /** Records the questions of one tool call, in order. */
   open: async (rows: readonly NewQuestion[]): Promise<Question[]> => {
-    const at = now()
+    const at = askedAt()
     const stored: Question[] = []
     for (const row of rows) {
       const [record] = await sql<QuestionRecord[]>`INSERT INTO question

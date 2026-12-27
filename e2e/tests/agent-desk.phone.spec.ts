@@ -17,7 +17,10 @@ test('the desk editor fits a phone and saves a desk', async ({ page }) => {
 
   const dialog = deskDialog(page, title)
   await dialog.getByRole('button', { name: 'Field', exact: true }).tap()
-  await dialog.getByRole('textbox', { name: 'Field label' }).fill('Team')
+  const label = dialog.getByRole('textbox', { name: 'Field label' })
+  await label.pressSequentially('Team')
+  await expect(label).toHaveValue('Team')
+  await expect(label).toBeFocused()
   await expectTouchTarget(dialog.getByRole('button', { name: 'Remove Team' }))
   await expectFitsPhone(page, 'desk editor')
   await dialog.getByRole('button', { name: 'Save' }).tap()
