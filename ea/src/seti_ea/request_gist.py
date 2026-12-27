@@ -19,14 +19,16 @@ READ_BACK_CHARS = 600
 NAME_CHARS = 40
 TITLE_CHARS = 60
 PROMPT_WORDS = 20
-SHELL_OPERATORS = re.compile(r"[;&|`<>]|\$\(")
 # The duration Seti's plain words read past in a bare `timeout <duration>` (PERM-19).
 TIMEOUT_DURATION = re.compile(r"\d{1,6}(\.\d{1,3})?[smhd]?")
 # Push options that take the next word, and those that change nothing a push updates.
 PUSH_PAIRED = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
 PUSH_PLAIN = frozenset({"-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose", "--progress"})
-# A remote or URL, and one branch by name or pushed as another: nothing the shell or git expands.
-PUSH_REMOTE = re.compile(r"[\w./:@-]+")
+# A push alone: no assignment, wrapper, git option or second line, and nothing the shell expands.
+BARE_PUSH = re.compile(
+    rf"\s*(?:timeout[ \t]+{TIMEOUT_DURATION.pattern}[ \t]+)?git[ \t]+push(?:[ \t]+[\w./:@'\"-]+)*\s*"
+)
+# One branch by name, or one pushed as another.
 PUSH_BRANCH = re.compile(r"(?!HEAD$)[\w./-]+(:[\w./-]+)?")
 OUTWARD_WORDS = frozenset(
     {"send", "post", "reply", "comment", "email", "mail", "message", "publish", "review", "draft", "schedule"}
@@ -176,7 +178,7 @@ def _push(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
     if deleted or removes:
         said.append(f"delete {_refs(deleted)}")
     where = f" {'to' if len(said) == 1 and not (deleted or removes) else 'on'} {repo}" if repo else ""
-    one = len(refs) == 1 and bool(PUSH_REMOTE.fullmatch(places[0]) and PUSH_BRANCH.fullmatch(refs[0]))
+    one = len(refs) == 1 and PUSH_BRANCH.fullmatch(refs[0]) is not None
     known = all(option in PUSH_PLAIN for option in options)
     return f"{' and '.join(said)}{where}", one and known and not deleted and bool(repo)
 
@@ -204,8 +206,7 @@ def _shell(command: str, request: Mapping[str, Any]) -> tuple[str, bool, bool]:
         program = seg[0].rsplit("/", 1)[-1]
         if program == "git" and len(seg) > 1 and seg[1] == "push":
             gist, plain = _push(seg[2:], request)
-            alone = len(segments) == 1 and not SHELL_OPERATORS.search(command)
-            return gist, False, plain and alone
+            return gist, False, plain and BARE_PUSH.fullmatch(command) is not None
         if program == "gh":
             gist, outward = _gh(seg[1:], request)
             return gist, outward, False

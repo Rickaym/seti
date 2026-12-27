@@ -4315,7 +4315,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   from its own fields, never the agent's description, ids, hashes or URLs. It never speaks over
   the user, and a reply under way finishes first. A bare yes answers only a line that states the
   whole effect from Seti's own fields: a lone push of one branch, naming it and its repository
-  (never a force push, a branch delete, a second branch or an option that pushes more), an edit or write naming its file, or a read. Any other call, a plan and
+  (never a force push, a branch delete, a second branch, an option that pushes more, or a push with
+  a variable, a git option or a program before it, save a bare `timeout <duration>`), an edit or write naming its file, or a read. Any other call, a plan and
   a message going outward offer to read or summarise it first, and then only "allow" or "approve" in
   so many words binds; a question is read as asked; a secret question and an access change are left
   to Seti and the EA

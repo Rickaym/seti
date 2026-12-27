@@ -72,6 +72,42 @@ def test_a_push_of_more_than_one_branch_names_each_and_never_takes_a_plain_yes()
     assert said(upstream)[0].endswith("push the feat branch to the dashboard repo. Shall I allow it?")
 
 
+def test_a_push_that_runs_something_else_or_goes_elsewhere_never_takes_a_plain_yes() -> None:
+    reason = "Push to acme/dashboard, outside your organisations"
+    for command in (
+        "GIT_SSH_COMMAND=./x git push origin main",
+        "A=1 GIT_SSH_COMMAND='./x y' git push origin main",
+        "GIT_CONFIG_COUNT=1 timeout 60 git push origin main",
+        "timeout 60 env GIT_SSH_COMMAND=./x git push origin main",
+        "env GIT_SSH_COMMAND=./x git push origin main",
+        "PATH+=:. git push origin main",
+        "git -c core.sshCommand=./x push origin main",
+        "git -C ../other push origin main",
+        "git --git-dir=../other/.git push origin main",
+        "git push --receive-pack=./x origin main",
+        "git push --receive-pack ./x origin main",
+        "git push --exec ./x origin main",
+        "git push origin main x=other",
+        "./git push origin main",
+        "/tmp/git push origin main",
+        "git push origin\n./x",
+        "git push origin main\n./x",
+        "git push origin main # and more",
+        "git push origin main\\\n:other",
+    ):
+        assert not said(call("Bash", {"command": command}, reason=reason))[0].endswith("Shall I allow it?"), (
+            command
+        )
+    for command in (
+        "git push origin main",
+        "timeout 60 git push -u origin 'main'",
+        " git push  origin main\n",
+    ):
+        assert said(call("Bash", {"command": command}, reason=reason)) == [
+            "Atlas wants to push the main branch to the dashboard repo. Shall I allow it?"
+        ], command
+
+
 def test_a_slack_send_names_the_place_and_offers_to_read_it_first() -> None:
     send = call(
         "mcp__slack__slack_send_message",
