@@ -4317,7 +4317,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a message going outward offer to read or summarise it first, and then only "allow" or "approve" in
   so many words binds; a question is read as asked; a secret question and an access change are left
   to Seti and the EA
-  never takes a secret. Each request is said at most once per call, dropped when it was answered
+  never takes a secret. A call the EA cannot describe is said in general words, never counts as
+  stating its whole effect and never holds back another request.
+  Each request is said at most once per call, dropped when it was answered
   before the EA spoke, and the next follows only after the user's next turn. At most one
   unprompted announcement per spacing; "not now" or "later" holds them for the snooze unless the
   user asks what needs them. A line the user cut short counts as unsaid and records nothing.
@@ -4417,7 +4419,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   "Reconnecting", and "Listening" again once the EA's audio flows; the EA sends audio all call
   long, so this is a fault of the path and never of a quiet user. The page rebuilds a dropped path
   at most three times in a row; then the call stays on screen as "Cannot hear" with Reconnect, and
-  tries again by itself when the browser goes back online. A hang-up tells the EA before the page
+  tries again by itself when the browser goes back online. A hang-up while the call connects ends it
+  too: no offer follows it and the microphone closes. A hang-up tells the EA before the page
   closes the connection; a connection that closes without it is a drop, and the EA keeps the
   session for 120 s so that a rebuild continues the same conversation. When the EA ends a call
   (its idle end, or a rebuild it refuses with 410), the page says "The EA call ended" and why,
