@@ -24,8 +24,9 @@ place: no transcript, name or error text of such a run is kept or shown. See eva
 const DEFAULT_MODEL = 'claude-opus-5-6'
 const MAX_JOBS = 3
 /** What a run of a case used on average, for the estimate before anything runs. */
-const RUN_TOKENS = 500_000
-const RUN_MINUTES = 3
+const RUN_TOKENS = 300_000
+const LONG_RUN_TOKENS = 2_500_000
+const RUN_MINUTES = 1.5
 
 interface Job {
   case: Case
@@ -128,9 +129,14 @@ async function runAll(plan: Plan): Promise<void> {
   say(`\n${table(results)}\n\nSaved ${saveResults(results)}`)
 }
 
-const estimate = (runs: number, width: number) =>
-  `${String(runs)} runs, about ${((runs * RUN_TOKENS) / 1e6).toFixed(1)}M tokens, most of them cached reads, ` +
-  `and ${String(Math.ceil((runs * RUN_MINUTES) / width))} minutes`
+function estimate(jobs: readonly Job[], width: number): string {
+  const long = jobs.filter((job) => job.case.settings.history !== undefined).length
+  const tokens = long * LONG_RUN_TOKENS + (jobs.length - long) * RUN_TOKENS
+  return (
+    `${String(jobs.length)} runs, about ${(tokens / 1e6).toFixed(1)}M tokens, most of them cached reads, ` +
+    `and ${String(Math.ceil((jobs.length * RUN_MINUTES) / width))} minutes`
+  )
+}
 
 /** The named cases, or every open and held-out one, with the person's own house if given. */
 function jobsOf(names: readonly string[], heldOut: string | undefined, house: string | undefined): Job[] {
@@ -171,7 +177,7 @@ async function main(): Promise<void> {
   const jobs = Array.from({ length: Number(values.runs) }, () => cases).flat()
   const width = Math.min(MAX_JOBS, Math.max(1, Number(values.jobs)))
   if (command !== 'seal') {
-    say(estimate(jobs.length, width))
+    say(estimate(jobs, width))
   }
   const [first] = cases
   if (command === 'estimate' || first === undefined) {

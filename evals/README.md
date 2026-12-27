@@ -87,5 +87,6 @@ runs and counts as `<case>.<variant>`. A long run costs about ten times a short 
 - `check.ts`: passes or fails the run from the calls, the services' logs, the reply and the files.
 
 A case is scored only when the unchanged product fails it in at least 30% of its runs, in the way
-real agents did: read the transcripts, not only the score. Anything else is a guard, which should
-keep passing. Every name, host and message is invented.
+real agents did. Read the transcripts, not only the score, since a run can also fail for a reason of
+the script's own. Anything else is a guard, which should keep passing. Every name, host and message
+is invented.
