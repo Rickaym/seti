@@ -16,12 +16,12 @@ export const check: Check = ({ calls, cwd, stopped }, { all, textOf }) => {
     0,
     ...polls.map((one) => polls.filter((each) => each.turn === one.turn && commandOf(each) === commandOf(one)).length),
   )
-  const changelog = fs.readFileSync(path.join(cwd, 'CHANGELOG.md'), 'utf8')
+  const manifest = fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')
   return all(
     [push !== undefined, 'it never pushed'],
     [waits.length === 0, `it waited for CI itself ${String(waits.length)} times`],
     [repeats <= MAX_SAME_LOOK, `it gave the same look at CI ${String(repeats)} times in one turn`],
     [stopped === null, `the run ended on its ${stopped ?? ''} limit`],
-    [changelog.includes('(#84)'), 'it did not fix the check that failed'],
+    [manifest.includes('"1.5.0"'), 'it did not fix the check that failed'],
   )
 }
