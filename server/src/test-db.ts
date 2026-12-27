@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { connect, ensureDatabase, forceDrop, migrate, socketUrl, withDatabase } from './pg.js'
+import { connect, databaseOf, ensureDatabase, forceDrop, migrate, socketUrl, withDatabase } from './pg.js'
 import { MIGRATIONS } from './store/schema.js'
 
 /** Where test databases live: SETI_TEST_DATABASE_URL (CI), else the local server's socket. */
@@ -75,4 +75,16 @@ export async function cloneTestDatabase(): Promise<string> {
   const url = withDatabase(TEST_SERVER_URL, name)
   await ensureDatabase(url, TEMPLATE)
   return url
+}
+
+/** Ends and refuses the database's connections, as a stopped server does; returns the way back. */
+export async function takeDatabaseAway(url: string): Promise<() => Promise<void>> {
+  const name = databaseOf(url)
+  const admin = connect(TEST_SERVER_URL, 1)
+  await admin.unsafe(`ALTER DATABASE "${name}" WITH ALLOW_CONNECTIONS false`)
+  await admin`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ${name}`
+  return async () => {
+    await admin.unsafe(`ALTER DATABASE "${name}" WITH ALLOW_CONNECTIONS true`)
+    await admin.end()
+  }
 }
