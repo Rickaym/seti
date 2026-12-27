@@ -85,7 +85,7 @@ function pushHeadline(refs: readonly string[], repo: string, unread: boolean): s
     return `Push ${String(refs.length)} branches and tags to ${repo}`
   }
   if (only === undefined) {
-    return unread ? `Push to ${repo}, to branches Seti could not read` : `Push to ${repo}`
+    return unread ? `Push to ${repo}, to branches Seti could not read, and it may delete them` : `Push to ${repo}`
   }
   if (only.startsWith('delete ')) {
     return `Delete ${only.slice('delete '.length)} on ${repo}`

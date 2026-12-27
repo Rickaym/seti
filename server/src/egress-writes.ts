@@ -82,11 +82,18 @@ function gitClass(method: string, pathname: string): Classified {
   return READ_METHODS.has(method) ? READ : writeOf(base)
 }
 
+/** A push whose refs Seti cannot read, so it may move or delete any branch or tag. */
+const unreadPush = (write: EgressWrite): EgressWrite => ({
+  ...write,
+  merge: UNNAMED_MERGE,
+  danger: { kind: 'branch_delete', target: null, detail: null },
+})
+
 /** A write Seti cannot tie to what it does, which asks as a merge does; it reads no body. */
 function unnamed(host: string, method: string, path: string, shaped: Classified): Classified {
   const kind = host === 'github.com' ? 'push' : 'api'
   const write = shaped.read ? writeOf({ host, method, path, kind, repo: null }).write : shaped.write
-  return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
+  return { read: false, write: kind === 'push' ? unreadPush(write) : { ...write, merge: UNNAMED_MERGE }, need: null }
 }
 
 /** Whether two readings of a write agree on what it does: merge, destroy, body read. */
@@ -273,11 +280,11 @@ function withManyRefs(write: EgressWrite, refs: readonly string[]): EgressWrite 
   return { ...many, danger: { kind, target: null, detail } }
 }
 
-/** A push with the refs it updates; one whose refs Seti cannot read or list may move any branch. */
+/** A push with the refs it updates, or as one that may do more where Seti cannot list them. */
 function withRefs(write: EgressWrite, body: Buffer | null): EgressWrite {
   const refs = body === null ? null : pushedRefs(body)
   if (refs === null) {
-    return { ...write, merge: UNNAMED_MERGE }
+    return unreadPush(write)
   }
   return refs.length > EGRESS_REFS_MAX ? withManyRefs(write, refs) : { ...write, refs }
 }

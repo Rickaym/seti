@@ -18,6 +18,10 @@ function written(method: string, path: string, body?: unknown, host = 'api.githu
   )
 }
 
+/** Its kinds, its destructive change taken as confirmed. */
+const kindsOf = (write: EgressWrite, toBase = false) =>
+  writeKinds(write, toBase, write.danger === null ? [] : [write.danger])
+
 const mutation = (name: string) => ({
   query: `mutation M($input: X!) { ${name}(input: $input) { clientMutationId } }`,
   variables: { input: {} },
@@ -46,7 +50,7 @@ describe('the GitHub kind of each write, as rules name it', () => {
     ['POST', '/repos/acme/web/statuses/abc', undefined, 'write'],
     ['DELETE', '/repos/acme/web', undefined, 'repo_delete'],
   ])('%s %s is %s', (method, path, body, kind) => {
-    expect(writeKinds(written(method, path, body), false)).toEqual([kind])
+    expect(kindsOf(written(method, path, body))).toEqual([kind])
   })
 
   it.each([
@@ -62,23 +66,42 @@ describe('the GitHub kind of each write, as rules name it', () => {
     ['deleteRef', 'branch_delete'],
     ['updateRepositoryWebCommitSignoffSetting', 'write'],
   ])('GraphQL %s is %s', (name, kind) => {
-    expect(writeKinds(written('POST', '/graphql', mutation(name)), false)).toEqual([kind])
+    expect(kindsOf(written('POST', '/graphql', mutation(name)))).toEqual([kind])
   })
 
   it('reads a push as a push, and one that updates the default branch as a merge', () => {
-    const push = { ...written('POST', '/acme/web.git/git-receive-pack', undefined, 'github.com'), merge: null }
-    expect(writeKinds(push, false)).toEqual(['push'])
-    expect(writeKinds(push, true)).toEqual(['merge'])
+    const push = {
+      ...written('POST', '/acme/web.git/git-receive-pack', undefined, 'github.com'),
+      merge: null,
+      danger: null,
+    }
+    const unread = written('POST', '/acme/web.git/git-receive-pack', undefined, 'github.com')
+    expect(kindsOf(unread)).toEqual(['branch_delete', 'tag_delete', 'merge', 'push'])
+    expect(kindsOf(push)).toEqual(['push'])
+    expect(kindsOf(push, true)).toEqual(['merge', 'push'])
   })
 
   it('reads a merge beside a destructive change as both, so a rule for one does not cover the other', () => {
     const both = { ...written('DELETE', '/repos/acme/web'), merge: UNNAMED_MERGE }
-    expect(writeKinds(both, false)).toEqual(['repo_delete', 'merge'])
-    expect(writeKinds(written('DELETE', '/repos/acme/web'), false)).toEqual(['repo_delete'])
+    expect(kindsOf(both)).toEqual(['repo_delete', 'merge'])
+    expect(kindsOf(written('DELETE', '/repos/acme/web'))).toEqual(['repo_delete'])
+  })
+
+  it('reads every kind in one request: a comment beside a deleted ref, a release beside its publishing', () => {
+    const mutations = ['addComment', 'deleteRef', 'createRepositoryRuleset', 'createProject']
+    const fields = mutations.map((name) => `${name}(input: {}) { clientMutationId }`)
+    const query = `mutation { ${fields.join(' ')} }`
+    expect(new Set(kindsOf(written('POST', '/graphql', { query })))).toEqual(
+      new Set(['comment', 'branch_delete', 'protection', 'write']),
+    )
+    expect(kindsOf(written('POST', '/repos/acme/web/releases', { tag_name: 'v2' }))).toEqual([
+      'release_publish',
+      'release',
+    ])
   })
 
   it.each(['mergeBranch', 'updateRef', 'updateRefs'])('reads GraphQL %s as a merge', (name) => {
-    expect(writeKinds(written('POST', '/graphql', mutation(name)), false)).toEqual(['merge'])
+    expect(kindsOf(written('POST', '/graphql', mutation(name)))).toEqual(['merge'])
   })
 })
 

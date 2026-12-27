@@ -37,10 +37,10 @@ export function dangerHeadline(danger: Danger, repo: string | null, method: stri
   return SAY[danger.kind](danger, repo ?? 'a repository on GitHub', method)
 }
 
-/** The request's words for a destructive change: never answerable from a notification. */
-export function dangerPlain(headline: string, from: string): RequestPlain {
+/** The request's words for destructive changes: never answerable from a notification. */
+export function dangerPlain(headlines: readonly string[], from: string): RequestPlain {
   return {
-    actions: [{ text: headline, title: null, quoted: false }],
+    actions: headlines.map((text) => ({ text, title: null, quoted: false })),
     note: from,
     warn: true,
     quick: false,

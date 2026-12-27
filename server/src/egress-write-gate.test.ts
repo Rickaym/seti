@@ -114,6 +114,26 @@ describe('the proxy gate on GitHub writes', () => {
     expect(checked).toEqual([expect.objectContaining({ kind: 'push', repo: 'acme/web', refs: ['feat/x'] })])
   })
 
+  it('reads the refs of a long push up to 1 MiB, and says a longer one may delete', async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    const pack = (count: number) => {
+      const lines = Array.from({ length: count }, (_, i) => {
+        const line = `${'a'.repeat(40)} ${(i === count - 1 ? '0' : 'b').repeat(40)} refs/heads/feat/${String(i)}\n`
+        return `${(line.length + 4).toString(16).padStart(4, '0')}${line}`
+      })
+      return `${lines.join('')}0000PACK`
+    }
+    for (const count of [2000, 12_000]) {
+      const body = pack(count)
+      expect((await send('github.com', 'POST', '/acme/web.git/git-receive-pack', body)).body).toBe(body)
+    }
+    const [long, longer] = checked
+    expect(long).toMatchObject({ danger: null, merge: UNNAMED_MERGE })
+    expect(long?.refs[0]).toBe('delete feat/1999')
+    expect(longer).toMatchObject({ refs: [], merge: UNNAMED_MERGE, danger: { kind: 'branch_delete', target: null } })
+  })
+
   it('asks about a GraphQL write it did not read in full, too large or compressed, as a merge', async () => {
     checked.length = 0
     verdict = { allow: true }

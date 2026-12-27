@@ -1,5 +1,8 @@
 import type { EgressWrite, GitHubKind, GitHubOrdinary } from '@seti/shared'
+import { mutationDanger } from './egress-danger.js'
 import { repoTail } from './egress-repo-path.js'
+
+type Danger = NonNullable<EgressWrite['danger']>
 
 /** REST writes by the path after /repos/<owner>/<repo>, first match winning. */
 const REST_KINDS: readonly [RegExp, GitHubOrdinary][] = [
@@ -59,25 +62,29 @@ function restKind(write: EgressWrite): GitHubKind {
   return REST_KINDS.find(([shape]) => rest !== null && shape.test(rest))?.[1] ?? 'write'
 }
 
-/**
- * The kinds of GitHub write a request makes, which `GitHub(...)` rules name: its destructive
- * change and any merge beside it (an update of the default or a protected branch counts as one),
- * a push, the REST route's kind, or each GraphQL mutation's; `write` for anything else.
- */
-export function writeKinds(write: EgressWrite, toBase: boolean): GitHubKind[] {
-  const merges = write.merge !== null || toBase
-  if (write.danger !== null) {
-    return merges ? [write.danger.kind, 'merge'] : [write.danger.kind]
-  }
-  if (merges) {
-    return ['merge']
-  }
+/** The destructive kinds of a write; a push Seti could not check in full may delete either. */
+function destroyed(write: EgressWrite, dangers: readonly Danger[]): GitHubKind[] {
+  const unchecked = write.kind === 'push' && dangers.some((danger) => danger.target === null)
+  return unchecked ? ['branch_delete', 'tag_delete'] : dangers.map((danger) => danger.kind)
+}
+
+/** The kinds a request's route or mutations name; none for GraphQL that Seti could not read. */
+function routeKinds(write: EgressWrite): GitHubKind[] {
   if (write.kind === 'push') {
     return ['push']
   }
-  if (write.path === '/graphql') {
-    const kinds = write.mutations.map((name) => MUTATION_KINDS[name] ?? 'write')
-    return kinds.length === 0 ? ['write'] : [...new Set(kinds)]
-  }
-  return [restKind(write)]
+  return write.path === '/graphql'
+    ? write.mutations.map((name) => MUTATION_KINDS[name] ?? mutationDanger(name) ?? 'write')
+    : [restKind(write)].filter((kind) => kind !== 'write')
+}
+
+/**
+ * Every kind of GitHub write a request makes, which `GitHub(...)` rules name: its destructive
+ * changes, any merge (an update of the default or a protected branch is one), and the push, REST
+ * route or GraphQL mutations themselves; `write` alone for a request none of these name.
+ */
+export function writeKinds(write: EgressWrite, toBase: boolean, dangers: readonly Danger[]): GitHubKind[] {
+  const merges: GitHubKind[] = write.merge !== null || toBase ? ['merge'] : []
+  const kinds = new Set([...destroyed(write, dangers), ...merges, ...routeKinds(write)])
+  return kinds.size === 0 ? ['write'] : [...kinds]
 }

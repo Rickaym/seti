@@ -170,7 +170,7 @@ const PATHS: [string, () => EgressWrite, string][] = [
   [
     'git push whose refs Seti cannot read',
     () => wire('github.com', 'POST', '/my-org/gate.git/git-receive-pack', Buffer.from('PACK')),
-    'Push to my-org/gate, to branches Seti could not read',
+    'Push to my-org/gate, to branches Seti could not read, and it may delete them',
   ],
   [
     'a GraphQL write Seti cannot read',
@@ -214,7 +214,9 @@ describe('every way an agent merges a pull request reaches the GitHub write hold
     const answer = decideEgressWrite(task.id, write())
     const request = await opened()
     expect(request.plain?.actions[0]?.text).toBe(text)
-    expect(request.reason).toMatch(/^Merges ask unless your rule allows them\./)
+    expect(request.reason).toMatch(
+      /^(Merges ask unless your rule allows them|Destructive changes ask, in Bypass too)\./,
+    )
     expect(request.suggestions, 'a merge never offers Always').toEqual([])
     await answerPermission(task, request.id, { decision: 'deny' })
     await expect(answer).resolves.toMatchObject({ allow: false, status: 403 })
