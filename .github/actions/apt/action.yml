@@ -35,7 +35,7 @@ runs:
           'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
           | sudo tee /etc/apt/apt.conf.d/90ci-archives >/dev/null
         echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/90ci-unsafe-io >/dev/null
-        sudo rm -f /var/lib/man-db/auto-update
+        sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
         list="$(printf '%s' "$PACKAGES" | sha256sum | cut -c1-16)"
         {
           echo "archives=$archives"
