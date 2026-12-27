@@ -48,3 +48,8 @@ runs:
         sudo find /etc/apt/sources.list.d -maxdepth 1 -name 'microsoft*' -delete
         pnpm --filter @seti/e2e exec playwright install-deps chromium
         sudo chown -R "$(id -u):$(id -g)" "$ARCHIVES"
+    - if: steps.apt.outputs.stale == 'true'
+      uses: ./.github/actions/save-apt
+      with:
+        archives: ${{ steps.apt.outputs.archives }}
+        prefix: ${{ steps.apt.outputs.prefix }}
