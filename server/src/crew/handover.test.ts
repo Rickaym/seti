@@ -7,9 +7,10 @@ import { appendMessage } from '../runner.js'
 import { SETI_TOOLS } from '../seti-tools/catalog.js'
 import { callSetiTool } from '../seti-tools/server.js'
 import { auditEvents } from '../store/audit.js'
-import { ensureMember, postTeamMessage } from '../team.js'
+import { ensureMember } from '../team.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { postAndSettle } from '../test-team.js'
 import { waitIdle } from '../wait-idle.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -57,7 +58,7 @@ async function busyCaller(): Promise<Task> {
   const peer = await make(`Peer ${String(count + 1)}`)
   const to = (await ensureMember(peer)).handle
   await messages.insert(caller.id, { kind: 'prompt', payload: { text: ASK } }, [])
-  await postTeamMessage({ kind: 'task', taskId: caller.id }, SECRET, { to })
+  await postAndSettle({ kind: 'task', taskId: caller.id }, SECRET, { to })
   await waitIdle(peer.id)
   const posted = JSON.stringify({ message: { text: SECRET, to_kind: 'task', to_task_id: peer.id } })
   const content = [{ type: 'tool_use', id: 'toolu_dm', name: 'mcp__seti__post_team_chat', input: { to, text: SECRET } }]

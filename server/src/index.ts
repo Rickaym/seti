@@ -106,6 +106,7 @@ import { backfillMessageSearch } from './store/search.js'
 import { relayTaskEvents } from './task-events.js'
 import { flushReached } from './task-proxy.js'
 import { relayTeamEvents } from './team-events.js'
+import { takeUpHandOvers } from './team-handover.js'
 import { stopTerminals } from './terminal.js'
 import { startThreadRouting } from './threads/route.js'
 import { watchUpgrade } from './upgrade/seti-upgrade.js'
@@ -342,8 +343,14 @@ const listen = {
 serve(listen, (info) => {
   process.stdout.write(`seti listening on http://${info.address}:${String(info.port)}\n`)
   void signInHint(PUBLIC_ACCESS)
-  void wakeWaiting(interrupted.resume.map((each) => each.taskId))
-  inBackground('resume', async () => resumeInterrupted(interrupted.resume))
+  inBackground('resume', async () => {
+    const resuming = interrupted.resume.map((each) => each.taskId)
+    await takeUpHandOvers(resuming).catch((e: unknown) => {
+      process.stderr.write(`team: could not take up open deliveries: ${errorText(e)}\n`)
+    })
+    void wakeWaiting(resuming)
+    await resumeInterrupted(interrupted.resume)
+  })
   inBackground('permission timeouts', resumePermissionTimeouts)
   inBackground('away', resumeAway)
   inBackground('launch canary', async () => runLaunchCanary('start'))

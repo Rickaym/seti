@@ -1,0 +1,8 @@
+{
+  "name": "search",
+  "owner": "Mira",
+  "logs": {
+    "days": 7,
+    "reason": "Queries only."
+  }
+}

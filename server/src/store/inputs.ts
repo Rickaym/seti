@@ -17,7 +17,7 @@ const lastRead = (taskId: string) => sql`COALESCE((
   WHERE task_id = ${taskId} AND kind = 'prompt' AND (payload::json ->> 'text') NOT LIKE '/%' AND ${SENT}
 ), 0)`
 
-/** An update that waits for the user's next message, as heldForMessage tells it. */
+/** Waits for the user's next message, as heldForMessage tells it: a channel's or a thread's only. */
 const HELD = sql`COALESCE(payload::json ->> 'delivery', '') = 'with_message'`
 
 /** The id of the last prompt that took held updates: one somebody wrote, or a hand-over. */
@@ -33,14 +33,29 @@ const lastHeldRead = (taskId: string) => sql`COALESCE((
 const TEAM_MESSAGE = (messageId: number) =>
   sql`(payload::json ->> 'source') = 'team' AND (payload::json ->> 'message_id') = ${String(messageId)}`
 
-/** An undismissed update after the prompt that read its kind; a held one outlasts automatic turns. */
+/** Which updates a read looks at: those a next turn takes, those held for the user's, or both. */
+type UnreadScope = 'unheld' | 'held' | 'all'
+
+/**
+ * The undismissed updates after the prompt that read their kind; a held one outlasts automatic
+ * turns. The bound that holds for every row of the scope lets an index skip what was read before.
+ */
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- a fragment, never awaited
-const unread = (taskId: string) => sql`task_id = ${taskId} AND kind = 'input' AND ${NOT_DISMISSED}
-  AND id > CASE WHEN ${HELD} THEN ${lastHeldRead(taskId)} ELSE ${lastRead(taskId)} END`
+export const unread = (taskId: string, scope: UnreadScope) => {
+  const own = sql`task_id = ${taskId} AND kind = 'input' AND ${NOT_DISMISSED}`
+  switch (scope) {
+    case 'unheld':
+      return sql`${own} AND id > ${lastRead(taskId)} AND NOT ${HELD}`
+    case 'held':
+      return sql`${own} AND id > ${lastHeldRead(taskId)} AND ${HELD}`
+    case 'all':
+      return sql`${own} AND id > ${lastHeldRead(taskId)} AND (${HELD} OR id > ${lastRead(taskId)})`
+  }
+}
 
 /** An unread update that waits for the agent, which a quiet one never does. */
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- a fragment, never awaited
-const waiting = (taskId: string) => sql`${unread(taskId)} AND ${NOT_QUIET}`
+const waiting = (taskId: string, scope: UnreadScope) => sql`${unread(taskId, scope)} AND ${NOT_QUIET}`
 
 /** The newest `limit` unread updates: those that wait, or all the agent reads with a turn. */
 async function newest(
@@ -50,7 +65,7 @@ async function newest(
 ): Promise<TaskInput[]> {
   const rows = await sql<{ id: number; payload: string }[]>`SELECT id, payload FROM (
       SELECT id, payload FROM task_message
-      WHERE ${unread(taskId)} AND ${scope.readable ? READABLE : NOT_QUIET} ${scope.held ? sql`` : sql`AND NOT ${HELD}`}
+      WHERE ${unread(taskId, scope.held ? 'all' : 'unheld')} AND ${scope.readable ? READABLE : NOT_QUIET}
       ORDER BY id DESC LIMIT ${limit}
     ) AS pending ORDER BY id`
   return rows.flatMap((row) => readPayload({ task_id: taskId, id: row.id }, 'input', row.payload) ?? [])
@@ -95,12 +110,12 @@ export const taskInputs = {
     ).length > 0,
   /** Whether answers to the agent's questions wait for it, unread. */
   answersWaiting: async (taskId: string): Promise<boolean> =>
-    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId)} AND ${ANSWERS} LIMIT 1`).length > 0,
+    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId, 'unheld')} AND ${ANSWERS} LIMIT 1`).length > 0,
   /** The question groups whose answers wait for the agent, unread. */
   unreadAnswerGroups: async (taskId: string): Promise<string[]> =>
     (
       await sql<{ group_id: string }[]>`SELECT DISTINCT payload::json ->> 'request_id' AS group_id
-        FROM task_message WHERE ${waiting(taskId)} AND ${ANSWERS}`
+        FROM task_message WHERE ${waiting(taskId, 'unheld')} AND ${ANSWERS}`
     ).map((row) => row.group_id),
   /**
    * The question groups asked before the part of the conversation rewind `rewindId` takes back,
@@ -164,7 +179,7 @@ export const taskInputs = {
       { now: boolean | null }[]
     >`SELECT bool_or(COALESCE(payload::json ->> 'delivery', '') = 'now') AS now
       FROM task_message
-      WHERE ${waiting(taskId)} AND NOT ${HELD} AND (payload::json ->> 'source') IN ${sql(sources)}`
+      WHERE ${waiting(taskId, 'unheld')} AND (payload::json ->> 'source') IN ${sql(sources)}`
     if (row === undefined || row.now === null) {
       return null
     }
@@ -172,7 +187,7 @@ export const taskInputs = {
   },
   /** Whether an update waits for the user's next message. */
   held: async (taskId: string): Promise<boolean> =>
-    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId)} AND ${HELD} LIMIT 1`).length > 0,
+    (await sql`SELECT 1 FROM task_message WHERE ${waiting(taskId, 'held')} LIMIT 1`).length > 0,
   /**
    * Marks the waiting updates up to `upTo` dismissed, except answers to the agent's questions,
    * which always reach it; returns their ids, oldest first.
@@ -181,7 +196,7 @@ export const taskInputs = {
     (
       await sql<{ id: number }[]>`UPDATE task_message
         SET payload = (payload::jsonb || jsonb_build_object('dismissed_at', ${at}::text))::text
-        WHERE ${waiting(taskId)} AND id <= ${upTo} AND NOT (${ANSWERS})
+        WHERE ${waiting(taskId, 'all')} AND id <= ${upTo} AND NOT (${ANSWERS})
         RETURNING id`
     )
       .map((row) => row.id)
@@ -191,15 +206,21 @@ export const taskInputs = {
     (
       await sql<{ id: number }[]>`UPDATE task_message
         SET payload = (payload::jsonb || jsonb_build_object('dismissed_at', ${at}::text))::text
-        WHERE ${waiting(taskId)} AND ${TEAM_MESSAGE(messageId)}
+        WHERE ${waiting(taskId, 'unheld')} AND ${TEAM_MESSAGE(messageId)}
         RETURNING id`
     ).map((row) => row.id),
+  /** Whether an update of the task carries team message `messageId`, read or not. */
+  hasTeamMessage: async (taskId: string, messageId: number): Promise<boolean> =>
+    (
+      await sql`SELECT 1 FROM task_message
+        WHERE task_id = ${taskId} AND kind = 'input' AND ${TEAM_MESSAGE(messageId)} LIMIT 1`
+    ).length > 0,
   /** The team messages among `messageIds` whose updates still wait for the agent. */
   waitingTeamMessages: async (taskId: string, messageIds: readonly number[]): Promise<Set<number>> =>
     new Set(
       (
         await sql<{ message_id: string }[]>`SELECT payload::json ->> 'message_id' AS message_id FROM task_message
-          WHERE ${waiting(taskId)} AND (payload::json ->> 'source') = 'team'
+          WHERE ${waiting(taskId, 'unheld')} AND (payload::json ->> 'source') = 'team'
             AND (payload::json ->> 'message_id') IN ${sql(messageIds.map(String))}`
       ).map((row) => Number(row.message_id)),
     ),

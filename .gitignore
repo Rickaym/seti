@@ -13,3 +13,4 @@ __pycache__/
 android/.gradle/
 android/.kotlin/
 android/**/build/
+evals/results/

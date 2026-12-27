@@ -1,7 +1,7 @@
-import { shellIndex } from '../background-shells.js'
 import { midMoveReason } from '../root-move-guard.js'
 import { openQuerySince } from '../runner.js'
 import { isRunning, sessionState } from '../session-mirror.js'
+import { shellIndex } from '../subtask-cache.js'
 
 /**
  * Why the agent's work rules out a dream now, or null when it may dream. A turn and background

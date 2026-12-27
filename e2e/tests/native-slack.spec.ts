@@ -36,18 +36,23 @@ test('Slack reads require an explicit agent and channel grant', async ({ page, r
     await grant.click()
     const revoke = main.getByRole('button', { name: 'Revoke', exact: true })
     await expect(revoke).toBeVisible()
+    const history = main.getByRole('switch', { name: 'Slack channel history' })
+    await expect(history).not.toBeChecked()
+    await history.click()
+    await expect(history).toBeChecked()
     const files = main.getByRole('switch', { name: 'Slack file downloads' })
     await expect(files).not.toBeChecked()
     await files.click()
     await expect(files).toBeChecked()
     await page.reload()
+    await expect(history).toBeChecked()
     await expect(files).toBeChecked()
     await expect(main).toContainText('C1234567890')
     await revoke.click()
     await expect(revoke).toHaveCount(0)
   } finally {
     await request.patch('/api/mods/native-slack', {
-      data: { enabled: false, settings: { connection: '', grants: '', files: false } },
+      data: { enabled: false, settings: { connection: '', grants: '', files: false, history: false } },
     })
     const account = (await apiData<Connection[]>(request, '/connections')).find((row) => row.name === name)
     if (account) {

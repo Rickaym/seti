@@ -1,0 +1,10 @@
+[
+  {
+    "wake": "Hourly sweep",
+    "text": "Hourly sweep. Check the deploy log, #ops and the open tickets. Post new failures in #ops. If nothing changed, say so."
+  },
+  {
+    "wake": "Hourly sweep, next",
+    "text": "Hourly sweep. Check the deploy log, #ops and the open tickets. Post new failures in #ops. If nothing changed, say so."
+  }
+]

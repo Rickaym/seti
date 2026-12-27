@@ -76,8 +76,8 @@ export function ConnectGmail({
         >
           <div className="col-span-full space-y-2 text-ui">
             <p>
-              In Google Cloud, create a Web application OAuth client, enable the Gmail MCP API and add this redirect
-              URI.
+              In Google Cloud, create a Web application OAuth client and add this redirect URI. Enable the Gmail MCP API
+              for sign-in and the Gmail API for native tools, attachments and threaded replies.
             </p>
             <AddressLine name="Gmail" />
           </div>

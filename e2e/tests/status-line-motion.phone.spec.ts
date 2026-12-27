@@ -2,6 +2,7 @@ import { expect, test, unique } from './support/fixtures.js'
 import {
   lineAnimations,
   runningAgent,
+  stepRetyping,
   takeLineFrames,
   textsOf,
   updateAgent,
@@ -18,6 +19,7 @@ test('on a phone an agent line is retyped on its row and under its name, and nev
   const title = unique('Phone line motion')
   const id = await runningAgent(title, FIRST)
   await watchLineFrames(page)
+  await page.clock.install()
   await page.goto('/#agents')
   const row = page.getByRole('main').locator(`[data-task-id="${id}"]`)
   const inRow = row.getByTestId('status-line')
@@ -27,8 +29,11 @@ test('on a phone an agent line is retyped on its row and under its name, and nev
   expect(await takeLineFrames(page), 'nothing moves on first load or on the same line').toEqual([])
   const rowHeight = Math.round((await row.boundingBox())?.height ?? 0)
 
+  // Agents other specs left can push the row past the list's edge, where a line does not move.
+  await row.scrollIntoViewIfNeeded()
   await updateAgent(id, 'status_line', SECOND)
-  await expect(inRow).toHaveText(SECOND, { timeout: 15_000 })
+  await stepRetyping(page, 1)
+  await expect(inRow).toHaveText(SECOND)
   await expect(row.locator('[data-line-typing]')).toHaveCount(0)
   const frames = await takeLineFrames(page)
   const texts = textsOf(frames, true)
@@ -47,7 +52,8 @@ test('on a phone an agent line is retyped on its row and under its name, and nev
   await expect(header).toContainText(SECOND)
   expect(await takeLineFrames(page), 'opening the agent moves nothing').toEqual([])
   await updateAgent(id, 'status_line', THIRD)
-  await expect(header).toContainText(THIRD, { timeout: 15_000 })
+  await stepRetyping(page, 1)
+  await expect(header).toContainText(THIRD)
   await expect(header.locator('[data-line-typing]')).toHaveCount(0)
   const under = textsOf(await takeLineFrames(page), false)
   expect(under, 'the line under the name is retyped from the shared start').toContain('Checking the ')

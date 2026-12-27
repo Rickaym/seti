@@ -4,6 +4,9 @@ import { expect, test } from './support/fixtures.js'
 import { menuButton, menuItem } from './support/frame.js'
 import { hintText, holdDown, openHint } from './support/hint.js'
 
+// The foot of the list is empty only while no other spec's agents fill it.
+test.use({ ownSeti: 'hint-touch' })
+
 /** A tap on the empty foot of the agent list, clear of every row and button, to close a hint. */
 async function tapOutside(page: Page): Promise<void> {
   const main = page.getByRole('main')

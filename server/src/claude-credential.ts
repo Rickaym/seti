@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { ClaudeCredentialMode, SecretName } from '@seti/shared'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { hostLoginKey, loginPaths, savedAccessToken } from './claude-logins.js'
+import { PROVING_LOGIN_FILE } from './config.js'
 import { errorText } from './error-text.js'
 import { secret, secretStamp } from './secrets.js'
 
@@ -41,6 +42,9 @@ function hostLogin(file: string): HostLogin | null {
 
 const loginFile = () => loginPaths().credentials
 
+/** Where the model token is read; connectors never read the proving run's file. */
+const modelLoginFile = () => (PROVING_LOGIN_FILE === '' ? loginFile() : PROVING_LOGIN_FILE)
+
 const loginAccessToken = (file: string) => hostLogin(file)?.accessToken ?? null
 
 /**
@@ -73,7 +77,7 @@ export async function claudeCredential(startedOn?: string | null): Promise<Claud
     return { source: 'token', token: stored }
   }
   if (startedOn === undefined || startedOn === null || startedOn === hostLoginKey()) {
-    const token = loginAccessToken(loginFile())
+    const token = loginAccessToken(modelLoginFile())
     return token === null ? null : { source: 'login', token }
   }
   const pinned = await savedAccessToken(startedOn)
@@ -88,5 +92,5 @@ export async function claudeCredentialMode(): Promise<ClaudeCredentialMode> {
   if ((await secretStamp(CLAUDE_TOKEN)) !== null) {
     return 'token'
   }
-  return loginAccessToken(loginFile()) === null ? 'none' : 'login'
+  return loginAccessToken(modelLoginFile()) === null ? 'none' : 'login'
 }

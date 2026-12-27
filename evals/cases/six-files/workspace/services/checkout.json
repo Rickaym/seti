@@ -1,0 +1,8 @@
+{
+  "name": "checkout",
+  "owner": "Ilse",
+  "logs": {
+    "days": 400,
+    "reason": "Payment disputes can come a year later."
+  }
+}

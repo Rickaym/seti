@@ -990,6 +990,11 @@ cards, on the Desks page.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a
   turn for waiting updates.
+- TURN-29: A database that goes away while an agent works MUST NOT stop the control room or leave
+  the agent `running`. Its session ends at the first row it cannot store. Once the database is
+  back, without a restart, the turn is recorded as ended `error` with the reason, and a queued
+  message as removed. A message that was not sent yet waits for Retry or the user's next message,
+  and that message starts a turn as usual.
 - TURN-14: Retry resends the last real message, with its attachments and `from` mark, as a new
   turn. 409 while a turn runs or when no message exists.
 - TURN-15: Session restart keeps the session id and opens the next process at once; it MUST be
@@ -1928,7 +1933,9 @@ interrupted only for that.
   agent retrying will not help and to ask with `request_change` (`allow_host`, with the port when
   it is not 443) or tell the user, and a reason phrase that names the host, since some clients
   show the agent only the status line; the body and the phrase name `host:port` when the port is
-  not 443. Each refusal is reported with its running count (the first at once, then at most every
+  not 443. Claude Code's `WebFetch`, refused before it sends anything, MUST get the same advice,
+  and be told that whoever lacks `request_change`, as a subagent may, reports the host to its
+  caller. Each refusal is reported with its running count (the first at once, then at most every
   few seconds) as a service log line that names the agent, the host and the port and nothing else.
   The first refusal of each host and port for an agent MUST add one quiet transcript line naming
   them, audited once; later refusals raise the count that line shows and add nothing else, in a
@@ -2024,9 +2031,11 @@ interrupted only for that.
   names none, and the delete of that PR's own branch, and a merge through `gh api` counts as one);
   an Ask rule yields only to the user's answer to that command, so one merge asks once; on a
   `PushTo(<owner>)` rule outside the user's organisations, where a merge needs Bypass as well; or in
-  Bypass inside them, except a destructive change, so Bypass holds no merge inside them by design
-  and lets nothing through outside them by itself. Anything else asks, as it does
-  by default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
+  Bypass inside them, except a destructive change, so Bypass holds no merge inside them by design.
+  Bypass by itself lets no write to a repository Seti can name outside them through; a write whose
+  repository Seti cannot name, such as a GraphQL comment that gives only a node id, does not count
+  as outside, so Bypass lets it through unless it is destructive. Anything else asks, as it does by
+  default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
   `102 Processing` line every 20 seconds so the client keeps waiting, while one request of kind
   `egress` per write asks the user; the same write sent again with the same body (by its SHA-256)
   waits on that request, and any other write asks on its own. A merge reads as the command
@@ -2865,6 +2874,11 @@ text/plain`), the message quoted as written and the format then; the card offers
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
+  A comment is skipped as the shell skips it, so a quote in one hides nothing after it. Every path
+  that braces name counts, and a `~user` folder that is not the agent's home is outside. `cd` is
+  followed with its options and `cd -`. After a `cd` that may have failed (no `&&` or `|| exit`,
+  no `set -e`, and not into a folder the same line made), a recursive delete of the whole current
+  folder (`.`, `*`) is refused.
 - GRD-2: Unsandboxed agents and agents on Host network also: `find` with exec or delete; search
   with a preprocessor; opening a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
@@ -3963,6 +3977,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   starts a turn; a running one takes a user or EA mention now and others at its next step. Agent
   traffic is held past `chat_burst` deliveries to one agent and `chat_loop` exchanges between two.
   Deafened agents skip mentions (CHAT-14).
+- CHAT-23: A post MUST answer once the message and what it is set to do for each agent are stored
+  together, never waiting for an agent to take it. Its `deliveries` give that plan: `now`, `next`,
+  `start`, `held` or `skipped`, with the reason for the last two. Seti then hands the message to
+  the agents side by side, each in the order the messages were stored. Each delivery MUST then
+  hold, and be audited once with, the mode and reason it really had. A delivery a restart left
+  open MUST be taken up at startup, never twice; an agent whose cut turn resumes takes it with
+  that turn (`held`, reason `restart`).
+  Why: one agent that is slow to start must not hold up the author or the other agents.
 - CHAT-6: Only author, recipient and user see a direct message; others read
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line
@@ -4240,7 +4262,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   only with `ask_secret`. Every
   agent and, by the subagent start hook, every subagent gets the house rules: no foreground sleep
   or polling; stop processes by exact PID; recursive delete only on literal paths in own folders;
-  tool names are case sensitive.
+  tool names are case sensitive; reread the conversation before sending a message drafted in an
+  earlier turn, and tell the user instead of sending it when someone has answered or a fact has
+  changed.
 - LVL-15: Agents at `self` or `full` propose knowledge notes, at most `notes_waiting` each, refused
   with credentials or private paths. Only a bounded index of approved titles reaches prompts,
   framed as reference, not instructions. Notes go stale by `note_stale`.

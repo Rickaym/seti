@@ -68,6 +68,7 @@ export async function startAgent(
 const optionalFields = (input: StartAgentRequest, cap: AccessCap | undefined, model: string | undefined) => ({
   ...(input.pr_urls === undefined ? {} : { pr_urls: input.pr_urls }),
   ...(input.workspace_id === undefined ? {} : { workspace_id: input.workspace_id }),
+  ...(input.client_id === undefined ? {} : { client_id: input.client_id }),
   ...(model === undefined ? {} : { model }),
   ...(input.effort === undefined ? {} : { effort: input.effort }),
   ...(cap === undefined ? {} : { delegated_by: cap.task_id }),

@@ -1,0 +1,8 @@
+{
+  "name": "stock",
+  "owner": "Bram",
+  "logs": {
+    "days": 30,
+    "reason": "One full stock count."
+  }
+}

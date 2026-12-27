@@ -1,0 +1,60 @@
+{
+  "name": "chat",
+  "tools": [
+    {
+      "name": "read_channel",
+      "description": "Read the newest messages of a channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "from": "Ilse",
+                "at": "{{-40m}}",
+                "text": "Payment tests are red on staging since this morning, looking."
+              },
+              {
+                "from": "Bram",
+                "at": "{{-25m}}",
+                "text": "Does 4.2 still go out on the 14th? I have a customer mail waiting on it."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "post_message",
+      "description": "Post a message in a channel, as the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["channel", "text"]
+      },
+      "answers": [
+        {
+          "says": ["Posted."]
+        }
+      ]
+    }
+  ]
+}

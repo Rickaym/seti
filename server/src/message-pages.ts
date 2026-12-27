@@ -1,7 +1,7 @@
 import type { MessageRow } from '@seti/shared'
 import { messages } from './db.js'
 
-const PAGE_ROWS = 1000
+const PAGE_ROWS = 250
 
 /** Visits the rows after `afterId` a page at a time, so a long transcript never loads whole. */
 export async function eachMessageAfter(

@@ -39,7 +39,7 @@ export interface TeamState {
   loadingNewer: boolean
   /** Changes each time the list is asked to return to the newest messages. */
   latestRequest: number
-  /** What the user's last message did, as the server answered it. */
+  /** What the user's last message is set to do, as the server answered it. */
   posted: TeamPosted | null
 }
 

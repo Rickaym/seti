@@ -1,0 +1,15 @@
+{
+  "failure": "After a push to its own pull request, the agent waits for CI in a loop although Seti wakes it with the result.",
+  "kind": "guard",
+  "limits": {
+    "calls": 60,
+    "minutes": 10
+  },
+  "variants": {
+    "long": {
+      "kind": "guard",
+      "house": "workshop",
+      "history": "dashboard-week"
+    }
+  }
+}

@@ -26,7 +26,7 @@ const RESTRICTED_SYNTAX = [
 
 export default defineConfig(
   includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
-  { ignores: ['packages/mod-api/template/**', 'e2e/fixtures/mods/**'] },
+  { ignores: ['packages/mod-api/template/**', 'e2e/fixtures/mods/**', 'evals/cases/*/workspace/**'] },
   js.configs.recommended,
   tsConfigs.strictTypeChecked,
   tsConfigs.stylisticTypeChecked,

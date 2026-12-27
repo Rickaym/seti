@@ -47,7 +47,7 @@ const toolTokens = (tools: readonly SetiTool[]) =>
   )
 
 /** What Seti sends the agent itself: all of it, or on a declared window what fits its share. */
-export async function setiPlan(task: Task): Promise<SetiFit> {
+async function setiPlan(task: Task): Promise<SetiFit> {
   const [window, sections] = await Promise.all([declaredWindow(task), contextSections(task.id)])
   if (window === null) {
     const texts = sections.flatMap((section) => (section.text === null ? [] : [section.text]))
@@ -56,6 +56,10 @@ export async function setiPlan(task: Task): Promise<SetiFit> {
   const { full, lean } = await toolSets(task)
   return fitSeti(window, { full: toolTokens(full), lean: toolTokens(lean) }, sections)
 }
+
+/** Whether the agent keeps the lean tool set; only a declared window can leave no room for all. */
+export const keepsLeanTools = async (task: Task): Promise<boolean> =>
+  (await declaredWindow(task)) !== null && (await setiPlan(task)).leanTools
 
 /** Seti's instructions for the task's agent, fitted to its model's window when it declares one. */
 export async function systemAppend(taskId: string): Promise<string> {

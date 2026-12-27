@@ -9,6 +9,7 @@
         "src/pollers/worker.ts",
         "src/storage-child.ts",
         "src/loop-watch-worker.ts",
+        "src/whatsapp/native-store.ts",
         "src/channels/filter-worker.ts",
         "src/sandbox-view-worker.ts",
         "src/reminders/runner.ts",
@@ -38,9 +39,13 @@
       ],
       "ignore": ["fixtures/**"]
     },
+    "evals": {
+      "entry": ["support/service.ts", "support/gh.ts", "cases/*/check.ts"],
+      "ignore": ["cases/*/workspace/**"]
+    },
     "packages/mod-api": {
       "ignore": ["template/**"]
     }
   },
-  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox"]
+  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox", "jq"]
 }

@@ -15,6 +15,12 @@ export const whatsappRoutes = new Hono()
     c.header('Cache-Control', 'private, no-store')
     return ok(c, { client: await installedClient() })
   })
+  .get('/:name/health', operator, server, async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    await requireUserConsent({ stepUp: false })
+    const { connected, paired, outdated } = await bridgeConnection(c.req.valid('param').name, false)
+    return ok(c, { connected, paired, outdated, checked_at: new Date().toISOString() })
+  })
   .use('*', operator, async (c, next) => {
     c.header('Cache-Control', 'private, no-store')
     await requireUserConsent({ stepUp: true })

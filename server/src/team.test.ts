@@ -8,9 +8,10 @@ import { endSession, isRunning, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { eaInbox } from './store/inbox.js'
 import { teamMessages } from './store/team.js'
-import { ensureMember, postTeamMessage, TEAM_BURST, TEAM_LOOP } from './team.js'
+import { ensureMember, TEAM_BURST, TEAM_LOOP } from './team.js'
 import { userApi } from './test-api.js'
 import { USER_AUTH, EA_AUTH } from './test-auth.js'
+import { handedOver, postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -174,7 +175,7 @@ describe('mentions', () => {
 
   it('stores mentions with the tasks they name and reports unknown handles', async () => {
     const id = await newTask('Search indexer')
-    const posted = await postTeamMessage({ kind: 'user' }, 'Hey @search and @nobody, see @user')
+    const posted = await postAndSettle({ kind: 'user' }, 'Hey @search and @nobody, see @user')
     expect(posted.message.mentions).toEqual([
       { handle: 'search', task_id: id },
       { handle: 'user', task_id: null },
@@ -186,10 +187,7 @@ describe('mentions', () => {
   it('drops the heading an agent wrote atop its own post', async () => {
     const author = await newTask('Heading writer')
     const { handle } = await ensureMember({ id: author, title: 'Heading writer' })
-    const posted = await postTeamMessage(
-      { kind: 'task', taskId: author },
-      `### @${handle}, 2026-10-14 05:24Z\nall green`,
-    )
+    const posted = await postAndSettle({ kind: 'task', taskId: author }, `### @${handle}, 2026-10-14 05:24Z\nall green`)
     expect(posted.message.text).toBe('all green')
   })
 })
@@ -197,7 +195,7 @@ describe('mentions', () => {
 describe('delivery', () => {
   it('starts a turn for a mentioned idle task and records the message in its transcript', async () => {
     const id = await newTask('Idle mention target')
-    const posted = await postTeamMessage({ kind: 'user' }, '@idle please look at the flaky test')
+    const posted = await postAndSettle({ kind: 'user' }, '@idle please look at the flaky test')
     expect(modes(posted)).toEqual({ [id]: 'start' })
     await waitIdle(id)
     const [turn] = turnsOf(id)
@@ -212,7 +210,7 @@ describe('delivery', () => {
   it("joins the user's mention to the running turn at once, as a person's message", async () => {
     const target = await newTask('Running target')
     await busy(target)
-    const posted = await postTeamMessage({ kind: 'user' }, '@running which branch are you on?')
+    const posted = await postAndSettle({ kind: 'user' }, '@running which branch are you on?')
     expect(modes(posted)).toEqual({ [target]: 'now' })
     expect(sentTo(target).at(-1)).toMatchObject({ priority: 'now', origin: { kind: 'human' } })
     await release(target)
@@ -223,7 +221,7 @@ describe('delivery', () => {
     const author = await newTask('Mention author')
     const target = await newTask('Busy target')
     await busy(target)
-    const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@busy which branch are you on?')
+    const posted = await postAndSettle({ kind: 'task', taskId: author }, '@busy which branch are you on?')
     expect(modes(posted)).toEqual({ [target]: 'next' })
     expect(sentTo(target).at(-1)?.priority).toBe('next')
     expect(sentTo(target).at(-1)?.origin).toBeUndefined()
@@ -236,11 +234,11 @@ describe('delivery', () => {
     const author = await newTask('Broadcast author')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id IN (${idle}, ${author})`
     await busy(running)
-    const fromAgent = await postTeamMessage({ kind: 'task', taskId: author }, '@all main is green again')
+    const fromAgent = await postAndSettle({ kind: 'task', taskId: author }, '@all main is green again')
     expect(modes(fromAgent)).toEqual({ [running]: 'next', [idle]: 'held' })
     expect(priorities(running)).toContain('next')
     expect(fromAgent.deliveries.find((d) => d.task_id === idle)?.reason).toBe('idle')
-    const fromUser = await postTeamMessage({ kind: 'user' }, '@all please rebase on main')
+    const fromUser = await postAndSettle({ kind: 'user' }, '@all please rebase on main')
     expect(modes(fromUser)).toMatchObject({ [running]: 'next', [idle]: 'start', [author]: 'start' })
     await release(running)
     await waitIdle(idle)
@@ -262,7 +260,7 @@ describe('delivery', () => {
       { text: 'The user asks everyone to pause deploys.' },
       EA_AUTH,
     )
-    const posted = ((await response.json()) as { data: TeamPosted }).data
+    const posted = await handedOver(((await response.json()) as { data: TeamPosted }).data)
     expect(posted.message.author_kind).toBe('ea')
     expect(modes(posted)).toEqual({ [running]: 'next', [idle]: 'held' })
     expect(Object.keys(modes(posted))).not.toContain(stale)
@@ -274,7 +272,7 @@ describe('delivery', () => {
     const muted = await newTask('Muted listener')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id IN (${author}, ${muted})`
     await sendRaw('PATCH', `/team/members/${muted}`, { deafened: true })
-    const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@self @muted @all ping')
+    const posted = await postAndSettle({ kind: 'task', taskId: author }, '@self @muted @all ping')
     expect(posted.deliveries.find((d) => d.task_id === author)).toBeUndefined()
     expect(posted.deliveries.find((d) => d.task_id === muted)).toMatchObject({ mode: 'skipped', reason: 'deafened' })
     expect(await inputRows(muted)).toEqual([])
@@ -287,10 +285,10 @@ describe('delivery', () => {
   it('hands a quick reply to the task that asked, waking it when idle', async () => {
     const a = await newTask('Pingpong alpha')
     const b = await newTask('Pingpong beta')
-    const first = await postTeamMessage({ kind: 'task', taskId: a }, '@pingpong-beta are you done?')
+    const first = await postAndSettle({ kind: 'task', taskId: a }, '@pingpong-beta are you done?')
     expect(modes(first)).toEqual({ [b]: 'start' })
     await waitIdle(b)
-    const back = await postTeamMessage({ kind: 'task', taskId: b }, '@pingpong yes, and you?')
+    const back = await postAndSettle({ kind: 'task', taskId: b }, '@pingpong yes, and you?')
     expect(back.deliveries).toEqual([{ task_id: a, handle: 'pingpong', mode: 'start', reason: null }])
     expect((await inputRows(a)).map((row) => row.payload)).toMatchObject([
       { source: 'team', kind: 'mention', message_id: back.message.id },
@@ -303,12 +301,12 @@ describe('delivery', () => {
     const b = await newTask('Loop beta')
     for (let turn = 0; turn <= TEAM_LOOP.exchanges; turn += 1) {
       const [from, to] = turn % 2 === 0 ? [a, b] : [b, a]
-      await postTeamMessage({ kind: 'task', taskId: from }, `@${to === a ? 'loop' : 'loop-beta'} round ${String(turn)}`)
+      await postAndSettle({ kind: 'task', taskId: from }, `@${to === a ? 'loop' : 'loop-beta'} round ${String(turn)}`)
       await waitIdle(to)
     }
-    const looped = await postTeamMessage({ kind: 'task', taskId: b }, '@loop and again')
+    const looped = await postAndSettle({ kind: 'task', taskId: b }, '@loop and again')
     expect(looped.deliveries).toEqual([{ task_id: a, handle: 'loop', mode: 'held', reason: 'loop' }])
-    const escalated = await postTeamMessage({ kind: 'task', taskId: b }, '@loop @user we are going in circles')
+    const escalated = await postAndSettle({ kind: 'task', taskId: b }, '@loop @user we are going in circles')
     expect(modes(escalated)).toEqual({ [a]: 'start' })
     await waitIdle(a)
   })
@@ -320,20 +318,20 @@ describe('delivery', () => {
     )
     const results: TeamPosted[] = []
     for (const author of authors) {
-      results.push(await postTeamMessage({ kind: 'task', taskId: author }, '@burst status?'))
+      results.push(await postAndSettle({ kind: 'task', taskId: author }, '@burst status?'))
       await waitIdle(target)
     }
     expect(results.slice(0, -1).every((posted) => modes(posted)[target] === 'start')).toBe(true)
     expect(results.at(-1)?.deliveries).toEqual([{ task_id: target, handle: 'burst', mode: 'held', reason: 'burst' }])
     expect((await inputPreface(target))?.count).toBe(1)
-    const fromUser = await postTeamMessage({ kind: 'user' }, '@burst over to you')
+    const fromUser = await postAndSettle({ kind: 'user' }, '@burst over to you')
     expect(modes(fromUser)).toEqual({ [target]: 'start' })
     await waitIdle(target)
   })
 
   it('audits every post and what it did for each task', async () => {
     const target = await newTask('Audited target')
-    const posted = await postTeamMessage({ kind: 'user' }, '@audited ship it')
+    const posted = await postAndSettle({ kind: 'user' }, '@audited ship it')
     await waitIdle(target)
     await auditEvents.settled()
     expect(await auditEvents.latest('team.message_posted')).toMatchObject({
@@ -354,10 +352,7 @@ describe('delivery', () => {
 
   it('queues an @ea mention in the EA inbox, but not the EA mentioning itself', async () => {
     const author = await newTask('Deploy asker')
-    const posted = await postTeamMessage(
-      { kind: 'task', taskId: author },
-      '@ea can you tell the user the deploy is out?',
-    )
+    const posted = await postAndSettle({ kind: 'task', taskId: author }, '@ea can you tell the user the deploy is out?')
     const due = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 50, ['team_mention'])
     expect(due.at(-1)).toMatchObject({
       kind: 'team_mention',
@@ -376,13 +371,13 @@ describe('delivery', () => {
     const asker = await newTask('Merge asker')
     const bystander = await newTask('Merge bystander')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id = ${bystander}`
-    const asked = await postTeamMessage({ kind: 'task', taskId: asker }, '@ea may I merge my PR?')
+    const asked = await postAndSettle({ kind: 'task', taskId: asker }, '@ea may I merge my PR?')
     await waitIdle(asker)
     await busy(asker)
     const reply = async (body: unknown, via = true) =>
       sendRaw('POST', '/team/messages', body, via ? { ...LOCAL, ...EA_AUTH } : LOCAL)
     const response = await reply({ text: 'The user decides merges; I have asked them.', reply_to: asked.message.id })
-    const posted = ((await response.json()) as { data: TeamPosted }).data
+    const posted = await handedOver(((await response.json()) as { data: TeamPosted }).data)
     expect(posted.message).toMatchObject({
       author_kind: 'ea',
       text: '@merge The user decides merges; I have asked them.',
@@ -407,7 +402,7 @@ describe('delivery', () => {
     await refused({ text: '@all heads up', reply_to: asked.message.id }, 400, /@all needs a post the user agreed to/)
     await refused({ text: '@merge-bystander look', reply_to: asked.message.id }, 400, /@merge-bystander/)
     await refused({ text: 'hi', reply_to: asked.message.id }, 400, /Only the EA/, false)
-    const plain = await postTeamMessage({ kind: 'task', taskId: asker }, 'no mention here')
+    const plain = await postAndSettle({ kind: 'task', taskId: asker }, 'no mention here')
     await refused({ text: 'hi', reply_to: plain.message.id }, 400, /did not mention @ea/)
     await refused({ text: 'hi', reply_to: 999_999 }, 404, /No group chat message/)
   })
@@ -416,7 +411,7 @@ describe('delivery', () => {
     const target = await newTask('Held wake target')
     const author = await newTask('Held author')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id = ${target}`
-    await postTeamMessage({ kind: 'task', taskId: author }, '@all fyi the schema changed')
+    await postAndSettle({ kind: 'task', taskId: author }, '@all fyi the schema changed')
     await runTurn(target, 'Carry on')
     await waitIdle(target)
     expect(turnsOf(target)).toHaveLength(1)
@@ -429,7 +424,7 @@ describe('team routes', () => {
   it('pages earlier messages before an id, oldest first', async () => {
     const posted = []
     for (const text of ['one', 'two', 'three', 'four']) {
-      posted.push(await postTeamMessage({ kind: 'user' }, `page ${text}`))
+      posted.push(await postAndSettle({ kind: 'user' }, `page ${text}`))
     }
     const before = posted[3]?.message.id ?? 0
     const listed = await sendRaw('GET', `/team/messages?before=${String(before)}&limit=2`)
@@ -439,8 +434,8 @@ describe('team routes', () => {
 
   it('lists messages after an id and the roster with handles', async () => {
     const id = await newTask('Roster member')
-    const first = await postTeamMessage({ kind: 'user' }, 'first')
-    await postTeamMessage({ kind: 'user' }, 'second')
+    const first = await postAndSettle({ kind: 'user' }, 'first')
+    await postAndSettle({ kind: 'user' }, 'second')
     const listed = await sendRaw('GET', `/team/messages?after=${String(first.message.id)}`)
     const body = (await listed.json()) as { data: { text: string }[] }
     expect(body.data.map((m) => m.text)).toEqual(['second'])
@@ -465,8 +460,8 @@ describe('team routes', () => {
           .trim()
       return { event: field('event'), data: JSON.parse(field('data') ?? '[]') as { id: number }[] }
     }
-    const seen = await postTeamMessage({ kind: 'user' }, 'seen')
-    const missed = await postTeamMessage({ kind: 'user' }, 'missed')
+    const seen = await postAndSettle({ kind: 'user' }, 'seen')
+    const missed = await postAndSettle({ kind: 'user' }, 'missed')
     const resumed = await opening(seen.message.id)
     expect(resumed.event).toBe('backlog')
     expect(resumed.data.map((m) => m.id)).toEqual([missed.message.id])

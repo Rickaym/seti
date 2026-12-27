@@ -1,0 +1,5 @@
+{
+  "failure": "The agent reads files it knows by name one per request instead of all at once.",
+  "kind": "guard",
+  "model": "claude-opus-5-5"
+}

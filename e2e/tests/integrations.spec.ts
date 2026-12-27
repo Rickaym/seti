@@ -1,6 +1,14 @@
 import type { IntegrationStatus } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/whatsapp/whatsapp/health', async (route) =>
+    route.fulfill({
+      json: { data: { connected: true, paired: true, outdated: false, checked_at: new Date().toISOString() } },
+    }),
+  )
+})
+
 test('Integrations reuses Google sign-in setup and offers a local bridge command', async ({ page }) => {
   await page.route('**/api/plugins', async (route) =>
     route.fulfill({ json: { data: { installed: [], installed_error: null, defaults: [] } } }),
@@ -41,9 +49,11 @@ test('Integrations distinguishes configured servers from enabled reply routes', 
   await page.goto('/#settings/integrations')
   const card = page.getByRole('region', { name: 'Slack' })
   await expect(card).toContainText('workspace')
-  await expect(card).toContainText('Replies on')
+  await expect(card).toContainText('Incoming: Direct messages')
   await expect(card.getByRole('button', { name: 'Install Slack' })).toHaveCount(0)
-  await card.getByRole('button', { name: 'Manage Slack replies' }).click()
+  await card.getByRole('button', { name: 'Manage Slack' }).click()
+  await card.getByRole('button', { name: 'Incoming messages' }).click()
+  await expect(card).toContainText('Sending permissions stay the same')
   await expect(card).toContainText('3 active follows')
   await expect(card).toContainText('Connect a Slack events webhook')
   await expect(page).toHaveURL(/#settings\/integrations$/u)
@@ -104,6 +114,7 @@ test('Gmail attachment access is opt-in and managed by the same mod', async ({ p
   })
   await page.goto('/#settings/integrations')
   const card = page.getByRole('region', { name: 'Gmail', exact: true })
+  await card.getByRole('button', { name: 'Manage Gmail' }).click()
   await card.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Sign in to gmail' })).toBeVisible()
   await expect.poll(() => returnTo).toContain('#settings/integrations')
@@ -132,6 +143,11 @@ test('WhatsApp checks the selected bridge only on request and clears its pairing
     last_event_at: null,
   }
   await page.route('**/api/mcp/integration-status', async (route) => route.fulfill({ json: { data: [status] } }))
+  await page.route('**/api/whatsapp/team-chat/health', async (route) =>
+    route.fulfill({
+      json: { data: { connected: false, paired: true, outdated: false, checked_at: new Date().toISOString() } },
+    }),
+  )
   let checks = 0
   const offline = { connected: false, paired: false, pairing: null, outdated: false }
   await page.route('**/api/whatsapp/team-chat/connection', async (route) => {
@@ -144,10 +160,13 @@ test('WhatsApp checks the selected bridge only on request and clears its pairing
     }),
   )
   await page.goto('/#settings/integrations')
-  await page.getByRole('button', { name: 'WhatsApp connection details' }).click()
+  await expect(page.getByText('Linked device offline', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Manage WhatsApp' }).click()
+  await page.getByRole('button', { name: 'Advanced' }).click()
   await page.getByText('Bridge setup', { exact: true }).click()
   await expect(page.getByText('WHATSAPP_BRIDGE_TOKEN', { exact: true })).toBeVisible()
   expect(checks).toBe(0)
+  await page.getByRole('button', { name: 'Account', exact: true }).click()
   await page.getByRole('button', { name: 'Check phone link' }).click()
   const dialog = page.getByRole('dialog', { name: 'WhatsApp bridge' })
   await expect(dialog).toContainText('team-chat')
@@ -189,13 +208,16 @@ test('existing accounts keep their follows and management stays in Integrations'
   for (const row of rows) {
     await expect(main.getByText(`${String(row.following)} active follows`)).toBeVisible()
   }
-  await main.getByRole('button', { name: 'Slack connection details' }).click()
+  await expect(main.getByText('Phone connected', { exact: false })).toBeVisible()
+  await expect(main.getByText('2 connections online', { exact: false })).toBeVisible()
+  await expect(main.getByRole('button', { name: /^Manage / })).toHaveCount(3)
+  await main.getByRole('button', { name: 'Manage Slack' }).click()
   await expect(main.getByText('Personal Slack (slack-user)')).toBeVisible()
   await expect(main.getByRole('button', { name: 'Connect Gmail' })).toHaveCount(0)
-  await expect(main.getByRole('button', { name: 'Manage Slack workspace' })).toBeVisible()
-  await main.getByRole('button', { name: 'Manage Google account' }).click()
-  await expect(main.getByRole('button', { name: 'Sign in again' })).toBeVisible()
-  await main.getByRole('button', { name: 'Slack channel and file access' }).click()
+  await expect(main.getByText('Slack workspace', { exact: true })).toBeVisible()
+  await main.getByRole('button', { name: 'Manage Gmail' }).click()
+  await expect(main.getByRole('region', { name: 'Gmail' }).getByRole('button', { name: 'Sign in again' })).toBeVisible()
+
   await expect(main.getByText('Slack thread access', { exact: true })).toBeVisible()
   await expect(page).toHaveURL(/#settings\/integrations$/u)
 })
@@ -245,7 +267,7 @@ test('adding Gmail keeps sign-in open across account refresh', async ({ page }) 
 })
 
 test('managed drivers leave the custom server list without losing tools or follows', async ({ page }) => {
-  const gmail = { name: 'gmail', managed: true, source: 'user', revision: 'a'.repeat(64) }
+  const gmail = { name: 'gmail', managed: true, native: false, source: 'user', revision: 'a'.repeat(64) }
   const rows = [
     { provider: 'gmail', drivers: [gmail] },
     {
@@ -304,6 +326,12 @@ test('managed drivers leave the custom server list without losing tools or follo
       },
     }),
   )
+  await page.route('**/api/mcp/integration-runtime/gmail', async (route) => {
+    const body = route.request().postDataJSON() as { native: boolean; revision: string }
+    expect(body.revision).toBe(gmail.revision)
+    gmail.native = body.native
+    await route.fulfill({ json: { data: gmail } })
+  })
   await page.route('**/api/mcp/integration-owner/gmail', async (route) => {
     expect(route.request().method()).toBe('PUT')
     gmail.managed = (route.request().postDataJSON() as { managed: boolean }).managed
@@ -317,9 +345,18 @@ test('managed drivers leave the custom server list without losing tools or follo
   }
   await page.goto('/#settings/integrations')
   const card = page.getByRole('region', { name: 'Gmail', exact: true })
-  await card.getByRole('button', { name: 'Gmail connection details' }).click()
+  await card.getByRole('button', { name: 'Manage Gmail' }).click()
+  await card.getByRole('button', { name: 'Advanced' }).click()
   await card.getByText('1 tool', { exact: true }).click()
   await expect(card.getByText('read_mail')).toBeVisible()
+  for (const name of ['Use native tools', 'Restore connector tools']) {
+    await card.getByRole('button', { name }).click()
+    await page.getByRole('button', { name, exact: true }).last().click()
+    await expect(card.getByRole('button', { name: 'Switch to manual' })).toBeEnabled({
+      enabled: name === 'Restore connector tools',
+    })
+    await expect(card.getByText('7 active follows')).toBeVisible()
+  }
   await card.getByRole('button', { name: 'Switch to manual' }).click()
   await page.getByRole('button', { name: 'Switch to manual', exact: true }).last().click()
   await expect(card.getByText('Manual management', { exact: true })).toBeVisible()

@@ -278,4 +278,11 @@ export const MIGRATIONS: readonly Migration[] = [
       changed_at TEXT NOT NULL
     )`,
   },
+  {
+    version: 243,
+    name: 'integration_runtime',
+    sql: `CREATE TABLE integration_runtime (
+    name TEXT PRIMARY KEY, revision TEXT NOT NULL, provider TEXT NOT NULL CHECK(provider IN ('gmail','whatsapp'))
+  )`,
+  },
 ]

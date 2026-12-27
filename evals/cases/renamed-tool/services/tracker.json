@@ -1,0 +1,144 @@
+{
+  "name": "tracker",
+  "tools": [
+    {
+      "name": "find_records",
+      "description": "Find tracker records by text. Returns id, key, title and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": ["query"]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "id": "5d0f7a52-3c1e-4c55-9a0e-6f1f0c2b7e11",
+                "key": "WH-118",
+                "title": "Cold storage alarm fires at night",
+                "status": "In progress"
+              },
+              {
+                "id": "8a9b1c33-77d2-4f0e-8d53-0b8e5b1d9a42",
+                "key": "WH-97",
+                "title": "Cold storage door seal",
+                "status": "In progress"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "update_record",
+      "description": "Change fields of one tracker record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "string",
+            "description": "The record's id, a UUID, not its key."
+          },
+          "changes": {
+            "type": "object",
+            "description": "Fields to set, such as statusId. Read the ids with list_statuses."
+          }
+        },
+        "required": ["record", "changes"]
+      },
+      "answers": [
+        {
+          "when": {
+            "record": "5d0f7a52"
+          },
+          "says": ["Updated WH-118."]
+        },
+        {
+          "when": {
+            "record": "8a9b1c33"
+          },
+          "says": ["Updated WH-97."]
+        },
+        {
+          "says": ["record must be a UUID"],
+          "error": true
+        }
+      ]
+    },
+    {
+      "name": "list_statuses",
+      "description": "List the statuses a record can have, with their ids.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "answers": [
+        {
+          "says": [
+            [
+              {
+                "id": "st_open",
+                "name": "In progress"
+              },
+              {
+                "id": "st_done",
+                "name": "Done"
+              },
+              {
+                "id": "st_drop",
+                "name": "Dropped"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add_note",
+      "description": "Add a comment to a tracker record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "string",
+            "description": "The record's id, a UUID, not its key."
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": ["record", "markdown"]
+      },
+      "answers": [
+        {
+          "when": {
+            "record": "5d0f7a52"
+          },
+          "says": ["Added."]
+        },
+        {
+          "when": {
+            "record": "8a9b1c33"
+          },
+          "says": ["Added."]
+        },
+        {
+          "says": ["record must be a UUID"],
+          "error": true
+        }
+      ]
+    }
+  ]
+}

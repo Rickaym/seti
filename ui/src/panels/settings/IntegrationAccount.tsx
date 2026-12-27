@@ -2,7 +2,6 @@ import type { McpServer } from '@seti/shared'
 import { useState } from 'react'
 import { apiPatch, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { useNow } from '@/hooks/useNow'
 import { usePolled } from '@/hooks/usePolled'
 import { relativeTime } from '@/lib/time'
@@ -128,28 +127,10 @@ function AccountActions({ server }: { server: McpServer }) {
   )
 }
 
-function healthy(server: McpServer) {
-  return server.status === 'connected' && server.sign_in !== 'required' && server.client_secret_missing !== true
-}
-
-export function IntegrationAccount({
-  provider,
-  name,
-  location = 'all',
-}: AccountProps & { location?: 'all' | 'main' | 'details' }) {
+export function IntegrationAccount({ provider, name }: AccountProps) {
   const { data, error } = usePolled(accounts)
   const now = useNow(true, 15_000)
   const server = data?.servers.find((s) => s.name === name)
-  const secondary =
-    error === null &&
-    server !== undefined &&
-    matchesAccount(server, provider) &&
-    server.recognised_as === 'slack-client' &&
-    healthy(server) &&
-    server.tools.length > 0
-  if (location !== 'all' && secondary !== (location === 'details')) {
-    return null
-  }
   if (error !== null) {
     return (
       <p role="alert" className="wrap-anywhere">
@@ -176,8 +157,7 @@ export function IntegrationAccount({
       </div>
     )
   }
-  const connected = healthy(server)
-  return <AccountRow key={name} server={server} connected={connected} checked={relativeTime(data.probed_at, now)} />
+  return <AccountRow key={name} server={server} checked={relativeTime(data.probed_at, now)} />
 }
 
 function accountName(server: McpServer) {
@@ -190,10 +170,10 @@ function accountName(server: McpServer) {
   return server.name === 'gmail' ? 'Google account' : server.name
 }
 
-function AccountRow({ server, connected, checked }: { server: McpServer; connected: boolean; checked: string }) {
+function AccountRow({ server, checked }: { server: McpServer; checked: string }) {
   const title = accountName(server)
   return (
-    <Collapsible className="space-y-2 py-1 wrap-anywhere">
+    <div className="space-y-2 py-1 wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
           <div className="font-medium">{title}</div>
@@ -201,26 +181,9 @@ function AccountRow({ server, connected, checked }: { server: McpServer; connect
             {accountStatus(server)} &middot; Checked {checked}
           </div>
         </div>
-        {connected ? (
-          <CollapsibleTrigger asChild>
-            <Button size="sm" variant="outline" aria-label={`Manage ${title}`}>
-              Manage
-            </Button>
-          </CollapsibleTrigger>
-        ) : (
-          <AccountActions server={server} />
-        )}
+        <AccountActions server={server} />
       </div>
-      {connected ? (
-        <CollapsibleContent className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <AccountActions server={server} />
-          </div>
-          <AccountDetails server={server} />
-        </CollapsibleContent>
-      ) : (
-        <AccountDetails server={server} />
-      )}
-    </Collapsible>
+      <AccountDetails server={server} />
+    </div>
   )
 }

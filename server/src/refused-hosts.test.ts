@@ -5,8 +5,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
 import { allowRefusedHost } from './change-requests.js'
+import { systemAppend } from './context-plan.js'
 import { messages, tasks } from './db.js'
 import { MAX_REFUSED_HOSTS, refusalReporter } from './egress-refusals.js'
+import { agentReach } from './reach.js'
 import { noteRefusedHost } from './refused-hosts.js'
 import { appendMessage } from './session-ingest.js'
 import { auditEvents } from './store/audit.js'
@@ -75,6 +77,21 @@ describe('hosts the sandbox refused', () => {
       refused(`h${String(i)}.example.com`)
     }
     expect(reports).toHaveLength(MAX_REFUSED_HOSTS)
+  })
+
+  it('leaves the prompt as it was, without a walk of the transcript for them', async () => {
+    const task = await newTask()
+    const before = await systemAppend(task.id)
+    await noteRefusedHost(task.id, { host: 'index.crates.io', port: 443, count: 1 }, appendMessage)
+    const list = vi.spyOn(refusedHostLines, 'list')
+    try {
+      expect(await systemAppend(task.id)).toBe(before)
+      expect(list).not.toHaveBeenCalled()
+      expect((await agentReach(task)).items.map((item) => item.name)).toContain('index.crates.io')
+      expect(list).toHaveBeenCalledOnce()
+    } finally {
+      list.mockRestore()
+    }
   })
 
   it('writes one quiet line per host, audited once, and counts later refusals on it', async () => {

@@ -94,8 +94,8 @@ export const recipientLabel = (message: Pick<TeamMessage, 'to_kind' | 'to_handle
 }
 
 /**
- * What a message did for one task: joined its running turn right away or at the next step,
- * started a turn, waited for the task's next turn, or was not handed over.
+ * What a message does for one task: joins its running turn right away or at the next step,
+ * starts a turn, waits for the task's next turn, or is not handed over.
  */
 export type TeamDeliveryMode = 'now' | 'next' | 'start' | 'held' | 'skipped'
 
@@ -103,12 +103,13 @@ export interface TeamDelivery {
   task_id: string
   handle: string
   mode: TeamDeliveryMode
-  /** Why a message waits or was not handed over: deafened, loop, burst, idle or busy. */
+  /** Why a message waits or was not handed over: deafened, loop, burst, idle, busy or restart. */
   reason: string | null
 }
 
 export interface TeamPosted {
   message: TeamMessage
+  /** What the message is set to do for each task it reaches; Seti hands it over after answering. */
   deliveries: TeamDelivery[]
   /** Handles in the text that name no task. */
   unknown: string[]

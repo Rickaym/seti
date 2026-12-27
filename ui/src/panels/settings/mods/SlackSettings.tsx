@@ -78,6 +78,7 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
     const value = detail.settings.find((s) => s.key === key)?.value
     return typeof value === 'string' ? value : ''
   }
+  const history = detail.settings.some((s) => s.key === 'history' && s.value === true)
   const files = detail.settings.find((s) => s.key === 'files')?.value === true
   const connection = setting('connection')
   const grants = setting('grants')
@@ -99,7 +100,7 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
           description={
             <>
               Add a dedicated Slack token or select an existing key. Switching connections clears the channel grants
-              below and turns off downloads.
+              below and turns off channel history and downloads.
             </>
           }
         >
@@ -115,7 +116,7 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
             ]}
             onChange={(value) => {
               if (value !== connection) {
-                update({ connection: value, grants: '', files: false })
+                update({ connection: value, grants: '', files: false, history: false })
               }
             }}
           />
@@ -123,7 +124,7 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
             onCreated={(row) => {
               setAccounts((rows) => [...rows, row])
               if (connection === '') {
-                update({ connection: row.id, grants: '', files: false })
+                update({ connection: row.id, grants: '', files: false, history: false })
               }
             }}
           />
@@ -161,7 +162,7 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
         <SettingRow
           label="Grant read access"
           stack
-          description="Choose an agent with Seti control. It can read any thread in this conversation."
+          description="Choose an agent with Seti control. It can read any thread in this conversation and find its matching follows."
         >
           <div className="flex flex-wrap gap-2">
             <OptionSelect
@@ -206,6 +207,19 @@ export function SlackSettings({ detail, save }: { detail: ModDetail; save: Save 
               {grants.includes(pair) ? 'Already granted' : 'Conversation'} - {channel}
             </p>
           )}
+        </SettingRow>
+        <SettingRow
+          label="Channel history"
+          description="Let each granted agent browse messages in its conversations, 15 at a time. Existing follows and reply delivery stay unchanged."
+        >
+          <SettingSwitch
+            label="Slack channel history"
+            checked={history}
+            hint={history ? 'Block history' : 'Allow history'}
+            onCheckedChange={(on) => {
+              update({ history: on })
+            }}
+          />
         </SettingRow>
         <SettingRow
           label="File downloads"

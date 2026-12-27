@@ -53,7 +53,7 @@ describe('the house rules', () => {
     }
   })
 
-  it('name each enforced rule with its limit, and stay inside the size budget', () => {
+  it('name each rule with its limit, and stay inside the size budget', () => {
     const text = houseRulesContext()
     expect(text).toContain('Never wait with a foreground sleep or a polling loop')
     expect(text).toContain(
@@ -62,12 +62,13 @@ describe('the house rules', () => {
     expect(text).toContain('Stop a process by its exact PID, never with pkill or killall')
     expect(text).toContain('Give rm -r a literal path inside your own directories')
     expect(text).toContain('the shell tool is Bash, and a call to bash fails')
+    expect(text).toContain('Before you send a message drafted in an earlier turn, reread the conversation')
     expect(text).toContain('Put these rules in the brief of every subagent you start')
-    expect(text.split('\n')).toHaveLength(6)
+    expect(text.split('\n')).toHaveLength(7)
     expect(text.length).toBeLessThan(BUDGET)
   })
 
-  it('cover only what the shell guard refuses, with or without the sandbox', () => {
+  it('name a command only where the shell guard refuses it, with or without the sandbox', () => {
     for (const sandboxed of [true, false]) {
       expect(guardCommand('pkill -f vite', scope(sandboxed))).toContain('kill a PID you started')
       expect(guardCommand('killall node', scope(sandboxed))).toContain('kill a PID you started')
