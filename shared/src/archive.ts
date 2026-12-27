@@ -48,7 +48,7 @@ export interface AutoArchiveSettings {
   days: number
   /** Archived agents are deleted this many days after archiving; null keeps them. */
   delete_after_days: number | null
-  /** Agents a restart cut off get one message at startup to go on, instead of waiting on the user. */
+  /** Agents a restart cut off or whose work it stopped get one message, not a wait on the user. */
   resume_after_restart: boolean
   /** An agent that repeats a call with the same result each time waits for the user to allow it. */
   repeat_guard: boolean

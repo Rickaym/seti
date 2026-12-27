@@ -7,7 +7,9 @@ import { readJson } from './lib/read-json.mjs'
 
 // Typed linting keeps every project it opens until exit, so each tsconfig gets its own process.
 const ESLINT = 'node_modules/eslint/bin/eslint.js'
-const HEAP_MB = 4096
+const HEAP_MB = 6144
+// What most projects stay under; only the server needs more.
+const JOB_MB = 5120
 const MAX_JOBS = 4
 const CACHE_DIR = 'node_modules/.cache/seti-lint'
 const BASE = 'origin/main'
@@ -49,7 +51,7 @@ function changedFiles() {
 
 /** @returns {number} */
 function jobCount() {
-  const byMemory = Math.floor(totalmem() / ((HEAP_MB + 1024) * 1024 * 1024))
+  const byMemory = Math.floor(totalmem() / (JOB_MB * 1024 * 1024))
   return Math.max(1, Math.min(MAX_JOBS, availableParallelism(), byMemory))
 }
 

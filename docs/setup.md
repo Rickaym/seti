@@ -1660,7 +1660,9 @@ are snapshots. New work can start between the check and the restart.
 
 With **Resume after restart** enabled, eligible interrupted turns stay queued
 until dispatch, even if another restart interrupts startup. Background commands
-and subagents lost during a node restart still need to be started again.
+and subagents do not survive a restart of the process that runs the sessions. An
+idle agent that had some gets one message that names them, so it can start again
+what it still needs. An agent that waits on you reads it with your answer.
 
 On a release install, `seti upgrade`:
 

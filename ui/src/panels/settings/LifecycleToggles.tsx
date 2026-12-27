@@ -61,7 +61,7 @@ const RESTART: FlagCopy = {
   title: 'Restarts',
   row: 'Resume after restart',
   label: 'Resume',
-  on: 'Agents a restart cut off get one message to check their work and go on, unless they were waiting on you',
+  on: 'Agents a restart cut off, or whose background work it stopped, get one message to go on, unless they were waiting on you',
   off: 'Agents a restart cut off wait for you to retry or reply',
 }
 

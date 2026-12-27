@@ -1,13 +1,17 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ModInstallPreview } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { tasks } from '../db.js'
 import { messagingService } from '../mcp-identity.js'
 import { setMark } from '../mcp-marks.js'
 import { modMessagingAdapters } from '../messaging/mod-adapters.js'
+import { canUseToolFor } from '../permission-requests.js'
 import { plainCall } from '../request-plain-call.js'
 import { summarize } from '../request-text.js'
 import { modLogs } from '../store/mod-logic.js'
+import { permissionRequests } from '../store/permissions.js'
 import { data, install, preview } from '../test-mod-packages.js'
 import { modHost } from './bundled.js'
 
@@ -91,6 +95,42 @@ describe("a third-party mod's messaging adapter", () => {
     expect(plain).toMatchObject({ sends: true, quick: false, edit: null })
     expect(JSON.stringify(plain)).not.toContain('everyone@example.com')
     expect(await summarize(SEND, { room: 'room-9', text: 'Lunch is here.' })).toBe('Lunch is here.')
+  })
+
+  it('words a request again when the reading comes after its wait and before the request is stored', async () => {
+    const service = modMessagingAdapters.list().find((entry) => entry.mod === 'relay-adapter')
+    if (service === undefined) {
+      throw new Error('the relay adapter does not run')
+    }
+    let answer: ((reading: unknown) => void) | undefined
+    const read = vi.spyOn(service, 'read').mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    const task = `late-reading-${randomUUID().slice(0, 8)}`
+    await tasks.insert({ id: task, title: task, repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
+    const open = vi.spyOn(permissionRequests, 'open').mockImplementationOnce(async (row) => {
+      answer?.({ recipient: 'room-2', message: 'Release 92 is live.' })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return permissionRequests.open(row)
+    })
+    const turn = new AbortController()
+    const input = { room: 'room-2', text: 'Release 92 is live.' }
+    const asked = canUseToolFor(task, turn.signal)(SEND, input, {
+      signal: turn.signal,
+      toolUseID: 'toolu_late',
+      requestId: 'req_late',
+      suggestions: [],
+    })
+    const headline = async () =>
+      (await permissionRequests.allPending()).find((one) => one.task_id === task)?.plain?.actions[0]?.text
+    await expect.poll(headline, { timeout: 5000 }).toContain('to room-2')
+    turn.abort()
+    await asked
+    open.mockRestore()
+    read.mockRestore()
   })
 
   it("refuses adapters over Slack's hosts and a server the user marked, says why in its log, and runs on", async () => {
