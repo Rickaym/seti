@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
@@ -71,6 +71,36 @@ export async function watchLineFrames(page: Page): Promise<void> {
       state.most = Math.max(state.most, document.querySelectorAll('[data-line-typing]').length)
     }).observe(document, { subtree: true, childList: true, characterData: true })
   })
+}
+
+const STEP_MS = 10
+const NEXT_POLL_MS = 5000
+
+/**
+ * Asks for the list's next poll with the page's clock stopped, then moves the clock a step at a
+ * time until no line retypes, so every step is drawn however slowly the machine paints.
+ */
+export async function stepRetyping(page: Page, lines: number): Promise<void> {
+  let answer = () => undefined
+  const polled = new Promise<undefined>((resolve) => {
+    answer = () => {
+      resolve(undefined)
+    }
+  })
+  const list = (url: URL) => url.pathname === '/api/tasks'
+  await page.route(list, async (route) => {
+    await polled
+    await route.continue()
+  })
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.clock.runFor(NEXT_POLL_MS)
+  answer()
+  await expect(page.locator('[data-line-typing]')).toHaveCount(lines)
+  while ((await lineAnimations(page)) > 0) {
+    await page.clock.runFor(STEP_MS)
+  }
+  await page.unroute(list)
+  await page.clock.resume()
 }
 
 /** The frames recorded since the last call, which clears them. */

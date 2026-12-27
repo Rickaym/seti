@@ -78,6 +78,11 @@ export async function sendDraftAsUser(taskId: string, text: string): Promise<str
   return error
 }
 
+/** Shows a new agent's first message in its transcript until the server's row of it arrives. */
+export function showFirstMessage(taskId: string, clientId: string, text: string): void {
+  pendingStore(taskId).show(clientId, text)
+}
+
 /** Sends a message from the Share page as the user's own, through the reply box's queue. */
 export function sendShared(taskId: string, send: Omit<NewSend, 'interrupt' | 'via'>): void {
   pendingStore(taskId).add({ ...send, interrupt: false, via: 'share' })

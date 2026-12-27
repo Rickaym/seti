@@ -152,6 +152,8 @@ export type TaskRequest = CreateTaskRequest & {
   attachments?: AttachmentRef[]
   /** The agent that starts it, when an agent does. */
   delegated_by?: string
+  /** The page's id for the first message, which its stored row carries. */
+  client_id?: string
 }
 
 export const updateTaskInput = z

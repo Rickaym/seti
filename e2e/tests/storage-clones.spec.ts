@@ -3,6 +3,8 @@ import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { seedAgentClone, seedStorageAgent, storageRow } from './support/storage.js'
 
+test.use({ ownSeti: 'storage-clones' })
+
 test('a clone the agent made is listed with it, not as an orphan, and its Clean empties it', async ({ page }) => {
   const title = unique('Clone owner')
   const { id } = await seedStorageAgent(title)

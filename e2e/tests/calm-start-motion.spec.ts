@@ -3,6 +3,7 @@ import {
   agentIdOf,
   expectContinuous,
   heldPrompt,
+  holdMessages,
   removeAgent,
   sampleFrames,
   slowStart,
@@ -49,6 +50,23 @@ test('a first prompt turns the start page into the agent chat without a blank or
     moves.some((keyframes) => keyframes.includes('translate')),
     'the box slides',
   ).toBe(true)
+  await removeAgent(page, request)
+})
+
+test('the first message stays in view when the session is slow to start', async ({ page, request }) => {
+  const prompt = heldPrompt('Slow session')
+  const sampled = await typeFirst(page, prompt)
+  const release = await holdMessages(page)
+  await field(page).press('Enter')
+
+  await expect(startPage(page)).toHaveCount(0, { timeout: 15_000 })
+  await expect(main(page).locator('[data-pending-send]')).toHaveText(prompt)
+  await release()
+  await expect(main(page).locator('[data-own-message]')).toHaveText(prompt)
+  await expect(main(page).locator('[data-pending-send]')).toHaveCount(0)
+
+  const { frames } = await sampled()
+  expectContinuous(frames, `Planned: ${prompt}`)
   await removeAgent(page, request)
 })
 

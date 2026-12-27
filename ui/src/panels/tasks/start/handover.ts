@@ -2,7 +2,7 @@ import type { WirePage } from '@seti/shared'
 import { apiGet } from '@/api'
 import { refreshTasks } from '@/hooks/useTasks'
 import { fadeIn } from '@/lib/motion'
-import { cacheTranscript } from '@/lib/transcript-cache'
+import { cachedTranscript, cacheTranscript } from '@/lib/transcript-cache'
 import { asEvents } from '@/lib/wire'
 
 /** How often the page asks for the new agent's first message while the server writes it. */
@@ -22,6 +22,13 @@ export async function warmTranscript(taskId: string, until: number, live: () => 
     await new Promise((resolve) => setTimeout(resolve, FIRST_ROW_POLL_MS))
   }
   return false
+}
+
+/** Opens a transcript that never loaded as empty, so its view shows the first message, not a wait. */
+export function openTranscript(taskId: string): void {
+  if (cachedTranscript(taskId) === undefined) {
+    cacheTranscript(taskId, { messages: [], hasOlder: false }, null)
+  }
 }
 
 /**
