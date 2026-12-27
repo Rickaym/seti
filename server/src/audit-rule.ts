@@ -65,10 +65,7 @@ const asks = (reason: string): AuditWord => ({ runs: false, reason })
 const HOLDS = new Set(['deny', 'review'])
 
 /** Whether Claude Code gives a reason of its own and no rule, as for a safety check. */
-function ownReason({ decisionReason, input }: HandedCall): boolean {
-  const given = decisionReason?.trim() ?? ''
-  return given !== '' && given !== input.description
-}
+const ownReason = ({ decisionReason }: HandedCall): boolean => (decisionReason?.trim() ?? '') !== ''
 
 /** Whether a rule other than an Audit rule, or Claude Code's own reason, is why it asks. */
 function askedElsewhere(handed: HandedCall, audits: readonly string[], decision: Decision): boolean {

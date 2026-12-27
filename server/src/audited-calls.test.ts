@@ -197,16 +197,20 @@ describe('a call an Audit rule names', () => {
 
   it("asks for Claude Code's own reason, which names no rule", async () => {
     await addPermissionRule(claude, { behavior: 'audit', rule: RULE })
-    const ask = async (decisionReason: string) => {
-      const options = { toolUseID: `toolu_${decisionReason}`, requestId: 'req_1', decisionReason }
-      const input = { command: 'deploy web', description: 'Ship it' }
+    const reason = 'This command changes a file that runs code'
+    const ask = async (description: string, decisionReason?: string) => {
+      const options = { toolUseID: `toolu_${description}`, requestId: 'req_1', decisionReason }
+      const input = { command: 'deploy web', description }
       return turnAnswers['permission.ask'](claude.id, { tool: 'Bash', input, options, cwd, plans: false }, signal)
     }
-    const held = ask('This command changes a file that runs code')
-    expect((await asked(claude)).reason).toBe('This command changes a file that runs code')
+    const held = ask('Ship it', reason)
+    expect((await asked(claude)).reason).toBe(reason)
     await held
-    expect(await records()).toEqual([])
-    await ask('Ship it')
+    const repeated = ask(reason, reason)
+    await asked(claude)
+    await repeated
+    expect(await records(), "the agent's description cannot hide the reason").toEqual([])
+    await ask('Ship it now')
     expect(await records()).toHaveLength(1)
   })
 
