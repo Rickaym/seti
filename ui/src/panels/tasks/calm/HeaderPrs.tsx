@@ -2,6 +2,7 @@ import type { TaskListEntry } from '@seti/shared'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type ComponentProps } from 'react'
 import { Hint } from '@/components/Hint'
+import { useLingering } from '@/components/motion/use-lingering'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { refreshTasks } from '@/hooks/useTasks'
@@ -189,6 +190,7 @@ export function HeaderPrs({ task }: { task: TaskListEntry }) {
 export function PhonePrLine({ task }: { task: TaskListEntry }) {
   const { prs } = useOrderedPrs(task)
   const [open, setOpen] = useState(false)
+  const shown = useLingering(open)
   const [first] = prs
   if (first === undefined) {
     return null
@@ -208,9 +210,10 @@ export function PhonePrLine({ task }: { task: TaskListEntry }) {
         />
         {more > 0 && <span className="shrink-0 text-meta text-muted-foreground tabular-nums">+{more}</span>}
       </span>
-      {open && (
+      {shown && (
         <LinkedPrs
           task={task}
+          open={open}
           onClose={() => {
             setOpen(false)
           }}
