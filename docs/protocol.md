@@ -1928,7 +1928,9 @@ interrupted only for that.
   agent retrying will not help and to ask with `request_change` (`allow_host`, with the port when
   it is not 443) or tell the user, and a reason phrase that names the host, since some clients
   show the agent only the status line; the body and the phrase name `host:port` when the port is
-  not 443. Each refusal is reported with its running count (the first at once, then at most every
+  not 443. Claude Code's `WebFetch`, refused before it sends anything, MUST get the same advice,
+  and be told that whoever lacks `request_change`, as a subagent may, reports the host to its
+  caller. Each refusal is reported with its running count (the first at once, then at most every
   few seconds) as a service log line that names the agent, the host and the port and nothing else.
   The first refusal of each host and port for an agent MUST add one quiet transcript line naming
   them, audited once; later refusals raise the count that line shows and add nothing else, in a
