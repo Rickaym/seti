@@ -138,6 +138,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_TERMINAL_SHELL: '/bin/bash',
     SETI_PROOF_FILE: proofFile(SUITE_ROOT, 'every', EVERY_MODEL),
     NODE_ENV: 'test',
+    NODE_COMPILE_CACHE: path.join(SUITE_ROOT, 'compile-cache'),
     SETI_DEV_CREDENTIALS_DIR: paths.credentials,
     AWS_EC2_METADATA_DISABLED: 'true',
     SETI_DOCKER_SOCKET: 'off',

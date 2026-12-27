@@ -4,10 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
+import { createFromTemplate } from '../../../server/src/test-db.js'
 import { markerEnv } from '../../../server/src/test-leaks.js'
 import { SOURCE_HISTORY, SOURCE_RELEASE, UPSTREAM_HISTORY } from './changelog.js'
 import { dropDatabases } from './db.js'
-import { DEMO_DATABASE_URL, LOCAL_TOKENS, paths, PLUGIN, serverEnv, SPLIT_NODE } from './env.js'
+import { DATABASE_URL, DEMO_DATABASE_URL, LOCAL_TOKENS, paths, PLUGIN, serverEnv, SPLIT_NODE } from './env.js'
 import { seedSessions } from './sessions.js'
 
 const SERVER_DIR = path.join(import.meta.dirname, '../../../server')
@@ -258,6 +259,7 @@ export async function startWorkerServer(extraEnv: NodeJS.ProcessEnv = {}): Promi
   seedSessions()
   seedPlugin()
   seedCredentials()
+  await createFromTemplate(DATABASE_URL)
   return launch(['--import', 'tsx', 'src/index.ts'], withoutEngine({ ...serverEnv(), ...extraEnv }), 'worker')
 }
 

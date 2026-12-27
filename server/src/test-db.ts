@@ -66,6 +66,11 @@ export async function prepareTestDatabases(): Promise<void> {
   }
 }
 
+/** Creates the database a URL names from the prepared template, already migrated. */
+export async function createFromTemplate(url: string): Promise<void> {
+  await ensureDatabase(url, TEMPLATE)
+}
+
 let count = 0
 
 /** A fresh database cloned from the template, named after this process so cleanup can find it. */
@@ -73,6 +78,6 @@ export async function cloneTestDatabase(): Promise<string> {
   count += 1
   const name = `${PREFIX}run_${String(process.pid)}_${String(count)}_${String(Date.now())}`
   const url = withDatabase(TEST_SERVER_URL, name)
-  await ensureDatabase(url, TEMPLATE)
+  await createFromTemplate(url)
   return url
 }

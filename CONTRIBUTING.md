@@ -18,8 +18,9 @@ you need:
 
 - Node 24 and pnpm through corepack (`corepack enable pnpm`).
 - PostgreSQL 16, with a role for your user that can create databases
-  (`sudo -u postgres createuser --createdb "$USER"`). Tests clone a template database per test file
-  and drop it afterwards; set `SETI_TEST_DATABASE_URL` to use another server.
+  (`sudo -u postgres createuser --createdb "$USER"`). Each unit test file and each browser worker
+  clones a migrated template database and drops it afterwards; set `SETI_TEST_DATABASE_URL` to use
+  another server.
 - Redis for the cache tests: `scripts/install.sh --with-redis` sets up Seti's own instance, or set
   `SETI_TEST_REDIS_URL` to one you run.
 - uv, which `pnpm check` uses for the EA's checks.
