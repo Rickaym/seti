@@ -83,11 +83,12 @@ function indexFor(taskId: string, places: PathPlaces): EvidenceIndex {
 async function queued<T>(taskId: string, work: () => Promise<T>): Promise<T> {
   const next = (scans.get(taskId) ?? Promise.resolve()).then(work, work)
   scans.set(taskId, next)
-  void next.finally(() => {
+  const forget = () => {
     if (scans.get(taskId) === next) {
       scans.delete(taskId)
     }
-  })
+  }
+  void next.then(forget, forget)
   return next
 }
 

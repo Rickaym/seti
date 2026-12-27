@@ -41,6 +41,8 @@ export const KIND_LABELS: Readonly<Record<DeskFieldKind, string>> = {
 /** A field as the editor holds it: a choice's options as typed, one per line. */
 export interface FieldDraft extends Omit<DeskField, 'options'> {
   options: string
+  /** Names the field's row while it is edited, as the id of a new field follows its label. */
+  key: string
 }
 
 export interface DeskDraft {
@@ -59,7 +61,11 @@ export const EMPTY_DRAFT: DeskDraft = {
 
 export const draftOf = (definition: DeskDefinition): DeskDraft => ({
   ...definition,
-  fields: definition.fields.map((field) => ({ ...field, options: (field.options ?? []).join('\n') })),
+  fields: definition.fields.map((field) => ({
+    ...field,
+    options: (field.options ?? []).join('\n'),
+    key: field.id,
+  })),
 })
 
 /** An id from a label, as stored ids look, made unique among `taken`. */
@@ -83,8 +89,15 @@ export function idFrom(label: string, taken: readonly string[]): string {
   return id
 }
 
-export const newField = (taken: readonly string[]): FieldDraft => ({
-  id: idFrom('field', taken),
+export const newField = (fields: readonly FieldDraft[]): FieldDraft => ({
+  key: idFrom(
+    'field',
+    fields.map((field) => field.key),
+  ),
+  id: idFrom(
+    'field',
+    fields.map((field) => field.id),
+  ),
   label: '',
   kind: 'short_text',
   required: true,

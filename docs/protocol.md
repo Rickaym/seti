@@ -2844,8 +2844,14 @@ text/plain`), the message quoted as written and the format then; the card offers
 - GRD-1: Shell guard, every agent, whatever the rules or bypass: recursive delete with a computed
   target or outside the agent's folders; delete through `xargs`; forced clean; output flags to
   paths outside its folders; kill by name or pattern; writes under credential folders. Nested
-  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. For a sandboxed Claude Code
-  agent, its folders here also include the private home and `/tmp` its sandbox mounts, below
+  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. A path held in a variable
+  counts as literal only when the same line set the variable once, for sure and before use, to one
+  literal word, with nothing between that could change it; the same path rules then apply.
+  `--output` with a format name of `aws`, `az`, `kubectl` or `df` is not a path. The kill,
+  credential and nested script checks skip a heredoc body only when `cat` or `tee` takes it, it
+  runs no substitution and nothing in the line could run the file. What Seti cannot show to be
+  harmless stays refused. For a sandboxed Claude Code agent, its folders here also include the
+  private home and `/tmp` its sandbox mounts, below
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
@@ -4322,7 +4328,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a message going outward offer to read or summarise it first, and then only "allow" or "approve" in
   so many words binds; a question is read as asked; a secret question and an access change are left
   to Seti and the EA
-  never takes a secret. Each request is said at most once per call, dropped when it was answered
+  never takes a secret. A call the EA cannot describe is said in general words, never counts as
+  stating its whole effect and never holds back another request.
+  Each request is said at most once per call, dropped when it was answered
   before the EA spoke, and the next follows only after the user's next turn. At most one
   unprompted announcement per spacing; "not now" or "later" holds them for the snooze unless the
   user asks what needs them. A line the user cut short counts as unsaid and records nothing.
@@ -4422,7 +4430,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   "Reconnecting", and "Listening" again once the EA's audio flows; the EA sends audio all call
   long, so this is a fault of the path and never of a quiet user. The page rebuilds a dropped path
   at most three times in a row; then the call stays on screen as "Cannot hear" with Reconnect, and
-  tries again by itself when the browser goes back online. A hang-up tells the EA before the page
+  tries again by itself when the browser goes back online. A hang-up while the call connects ends it
+  too: no offer follows it and the microphone closes. A hang-up tells the EA before the page
   closes the connection; a connection that closes without it is a drop, and the EA keeps the
   session for 120 s so that a rebuild continues the same conversation. When the EA ends a call
   (its idle end, or a rebuild it refuses with 410), the page says "The EA call ended" and why,
@@ -4588,7 +4597,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   switching back sends only the original model's command, after the turn.
 - RES-15: Archive packs the agent's folders and transcript; restore puts them back; delete removes
   them, without a shell, and only a real directory one level below an owned root that no other
-  agent uses.
+  agent uses. Archive MUST leave out only the agent's secrets and what a reinstall or a build
+  makes again: dependency and cache folders by name, and `dist`, `build`, `target` and `coverage`
+  folders only where git ignores them; never a plain file or a link of such a name, a folder git
+  tracks files in, a path in a repository's own data, or a folder in a repository git cannot
+  read. The originals MUST stay until the bundle is read back and holds every other path.
 - RES-32: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
   (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
   rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;

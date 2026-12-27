@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
 import { bracePaths } from './brace-paths.js'
 import { beneath } from './path-within.js'
+import { plainForm } from './plain-form.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
 import { named, simpleCommands, walkCommands } from './shell-commands.js'
@@ -30,7 +31,10 @@ const closedIn = (scope: GuardScope) => scope.sandboxed && scope.hostNetwork !==
 const KILL_BY_NAME = /(^|[\s;&|(`$'"])(pkill|killall)(\s|$)/
 const COMPUTED = /[$`]/
 const KILL_REFUSED =
-  'Agents do not kill processes by name, which can stop other agents and Seti; kill a PID you started.'
+  'Agents do not kill processes by name, which can stop other agents and Seti; kill a PID you started, ' +
+  'which $! holds right after. Write text that only mentions such a command with a file edit.'
+/** What to do instead when a path is refused. */
+const BY_PATH = 'Name it by literal path, without variables, inside your working directory or /tmp.'
 const GLOB = /[*?[]/
 const KILLERS = new Set(['pkill', 'killall', 'killall5'])
 const LOOKUPS = new Set(['pgrep', 'pidof'])
@@ -72,7 +76,7 @@ function onePathProblem(target: string, cwd: string | null, scope: GuardScope): 
 
 function removals(command: SimpleCommand, cwd: string | null, scope: GuardScope): string | null {
   if (command.xargs) {
-    return "xargs rm refused: Seti cannot see what it removes. Remove files inside the agent's directories by literal path."
+    return `xargs rm refused: Seti cannot see what it removes. ${BY_PATH}`
   }
   const args = command.words.slice(1)
   if (!args.filter((word) => word.startsWith('-')).some(isRecursive)) {
@@ -82,10 +86,16 @@ function removals(command: SimpleCommand, cwd: string | null, scope: GuardScope)
     .filter((word) => !word.startsWith('-'))
     .map((target) => pathProblem(target, cwd, scope))
     .find((found) => found !== null)
-  return problem === undefined
-    ? null
-    : `rm -r refused: ${problem}. Remove files inside the agent's directories by literal path.`
+  return problem === undefined ? null : `rm -r refused: ${problem}. ${BY_PATH}`
 }
+
+/** Programs whose `--output` names a format or fields, never a file, with the values it takes. */
+const OUTPUT_FORMATS = new Map([
+  ['aws', new Set(['json', 'text', 'table', 'yaml', 'yaml-stream'])],
+  ['az', new Set(['json', 'jsonc', 'none', 'table', 'tsv', 'yaml', 'yamlc'])],
+  ['kubectl', new Set(['json', 'name', 'wide', 'yaml'])],
+  ['df', new Set(['source', 'fstype', 'size', 'used', 'avail', 'pcent', 'target'])],
+])
 
 /** Where `--output` sends a file, which must stay in the agent's directories. */
 function outputs(words: readonly string[], cwd: string | null, scope: GuardScope): string | null {
@@ -95,8 +105,12 @@ function outputs(words: readonly string[], cwd: string | null, scope: GuardScope
     }
     return word === '--output' ? [words[index + 1] ?? ''] : []
   })
-  const problem = targets.map((target) => pathProblem(target, cwd, scope)).find((found) => found !== null)
-  return problem === undefined ? null : `--output refused: ${problem}.`
+  const formats = OUTPUT_FORMATS.get(words[0] ?? '')
+  const problem = targets
+    .filter((target) => formats?.has(target) !== true)
+    .map((target) => pathProblem(target, cwd, scope))
+    .find((found) => found !== null)
+  return problem === undefined ? null : `--output refused: ${problem}. ${BY_PATH}`
 }
 
 const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir', '-delete'])
@@ -106,7 +120,7 @@ const RG_RUNS = /^--pre(-glob)?(=|$)/
 function runsOthers(words: readonly string[], scope: GuardScope): string | null {
   const [name, ...args] = words
   if (name === 'git' && args.includes('clean') && args.some((arg) => /^-[a-zA-Z]*f/.test(arg))) {
-    return 'git clean -f refused: it deletes untracked and ignored files, which may be the only copy.'
+    return 'git clean -f refused: it deletes untracked and ignored files, which may be the only copy. Remove the files you made by path.'
   }
   if (closedIn(scope)) {
     return null
@@ -130,7 +144,7 @@ function rsyncDeletes(words: readonly string[], cwd: string | null, scope: Guard
   }
   const target = words.slice(1).findLast((word) => !word.startsWith('-')) ?? ''
   const problem = pathProblem(target, cwd, scope)
-  return problem === null ? null : `rsync --delete refused: ${problem}.`
+  return problem === null ? null : `rsync --delete refused: ${problem}. ${BY_PATH}`
 }
 
 /** `kill -1` signals every process the user runs, Seti and other agents included. */
@@ -266,7 +280,11 @@ function guardAt(command: string, scope: GuardScope, depth: number): string | nu
 }
 
 /** Why Seti refuses the command whatever the permission rules say, or null when it does not. */
-export const guardCommand = (command: string, scope: GuardScope): string | null => guardAt(command, scope, 0)
+export function guardCommand(command: string, scope: GuardScope): string | null {
+  const refused = guardAt(command, scope, 0)
+  const plain = refused === null ? command : plainForm(command)
+  return plain === command ? refused : guardAt(plain, scope, 0)
+}
 
 const commandOf = (input: unknown): string | null =>
   typeof input === 'object' && input !== null && 'command' in input && typeof input.command === 'string'
