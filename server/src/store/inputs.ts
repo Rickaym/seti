@@ -194,6 +194,12 @@ export const taskInputs = {
         WHERE ${waiting(taskId)} AND ${TEAM_MESSAGE(messageId)}
         RETURNING id`
     ).map((row) => row.id),
+  /** Whether an update of the task carries team message `messageId`, read or not. */
+  hasTeamMessage: async (taskId: string, messageId: number): Promise<boolean> =>
+    (
+      await sql`SELECT 1 FROM task_message
+        WHERE task_id = ${taskId} AND kind = 'input' AND ${TEAM_MESSAGE(messageId)} LIMIT 1`
+    ).length > 0,
   /** The team messages among `messageIds` whose updates still wait for the agent. */
   waitingTeamMessages: async (taskId: string, messageIds: readonly number[]): Promise<Set<number>> =>
     new Set(

@@ -13,7 +13,8 @@ import { auditEvents } from '../store/audit.js'
 import { revisions } from '../store/revisions.js'
 import { teamMembers, teamMessages, USER_READER } from '../store/team.js'
 import { updateMember } from '../team-member.js'
-import { ensureMember, postTeamMessage } from '../team.js'
+import { ensureMember } from '../team.js'
+import { postAndSettle } from '../test-team.js'
 import { waitIdle } from '../wait-idle.js'
 import { workspaceDir, WORKSPACE_ENV } from './dir.js'
 import { openWorkspace } from './engine.js'
@@ -120,7 +121,7 @@ describe('chat.md', () => {
     expect(posted).toMatchObject({ author_kind: 'task', author_task_id: ME, author_handle: 'retry' })
     await vi.waitFor(() => {
       expect(read('chat.md')).toContain(`### ${String(posted?.id)} @retry (you)`)
-      expect(read('chat.md')).toContain('> seti: @webhook started a turn; @ghost unknown')
+      expect(read('chat.md')).toContain('> seti: @webhook in a new turn; @ghost unknown')
     })
     await waitIdle(PEER)
     const input = (await messages.page(PEER, 50)).messages.find((row) => row.kind === 'input')
@@ -130,7 +131,7 @@ describe('chat.md', () => {
   })
 
   it('shows new messages from others as they arrive', async () => {
-    await postTeamMessage({ kind: 'user' }, 'Morning, team')
+    await postAndSettle({ kind: 'user' }, 'Morning, team')
     await vi.waitFor(() => {
       expect(read('chat.md')).toMatch(/### \d+ user, .*\nMorning, team\n$/)
     })
@@ -215,7 +216,7 @@ describe('chat.md', () => {
       }
       rename(from, to)
     })
-    await postTeamMessage({ kind: 'user' }, 'This refresh races an append')
+    await postAndSettle({ kind: 'user' }, 'This refresh races an append')
     await vi.waitFor(async () => {
       expect((await latestPost())?.text).toBe('landed mid-swap')
     })

@@ -11,9 +11,10 @@ import { auditEvents } from './store/audit.js'
 import { eaInbox } from './store/inbox.js'
 import { teamSearch } from './store/search.js'
 import { canRead, teamMessages, type TeamReader } from './store/team.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 import { renderChat } from './workspace/chat.js'
 import { chatView } from './workspace/render.js'
@@ -140,9 +141,9 @@ describe('direct messages', () => {
     expect(await teamInputs(RECIPIENT)).toContainEqual(
       expect.objectContaining({ kind: 'direct', subject: 'ea', body: secret.ea }),
     )
-    between = await postTeamMessage({ kind: 'task', taskId: SENDER }, `${secret.agents} @all`, { to: recipient })
+    between = await postAndSettle({ kind: 'task', taskId: SENDER }, `${secret.agents} @all`, { to: recipient })
     expect(between.deliveries.map((delivery) => delivery.task_id)).toEqual([RECIPIENT])
-    toEa = await postTeamMessage({ kind: 'task', taskId: SENDER }, 'Sender to EA: may I merge?', { to: 'ea' })
+    toEa = await postAndSettle({ kind: 'task', taskId: SENDER }, 'Sender to EA: may I merge?', { to: 'ea' })
     await waitIdle(RECIPIENT)
     expect(await teamInputs(BYSTANDER)).toEqual([])
     await auditEvents.settled()
@@ -198,7 +199,7 @@ describe('direct messages', () => {
     await refused('@all', 400)
     await refused('@user', 400)
     expect((await post('/team/messages', { text: 'hi', to: 'ea' })).status).toBe(400)
-    await expect(postTeamMessage({ kind: 'task', taskId: SENDER }, 'hi', { to: await handle(SENDER) })).rejects.toThrow(
+    await expect(postAndSettle({ kind: 'task', taskId: SENDER }, 'hi', { to: await handle(SENDER) })).rejects.toThrow(
       'not to yourself',
     )
   })
