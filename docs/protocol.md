@@ -2844,8 +2844,14 @@ text/plain`), the message quoted as written and the format then; the card offers
 - GRD-1: Shell guard, every agent, whatever the rules or bypass: recursive delete with a computed
   target or outside the agent's folders; delete through `xargs`; forced clean; output flags to
   paths outside its folders; kill by name or pattern; writes under credential folders. Nested
-  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. For a sandboxed Claude Code
-  agent, its folders here also include the private home and `/tmp` its sandbox mounts, below
+  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. A path held in a variable
+  counts as literal only when the same line set the variable once, for sure and before use, to one
+  literal word, with nothing between that could change it; the same path rules then apply.
+  `--output` with a format name of `aws`, `az`, `kubectl` or `df` is not a path. The kill,
+  credential and nested script checks skip a heredoc body only when `cat` or `tee` takes it, it
+  runs no substitution and nothing in the line could run the file. What Seti cannot show to be
+  harmless stays refused. For a sandboxed Claude Code agent, its folders here also include the
+  private home and `/tmp` its sandbox mounts, below
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
