@@ -4230,7 +4230,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   only with `ask_secret`. Every
   agent and, by the subagent start hook, every subagent gets the house rules: no foreground sleep
   or polling; stop processes by exact PID; recursive delete only on literal paths in own folders;
-  tool names are case sensitive.
+  tool names are case sensitive; reread the conversation before sending a message drafted in an
+  earlier turn, and tell the user instead of sending it when someone has answered or a fact has
+  changed.
 - LVL-15: Agents at `self` or `full` propose knowledge notes, at most `notes_waiting` each, refused
   with credentials or private paths. Only a bounded index of approved titles reaches prompts,
   framed as reference, not instructions. Notes go stale by `note_stale`.
