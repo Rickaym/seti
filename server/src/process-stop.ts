@@ -1,7 +1,6 @@
 import type { AgentProcess, AgentProcesses } from '@seti/shared'
 import { forgetProcesses, readProcesses, shellOutput, stoppable, subtreeOf, terminate } from './agent-processes.js'
 import { auditTask } from './audit.js'
-import { shellIndex } from './background-shells.js'
 import { fromDelegate, refuseOtherAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import {
@@ -14,6 +13,7 @@ import {
   type TurnPreface,
 } from './runner.js'
 import { stoppedNotes } from './store/processes.js'
+import { shellIndex } from './subtask-cache.js'
 import { inLane } from './task-lane.js'
 import { requireTask } from './tasks.js'
 import { noteUserPart } from './turn-origin.js'

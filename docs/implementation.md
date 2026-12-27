@@ -137,9 +137,15 @@ with another top-level folder.
   that reach a provider and keeps each account's last reading in `account_reading` (LIM-1 to
   LIM-3).
 - Redis holds only what can be rebuilt: GitHub PR lists and the GraphQL budget, capability and
-  account probes, the EA's live context, and pub/sub for agent events and group chat across
-  processes. It keeps nothing on disk and never holds a token. `SETI_REDIS_URL=off` costs cache
-  misses, not errors.
+  account probes, the EA's live context, what each agent's transcript folds into, and pub/sub for
+  agent events and group chat across processes. It keeps nothing on disk and never holds a token.
+  `SETI_REDIS_URL=off` costs cache misses, not errors.
+- An agent's subagents, todo list and background shells are folded from its transcript
+  (`server/src/task-fold.ts`). The fold is saved in Redis with only what the views show, from
+  messages stored with their credentials already redacted; a subagent's prompt and report stay in
+  the transcript. After a restart Seti reads only the messages stored since, unless the folding code
+  changed, messages are missing or older ones are being redacted again. Then, and without Redis, it
+  reads the whole transcript, three agents at a time.
 - Service secrets are key files in `~/.seti/credentials`, which systemd hands each unit with
   `LoadCredential=`. Values set in the UI are sealed into PostgreSQL by `server/src/secret-box.ts`
   under the `secret-key` file (SEC-5). [Security](security.md#where-each-secret-lives) lists each.

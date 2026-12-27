@@ -94,9 +94,17 @@ describe('deriveSubtasks', () => {
     expect(index.find('toolu_bg', 0)).toMatchObject({
       status: 'completed',
       summary: 'Digest: Slack, Friday',
+      usage: { total_tokens: 20_000, tool_uses: 9, duration_ms: 90_000 },
+    })
+    const sources = index.sources('toolu_bg')
+    expect(
+      index.texts(
+        'toolu_bg',
+        notified.filter((row) => sources.includes(row.id)),
+      ),
+    ).toEqual({
       result: 'Digest: Slack, Friday\n\n- item',
       prompt: 'Do this: Slack digest Friday',
-      usage: { total_tokens: 20_000, tool_uses: 9, duration_ms: 90_000 },
     })
   })
 

@@ -57,7 +57,7 @@ describe('a failed promise leaves the server running', () => {
 
   it("when the database fails a read of an agent's shells, which the caller hears of", () => {
     const { status, out } = outcome(`
-      import { shellIndex } from './src/background-shells.js'
+      import { shellIndex } from './src/subtask-cache.js'
       await shellIndex('task').catch((e) => process.stdout.write('caller: ' + e.code + ' '))
       ${SURVIVE}`)
     expect({ status, out }).toEqual({ status: 0, out: 'caller: ENOENT alive' })

@@ -5,10 +5,10 @@ import path from 'node:path'
 import type { AgentProcesses } from '@seti/shared'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { readProcesses, shellOutput, stoppable, subtreeOf, terminate } from './agent-processes.js'
-import { forgetShells } from './background-shells.js'
 import { messages, tasks } from './db.js'
 import { Proc } from './proc.js'
 import { backgroundResult, shellCall, shellStarted } from './shell-fixtures.js'
+import { forgetSubtasks } from './subtask-cache.js'
 
 const TASK = 'processes-task'
 const OTHER = 'processes-other'
@@ -125,7 +125,7 @@ describe('background shells in the tree', () => {
 
   it('ties a shell to its process by its output file or its command, and reads its output', async () => {
     await tasks.insert({ id: TASK, title: 'Processes', repo_id: null, cwd: tmp, worktree: false, pr_urls: [] })
-    forgetShells(TASK)
+    forgetSubtasks(TASK)
     const watch = 'while [ $SECONDS -lt 120 ]; do sleep 0.3; done'
     const first = await messages.insert(TASK, shellCall('toolu_tick', { command: 'tick', run_in_background: true }), [])
     for (const body of [

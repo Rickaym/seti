@@ -8,7 +8,6 @@ import {
   rowEvents,
   type ShellStopCause,
 } from '@seti/shared'
-import { eachMessageAfter } from './message-pages.js'
 import { redactSecrets } from './scrub.js'
 
 const COMMAND_CHARS = 2000
@@ -55,6 +54,14 @@ const ENDED_BY_NOTICE: Record<EventOf<'job.ended'>['status'], Ended> = {
   stopped: 'killed',
 }
 
+/** What a shell index keeps, as plain data that a restart can read back. */
+export interface SavedShells {
+  lastId: number
+  drafts: Draft[]
+  calls: [string, ShellCall][]
+  live: { jobs: LiveJob[]; since: number }
+}
+
 /** A shell without an outcome runs if the open session started it; else that session killed it. */
 function statusOf(draft: Draft, openSince: number | null): BackgroundShellStatus {
   if (draft.ended !== null) {
@@ -74,7 +81,28 @@ export class ShellIndex {
   /** Shell calls that run or watch a command, waiting for the job that runs them. */
   private readonly calls = new Map<string, ShellCall>()
   /** The runtime's last list of live background jobs, and the message that carried it. */
-  private live: { jobs: LiveJob[]; since: number } = { jobs: [], since: 0 }
+  private live: SavedShells['live'] = { jobs: [], since: 0 }
+
+  static from({ lastId, drafts, calls, live }: SavedShells): ShellIndex {
+    const index = new ShellIndex()
+    index.lastId = lastId
+    drafts.forEach((draft) => index.drafts.set(draft.id, draft))
+    calls.forEach(([id, call]) => index.calls.set(id, call))
+    index.live = live
+    return index
+  }
+
+  /** The index as plain data; a command that ended is kept only as it is shown. */
+  save(): SavedShells {
+    return {
+      lastId: this.lastId,
+      drafts: [...this.drafts.values()].map((draft) =>
+        draft.ended === null ? draft : { ...draft, command: displayCommand(draft.command) },
+      ),
+      calls: [...this.calls],
+      live: this.live,
+    }
+  }
 
   /** Folds one message in; older messages are ignored. */
   apply(row: MessageRow): void {
@@ -227,33 +255,4 @@ function endedPatch(draft: Draft, row: MessageRow, event: EventOf<'job.ended'>):
     output_file: event.output ?? draft.output_file,
     exit_code: event.exitCode ?? draft.exit_code,
   }
-}
-
-const indexes = new Map<string, ShellIndex>()
-/** Catch-ups of one task run one at a time, so no message is folded in twice. */
-const catchUps = new Map<string, Promise<ShellIndex>>()
-
-/** The task's shell index, with the messages stored since the last look folded in. */
-export async function shellIndex(taskId: string): Promise<ShellIndex> {
-  const index = indexes.get(taskId) ?? new ShellIndex()
-  indexes.set(taskId, index)
-  const run = async () => {
-    await eachMessageAfter(taskId, index.lastId, (row) => {
-      index.apply(row)
-    })
-    return index
-  }
-  const next = (catchUps.get(taskId) ?? Promise.resolve(index)).then(run, run)
-  catchUps.set(taskId, next)
-  const forget = () => {
-    if (catchUps.get(taskId) === next) {
-      catchUps.delete(taskId)
-    }
-  }
-  void next.then(forget, forget)
-  return next
-}
-
-export function forgetShells(taskId: string): void {
-  indexes.delete(taskId)
 }
