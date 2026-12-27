@@ -1,13 +1,15 @@
 import { MessageCircleQuestion } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { workingQuestionsText } from './working-questions'
 
 /** The question icon, with the count once there is more than one. */
 export function QuestionsGlyph({ count }: { count: number }) {
+  const ref = useValuePop<HTMLSpanElement>(count)
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
       <MessageCircleQuestion aria-hidden className="size-3.5" />
-      {count > 1 && <span>{count}</span>}
+      {count > 1 && <span ref={ref}>{count}</span>}
     </span>
   )
 }

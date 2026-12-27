@@ -76,7 +76,7 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
     >
       {!bare && <GroupHeader group={group} task={task} />}
       <div className="space-y-3 p-0">
-        <LeavingList items={[...group.plans, ...group.tools]} keyOf={idOf}>
+        <LeavingList items={[...group.plans, ...group.tools]} keyOf={idOf} grow>
           {(request, settle) => (
             <PermissionCard
               request={request}
@@ -87,7 +87,7 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
             />
           )}
         </LeavingList>
-        <LeavingList items={group.access} keyOf={idOf}>
+        <LeavingList items={group.access} keyOf={idOf} grow>
           {(request, settle) => (
             <ChangeCard
               request={request}
@@ -101,7 +101,7 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
         {group.questions.length > 0 && (
           <QuestionsCard title={group.title} questions={group.questions} answers={answers} />
         )}
-        <LeavingList items={group.notes} keyOf={idOf}>
+        <LeavingList items={group.notes} keyOf={idOf} grow>
           {(note) => (
             <KnowledgeCard
               note={note}

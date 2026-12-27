@@ -14,7 +14,7 @@ interface SectionCountProps {
 /** The count on a section's sidebar row, such as the questions that wait on the user. */
 export function SectionCount({ count, description, id, className }: SectionCountProps) {
   return (
-    <CountBadge data-section-count className={className}>
+    <CountBadge data-section-count value={count} className={className}>
       <span aria-hidden="true">{count}</span>
       <span id={id} hidden>
         {description}

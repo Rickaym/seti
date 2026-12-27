@@ -2,6 +2,8 @@ import { CheckCheck, History } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { LeavingList } from '@/components/motion/Leaving'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { Button } from '@/components/ui/button'
 import { acknowledge, useRequestAcks } from '@/hooks/useRequestAcks'
 import { toast } from '@/lib/toast'
@@ -26,6 +28,7 @@ const acknowledgeAll = async () => {
 export function AckSection() {
   const { acks, more } = useRequestAcks()
   const ref = useRef<HTMLElement>(null)
+  const countRef = useValuePop<HTMLSpanElement>(acks.length + more)
   const shown = acks.length > 0
   useEffect(() => {
     if (shown && takeReveal()) {
@@ -43,7 +46,9 @@ export function AckSection() {
           <Hint text="Seti answered these for you while you were away or did not answer in time; nothing was allowed">
             <span>{MISSED}</span>
           </Hint>
-          <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{acks.length + more}</span>
+          <span ref={countRef} className="ml-2 inline-block text-xs font-normal text-muted-foreground tabular-nums">
+            {acks.length + more}
+          </span>
         </h2>
         <Hint text="Clear every row; each stays in the audit log">
           <Button variant="ghost" size="sm" onClick={() => void acknowledgeAll()}>
@@ -53,9 +58,9 @@ export function AckSection() {
         </Hint>
       </div>
       <ul className="divide-border divide-y-0">
-        {acks.map((ack) => (
-          <AckRow key={ack.id} ack={ack} />
-        ))}
+        <LeavingList items={acks} keyOf={(ack) => ack.id} as="li" grow>
+          {(ack) => <AckRow ack={ack} />}
+        </LeavingList>
       </ul>
       {more > 0 && (
         <p className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">

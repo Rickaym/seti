@@ -10,6 +10,33 @@ export const UNFOLD_STYLE = { transitionDuration: `${String(UNFOLD_MS)}ms`, tran
 /** A chevron's turn as its fold opens or closes, in the same time and ease as the fold. */
 export const CHEVRON_TURN = 'transition-transform duration-200 ease-calm motion-reduce:transition-none'
 
+/** How long a small part takes to fade in or out, or a count to settle on its new value. */
+export const QUICK_MS = 150
+
+/** The timing of a small fade, as classes: QUICK_MS on the calm ease. */
+export const QUICK_TIMING = 'duration-150 ease-calm'
+
+/** The timing of a move that shifts layout, as classes: UNFOLD_MS on the calm ease. */
+const MOVE_TIMING = 'duration-200 ease-calm'
+
+/** A menu, popover, tooltip or dialog opening and closing: a quick fade on the calm ease. */
+export const OVERLAY_MOTION = `${QUICK_TIMING} motion-reduce:animate-none!`
+
+/** A panel sliding in from an edge, as a sheet, in the fold's time. */
+export const SLIDE_MOTION = `${MOVE_TIMING} motion-reduce:animate-none! motion-reduce:transition-none!`
+
+/** A row arriving in a list: it fades and rises a little, in the fold's time. */
+export const ARRIVE_MOTION = `animate-in fade-in slide-in-from-bottom-1 ${MOVE_TIMING} motion-reduce:animate-none!`
+
+/** A small floating part, as a toast line or a dock, coming into view. */
+export const POP_IN = `animate-in fade-in-0 zoom-in-95 ${OVERLAY_MOTION}`
+
+/** The same part leaving: it fades and shrinks a little, and stays hidden once done. */
+export const POP_OUT = `animate-out fade-out-0 zoom-out-95 fill-mode-forwards ${OVERLAY_MOTION}`
+
+/** What a pressed or hovered control animates: its colours, shadow and press, never its size. */
+export const PRESS_MOTION = `transition-[color,background-color,border-color,outline-color,box-shadow,transform,translate,opacity] ${QUICK_TIMING} motion-reduce:transition-none`
+
 /** How long the message box takes to settle into its place under the chat. */
 export const DOCK_MS = 400
 

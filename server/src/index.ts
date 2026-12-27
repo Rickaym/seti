@@ -72,6 +72,7 @@ import { retireBundledPlugins } from './plugins.js'
 import { pollerScheduler } from './pollers/service.js'
 import { prDiscovery } from './pr-discovery.js'
 import { prInputs } from './pr-inputs.js'
+import { skipReportNetwork } from './process-report.js'
 import { warmOpenPrs } from './prs.js'
 import { preparePush } from './push-send.js'
 import { noteToldAtStart } from './question-pushes.js'
@@ -236,6 +237,7 @@ function stopOn(signal: 'SIGTERM' | 'SIGINT'): void {
   })
 }
 
+skipReportNetwork()
 checkCredentials()
 stopOn('SIGTERM')
 stopOn('SIGINT')

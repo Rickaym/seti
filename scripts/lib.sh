@@ -295,10 +295,12 @@ unit_enabled() { systemd_user && systemctl --user is-enabled "$1" >/dev/null 2>&
 
 # Waits for the health check: ping, then the local token is required and accepted.
 health_check() {
-  local port
+  local port unit=
   port="$(setting SETI_PORT)"
+  ! unit_enabled seti.service || unit=seti.service
   SETI_URL="http://127.0.0.1:${port:-3006}" \
     SETI_TOKEN_FILE="$(credentials_dir)/local-token-user" \
+    SETI_UNIT="$unit" \
     "${SETI_ROOT}/deploy/health-check.sh" "${1:-120}"
 }
 
