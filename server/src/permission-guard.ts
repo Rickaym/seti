@@ -1,11 +1,13 @@
 import os from 'node:os'
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
+import { bracePaths } from './brace-paths.js'
 import { beneath } from './path-within.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
-import { named, simpleCommands } from './shell-commands.js'
-import { cdTarget, commandWords, expandHome, shellCommands, type SimpleCommand } from './shell-words.js'
+import { named, simpleCommands, walkCommands } from './shell-commands.js'
+import { Folders } from './shell-folders.js'
+import { commandWords, expandHome, shellCommands, type SimpleCommand } from './shell-words.js'
 
 /** Where an agent may remove or write trees: its own directories and the temporary one. */
 export interface GuardScope {
@@ -38,13 +40,23 @@ const isRecursive = (flag: string) =>
 
 const tmpRoots = () => [...new Set(['/tmp', os.tmpdir()])]
 
-/** Why touching `target` from `cwd` is refused, or null when it lies in the agent's directories. */
+/** Why touching `target`, or a path its braces name, is refused; null when all are the agent's. */
 function pathProblem(target: string, cwd: string | null, scope: GuardScope): string | null {
+  const paths = bracePaths(target)
+  return paths === null
+    ? `${target} names too many paths for Seti to check`
+    : (paths.map((one) => onePathProblem(one, cwd, scope)).find((found) => found !== null) ?? null)
+}
+
+function onePathProblem(target: string, cwd: string | null, scope: GuardScope): string | null {
   if (COMPUTED.test(target)) {
     return `${target} is made by a variable or command, so Seti cannot tell where it points`
   }
   const literal = GLOB.test(target) ? target.slice(0, target.search(GLOB)) : target
   const expanded = expandHome(literal, scope.home)
+  if (expanded.startsWith('~')) {
+    return `${target} is in a home folder Seti cannot tell`
+  }
   if (!path.isAbsolute(expanded) && cwd === null) {
     const relative = path.normalize(expanded)
     return relative === '.' || relative === '' || relative.startsWith('..')
@@ -176,26 +188,37 @@ function learnAliases(words: readonly string[], aliases: Map<string, string[]>):
 }
 
 function segmentsCheck(command: string, scope: GuardScope): string | null {
-  let cwd: string | null = null
   const aliases = new Map<string, string[]>()
-  const commands = simpleCommands(command)
-  if (killsByLookup(commands)) {
+  if (killsByLookup(simpleCommands(command))) {
     return KILL_REFUSED
   }
-  for (const given of commands) {
+  let found: string | null = null
+  walkCommands(command, new Folders(scope.home), (given, folders) => {
     const simple = unaliased(given, aliases)
     if (simple.words[0] === 'alias') {
       learnAliases(simple.words, aliases)
-    } else if (simple.words[0] === 'cd') {
-      cwd = cdTarget(simple.words, cwd, scope.home)
-    } else {
-      const problem = segmentProblem(simple, cwd, scope)
-      if (problem !== null) {
-        return problem
-      }
+    } else if (found === null && simple.words[0] !== 'cd') {
+      found = segmentProblem(simple, folders.cwd, scope) ?? (folders.unsure ? strayProblem(simple) : null)
     }
+    return simple.words
+  })
+  return found
+}
+
+/** All of the folder a command runs in: `.`, `*`, `./*`, `.*`. */
+const WHOLE_FOLDER = /^(?:\.\/+)*\.?(?:$|[*?[])/
+
+/** Why a delete of the whole folder is refused after a `cd` that may have failed, or null. */
+function strayProblem(simple: SimpleCommand): string | null {
+  const [name = '', ...args] = simple.words
+  const paths = args.filter((arg) => !arg.startsWith('-'))
+  const deletes = name === 'rm' && args.some((arg) => arg.startsWith('-') && isRecursive(arg))
+  const syncs = name === 'rsync' && args.some((arg) => arg.startsWith('--del'))
+  const emptied = [...(deletes ? paths : []), ...(syncs ? paths.slice(-1) : [])]
+  if (!emptied.some((arg) => (bracePaths(arg) ?? []).some((one) => WHOLE_FOLDER.test(one)))) {
+    return null
   }
-  return null
+  return `${name} refused: the cd before it may fail, and it would then empty another folder. Join them with &&.`
 }
 
 /** Text in quotes runs only through a shell or eval; elsewhere it is a message or an argument. */

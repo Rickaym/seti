@@ -2849,6 +2849,11 @@ text/plain`), the message quoted as written and the format then; the card offers
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
+  A comment is skipped as the shell skips it, so a quote in one hides nothing after it. Every path
+  that braces name counts, and a `~user` folder that is not the agent's home is outside. `cd` is
+  followed with its options and `cd -`. After a `cd` that may have failed (no `&&` or `|| exit`,
+  no `set -e`, and not into a folder the same line made), a recursive delete of the whole current
+  folder (`.`, `*`) is refused.
 - GRD-2: Unsandboxed agents and agents on Host network also: `find` with exec or delete; search
   with a preprocessor; opening a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
