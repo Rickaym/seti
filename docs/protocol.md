@@ -990,6 +990,11 @@ cards, on the Desks page.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a
   turn for waiting updates.
+- TURN-29: A database that goes away while an agent works MUST NOT stop the control room or leave
+  the agent `running`. Its session ends at the first row it cannot store. Once the database is
+  back, without a restart, the turn is recorded as ended `error` with the reason, and a queued
+  message as removed. A message that was not sent yet waits for Retry or the user's next message,
+  and that message starts a turn as usual.
 - TURN-14: Retry resends the last real message, with its attachments and `from` mark, as a new
   turn. 409 while a turn runs or when no message exists.
 - TURN-15: Session restart keeps the session id and opens the next process at once; it MUST be

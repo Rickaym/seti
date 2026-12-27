@@ -173,15 +173,23 @@ async function enqueue(taskId: string, session: LiveSession, next: NextMessage):
   session.enqueue(content, promptId, next.prompt === null ? (next.priority ?? 'later') : undefined)
 }
 
-/** Sends the first message that waited, which starts a turn, and queues the rest behind it. */
+/**
+ * Sends the first message that waited, which starts a turn, and queues the rest behind it. The
+ * ones that could not go wait again, unless the session was ended meanwhile.
+ */
 async function sendBacklog(taskId: string, session: LiveSession): Promise<void> {
-  const [first, ...rest] = session.takeBacklog()
-  if (first === undefined) {
-    return
-  }
-  await send(taskId, session, first)
-  for (const next of rest) {
-    await enqueue(taskId, session, next)
+  const waiting = session.takeBacklog()
+  let sent = 0
+  try {
+    for (const next of waiting) {
+      await (sent === 0 ? send : enqueue)(taskId, session, next)
+      sent += 1
+    }
+  } catch (e) {
+    if (!session.closed) {
+      session.backlog.unshift(...waiting.slice(sent))
+    }
+    throw e
   }
 }
 
@@ -255,9 +263,8 @@ function openSession(taskId: string, previous: LiveSession | undefined, backlog:
   reportState(taskId)
   void nodeLink.journal(taskId, { type: 'session.opened' })
   previous?.close()
-  const opening = async () => nodeLink.ask(taskId, 'session.opening', {})
-  const opened = async () => outsideLane(async () => opening().then(async () => consume(taskId, session)))
-  session.done = (previous?.done ?? Promise.resolve()).then(async () => outsideRequest(opened))
+  const run = async () => outsideRequest(async () => outsideLane(async () => consume(taskId, session)))
+  session.done = (previous?.done ?? Promise.resolve()).then(run, run)
 }
 
 const endStatus = (error: string | null): TaskStatus => (error === null ? 'idle' : 'error')
@@ -342,6 +349,20 @@ async function take(taskId: string, session: LiveSession, report: Report): Promi
   return end === undefined ? { ended: false } : { ended: true, error: turnError(end) }
 }
 
+/** Reports a step of a session's end; a step that fails is logged, so the rest still happens. */
+async function reportEnding(taskId: string, entry: JournalEntry): Promise<void> {
+  await nodeLink.journal(taskId, entry).catch((e: unknown) => {
+    process.stderr.write(`session: task ${taskId}: ${entry.type} not stored: ${errorText(e)}\n`)
+  })
+}
+
+/** Whether the task was deleted; one the database cannot tell of counts as there. */
+const deleted = async (taskId: string): Promise<boolean> =>
+  tasks.get(taskId).then(
+    (task) => task === undefined,
+    () => false,
+  )
+
 /**
  * Reports how the session's last turn ended, or sends the messages that waited on it elsewhere.
  * A session that could not start keeps its messages for the next one, which the user opens.
@@ -350,7 +371,7 @@ async function finish(taskId: string, session: LiveSession, lastError: string | 
   const endedBySeti = session.closed
   session.close()
   for (const promptId of session.settleAll()) {
-    await nodeLink.journal(taskId, { type: 'queued.settled', promptId, state: 'removed' })
+    await reportEnding(taskId, { type: 'queued.settled', promptId, state: 'removed' })
   }
   if (live.get(taskId) !== session) {
     session.turnReported()
@@ -358,18 +379,18 @@ async function finish(taskId: string, session: LiveSession, lastError: string | 
   }
   live.delete(taskId)
   reportState(taskId)
-  await nodeLink.journal(taskId, { type: 'session.closed', since: session.since })
+  await reportEnding(taskId, { type: 'session.closed', since: session.since })
   const { running } = session
   session.endTurn()
   const backlog = session.takeBacklog()
   if (failedStart) {
     keepUnstarted(taskId, backlog)
-    await nodeLink.journal(taskId, { type: 'turn.ended', status: 'error', error: lastError })
-  } else if (!session.restartCut && backlog.length > 0 && (await tasks.get(taskId))) {
+    await reportEnding(taskId, { type: 'turn.ended', status: 'error', error: lastError })
+  } else if (!session.restartCut && backlog.length > 0 && !(await deleted(taskId))) {
     openSession(taskId, session, backlog)
   } else if (running && !session.restartCut) {
     const status = endedBySeti ? 'stopped' : endStatus(lastError)
-    await nodeLink.journal(taskId, { type: 'turn.ended', status, error: lastError })
+    await reportEnding(taskId, { type: 'turn.ended', status, error: lastError })
   }
   session.turnReported()
   await publishSession(taskId)
@@ -393,6 +414,7 @@ async function consume(taskId: string, session: LiveSession): Promise<void> {
   let lastError: string | null = null
   let opened = false
   try {
+    await nodeLink.ask(taskId, 'session.opening', {})
     if (!session.closed && (session.warm || session.backlog.length > 0)) {
       const reports = await inLane(taskId, async () => startSession(taskId, session))
       opened = true
@@ -405,7 +427,7 @@ async function consume(taskId: string, session: LiveSession): Promise<void> {
     if (!session.closed) {
       const error = sessionError(e, opened)
       lastError = error
-      await inLane(taskId, async () => nodeLink.journal(taskId, { type: 'note', error }))
+      await inLane(taskId, async () => reportEnding(taskId, { type: 'note', error }))
     }
   } finally {
     const failedStart = !opened && lastError !== null
