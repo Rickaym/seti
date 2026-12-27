@@ -5,6 +5,12 @@ export interface UserMessage {
   priority?: string
 }
 
+/** What a message says, its text blocks joined. */
+export const text = (m: UserMessage) =>
+  typeof m.message.content === 'string'
+    ? m.message.content
+    : m.message.content.map((block) => block.text ?? '').join('')
+
 /** Lets one waiter sleep until something changes. */
 class Sleeper {
   private waiting: (() => void) | null = null
