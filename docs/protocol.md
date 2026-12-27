@@ -4589,7 +4589,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   switching back sends only the original model's command, after the turn.
 - RES-15: Archive packs the agent's folders and transcript; restore puts them back; delete removes
   them, without a shell, and only a real directory one level below an owned root that no other
-  agent uses.
+  agent uses. Archive MUST leave out only the agent's secrets and what a reinstall or a build
+  makes again: dependency and cache folders by name, and `dist`, `build`, `target` and `coverage`
+  folders only where git ignores them; never a plain file or a link of such a name, a folder git
+  tracks files in, a path in a repository's own data, or a folder in a repository git cannot
+  read. The originals MUST stay until the bundle is read back and holds every other path.
 - RES-32: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
   (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
   rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;

@@ -12,7 +12,8 @@ import {
   rootOfFolder,
   undoRoot,
 } from './archive-root.js'
-import { pack, topNames, unpack } from './archive-tar.js'
+import { surveySources, type Source } from './archive-survey.js'
+import { checkBundle, pack, unpack } from './archive-tar.js'
 import { audit } from './audit.js'
 import { busyReason } from './busy-dirs.js'
 import { ARCHIVE_ROOT } from './config.js'
@@ -36,11 +37,6 @@ const bundleFile = (taskId: string, archivedAt: string) =>
   path.join(bundleDir(taskId), `files-${archivedAt.replace(/\D/g, '')}.tar.zst`)
 
 const ROOT_OF: Record<ArchivedFolder['kind'], OwnedRoot> = { scratch: 'scratch', workspace: 'workspace' }
-
-interface Source {
-  kind: ArchivedFolder['kind']
-  dir: string
-}
 
 /** The folders Seti made for the task that are on disk now: its scratch folder and workspace. */
 function sourcesOf(task: Task): Source[] {
@@ -125,10 +121,19 @@ async function removeSources(task: Task, sources: readonly Source[]): Promise<st
   return null
 }
 
-/** A bundle left by an earlier try: its folders are packed already, so only the originals go. */
+/**
+ * A bundle left by an earlier try: when it holds the folders still on disk, only those go. One
+ * that lacks something is packed again, unless it is the only copy of a folder already removed.
+ */
 async function finishEarlier(task: Task, file: string, sources: readonly Source[]): Promise<TaskFilesBundle> {
-  const names = await topNames(file)
-  const folders: ArchivedFolder[] = [...names].flatMap((name): ArchivedFolder[] => {
+  const { kept } = await surveySources(sources)
+  const found = await checkBundle(file, kept)
+  const checks = sources.flatMap((source) => found.get(path.basename(source.dir)) ?? [])
+  const lacking = checks.find((check) => check.whole && check.missing !== null)
+  if (lacking !== undefined && [...found.values()].every((check) => check.whole)) {
+    return packSources(task, file, sources)
+  }
+  const folders: ArchivedFolder[] = [...found.keys()].flatMap((name): ArchivedFolder[] => {
     if (isRooted(task)) {
       const folder = rootFolderNamed(task, name)
       return folder === null ? [] : [folder]
@@ -137,9 +142,8 @@ async function finishEarlier(task: Task, file: string, sources: readonly Source[
       ? [{ kind: 'workspace', dir: agentPaths(task).files, bytes: null }]
       : [{ kind: 'scratch', dir: path.join(OWNED_ROOTS.scratch, name), bytes: null }]
   })
-  const unpacked = sources.filter((source) => !names.has(path.basename(source.dir)))
-  if (unpacked.length > 0) {
-    return record('pending', task.id, folders, `the bundle ${file} does not hold ${unpacked[0]?.dir ?? ''}`)
+  if (lacking !== undefined) {
+    return record('pending', task.id, folders, `the bundle ${file} does not hold ${lacking.missing ?? ''}`)
   }
   const refusal = (await blocker(sources, task)) ?? (await removeSources(task, sources))
   return record(refusal === null ? 'bundled' : 'pending', task.id, folders, refusal)
@@ -161,11 +165,16 @@ async function packSources(task: Task, file: string, sources: readonly Source[])
   ensureBundleDir(task.id)
   const partial = `${file}.partial`
   try {
-    await pack(partial, sources)
-    const names = await topNames(partial)
-    const missing = sources.find((source) => !names.has(path.basename(source.dir)))
-    if (missing !== undefined) {
-      throw new Error(`the bundle came out without ${missing.dir}`)
+    const { kept, leftOut } = await surveySources(sources)
+    await pack(
+      partial,
+      sources.map((source) => source.dir),
+      leftOut,
+    )
+    const checks = [...(await checkBundle(partial, kept)).values()]
+    const lacking = checks.find((check) => check.missing !== null)
+    if (lacking !== undefined) {
+      throw new Error(`the bundle came out without ${lacking.missing ?? ''}`)
     }
     fs.renameSync(partial, file)
   } catch (e) {
