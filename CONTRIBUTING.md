@@ -102,7 +102,7 @@ changes, and neither the cache nor `--changed` sees that. CI runs the full lint 
 its result decides.
 
 CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the browser specs the change can affect
-in up to twelve shards and again in up to six split-mode shards, the EA's checks, the Android build,
+in up to eight shards and again in up to four split-mode shards, the EA's checks, the Android build,
 and the release archive and installer tests. A PR merges only when all of it passes. On CI a failed
 e2e spec runs once more; one that passes on that retry is reported as flaky, so fix it rather than
 leave it.
