@@ -9,7 +9,7 @@ import { importX } from 'eslint-plugin-import-x'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { configs as reactHooksConfigs } from 'eslint-plugin-react-hooks'
 import { reactRefresh } from 'eslint-plugin-react-refresh'
-import { configs as sonarConfigs } from 'eslint-plugin-sonarjs'
+import { configs as sonarConfigs, rules as sonarRules } from 'eslint-plugin-sonarjs'
 import globals from 'globals'
 import { configs as tsConfigs } from 'typescript-eslint'
 import { commentStyle } from './eslint/comment-style.js'
@@ -23,6 +23,9 @@ const RESTRICTED_SYNTAX = [
   { selector: 'TSEnumDeclaration', message: 'Use a union of string literals instead of an enum.' },
   { selector: 'ForInStatement', message: 'Use for...of over Object.keys/entries instead.' },
 ]
+
+/** These rules read AWS CDK stacks, which no package here defines. */
+const CDK_RULES = Object.keys(sonarRules).filter((name) => name.startsWith('aws-'))
 
 export default defineConfig(
   includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
@@ -93,7 +96,8 @@ export default defineConfig(
       '@typescript-eslint/promise-function-async': 'error',
       '@typescript-eslint/require-array-sort-compare': 'error',
 
-      'import-x/no-cycle': 'error',
+      // A package from npm never imports this code, so a cycle cannot pass through one.
+      'import-x/no-cycle': ['error', { ignoreExternal: true }],
       'import-x/no-default-export': 'error',
       'import-x/no-extraneous-dependencies': 'error',
       'import-x/no-mutable-exports': 'error',
@@ -121,6 +125,9 @@ export default defineConfig(
         },
       ],
 
+      ...Object.fromEntries(CDK_RULES.map((name) => [`sonarjs/${name}`, 'off'])),
+      // @typescript-eslint/no-deprecated reports every use this one does.
+      'sonarjs/deprecation': 'off',
       'sonarjs/prefer-read-only-props': 'off',
       'sonarjs/todo-tag': 'error',
       'sonarjs/fixme-tag': 'error',

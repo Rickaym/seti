@@ -8,6 +8,8 @@ import { readJson } from './lib/read-json.mjs'
 // Typed linting keeps every project it opens until exit, so each tsconfig gets its own process.
 const ESLINT = 'node_modules/eslint/bin/eslint.js'
 const HEAP_MB = 4096
+// A larger young generation spares V8 from copying short-lived syntax trees again and again.
+const YOUNG_MB = 128
 const MAX_JOBS = 4
 const CACHE_DIR = 'node_modules/.cache/seti-lint'
 const BASE = 'origin/main'
@@ -100,7 +102,8 @@ function cacheArgs() {
  */
 async function eslint(project, extra) {
   const color = process.stdout.isTTY ? ['--color'] : []
-  const args = [`--max-old-space-size=${String(HEAP_MB)}`, ESLINT, ...project.targets, '--max-warnings', '0', ...color]
+  const heap = [`--max-old-space-size=${String(HEAP_MB)}`, `--max-semi-space-size=${String(YOUNG_MB)}`]
+  const args = [...heap, ESLINT, ...project.targets, '--max-warnings', '0', ...color]
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [...args, ...extra], {
       stdio: ['ignore', 'pipe', 'pipe'],

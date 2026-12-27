@@ -17,7 +17,7 @@ function deleteWord(el: HTMLTextAreaElement, direction: 'back' | 'forward'): voi
     return
   }
   el.setSelectionRange(start, end)
-  // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- keeps native undo
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- keeps native undo
   if (!document.execCommand('delete')) {
     el.setRangeText('', start, end, 'end')
     el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -27,7 +27,7 @@ function deleteWord(el: HTMLTextAreaElement, direction: 'back' | 'forward'): voi
 /** Puts text over the selection as typing would, so the caret lands after it and undo keeps it. */
 export function insertText(el: HTMLTextAreaElement, text: string): void {
   el.focus()
-  // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- keeps native undo
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- keeps native undo
   if (!document.execCommand('insertText', false, text)) {
     el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end')
     el.dispatchEvent(new Event('input', { bubbles: true }))
