@@ -36,20 +36,26 @@ async function probe(page: Page, phone: boolean): Promise<string[]> {
   return [...named, ...cut, ...bars, ...corners]
 }
 
-/**
- * The page as a spec left it: every control has an accessible name, every control on a phone
- * takes taps on at least 44 by 44 pixels, no clipping box hides content no scroll reaches, and
- * no small filled chip, badge or dot keeps four square corners.
- * On a phone every page header also has the shared height and title type, and nothing scrolls
- * sideways.
- */
-export async function expectReach(page: Page, phone: boolean): Promise<void> {
-  const problems = await probe(page, phone).catch(async (error: unknown) => {
+/** Probes the page, once more after it loads when it was navigating away. */
+const probeLoaded = async (page: Page, phone: boolean): Promise<string[]> =>
+  probe(page, phone).catch(async (error: unknown) => {
     if (!(error instanceof Error) || !/context was destroyed|navigation/i.test(error.message)) {
       throw error
     }
     await page.waitForLoadState()
     return probe(page, phone)
   })
+
+/**
+ * The page as a spec left it: every control has an accessible name, every control on a phone
+ * takes taps on at least 44 by 44 pixels, no clipping box hides content no scroll reaches, and
+ * no small filled chip, badge or dot keeps four square corners.
+ * On a phone every page header also has the shared height and title type, and nothing scrolls
+ * sideways. A part that arrives during the check is still opening, so a problem counts only when
+ * a second look, once that part has settled, finds one too.
+ */
+export async function expectReach(page: Page, phone: boolean): Promise<void> {
+  const first = await probeLoaded(page, phone)
+  const problems = first.length === 0 ? first : await probeLoaded(page, phone)
   expect(problems, 'reach check (see CONTRIBUTING.md, Tests)').toEqual([])
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hiddenMark, scrubOutput, scrubOutputJson } from './output-scrub.js'
+import { expectLinear } from './test-scaling.js'
 import { strongValue, VALUE_KIND, ValueMatcher } from './value-matcher.js'
 
 /** Fake credentials are assembled at run time, so secret scanners do not flag this file. */
@@ -177,40 +178,33 @@ describe('scrubOutputJson', () => {
   })
 })
 
-/** The fastest of a few runs, in milliseconds, so one slow run does not decide a ratio. */
-function fastest(run: () => void): number {
-  let best = Number.POSITIVE_INFINITY
-  for (let i = 0; i < 3; i += 1) {
-    const started = performance.now()
-    run()
-    best = Math.min(best, performance.now() - started)
-  }
-  return best
-}
-
 describe('exact matching at scale', () => {
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   const randomValue = (seed: number) =>
     Array.from({ length: 40 }, (_, i) => ALPHABET[(seed * 7919 + i * 104729) % 62]).join('') + String(seed)
 
   it('scales linearly with thousands of values over megabytes of text', () => {
-    const values = new ValueMatcher(Array.from({ length: 3000 }, (_, i) => randomValue(i)))
+    const matcher = (count: number) => new ValueMatcher(Array.from({ length: count }, (_, i) => randomValue(i)))
+    const values = matcher(3000)
     const text = `${DIFF}\n${LOG}\n`.repeat(600)
     const out = scrubOutput(`${text}${randomValue(1234)}\n`, values)
     expect(out.findings).toEqual([{ kind: VALUE_KIND, count: 1 }])
     expect(out.text.startsWith(text)).toBe(true)
-    const once = fastest(() => scrubOutput(text, values))
-    const twice = fastest(() => scrubOutput(text + text, values))
-    expect(twice).toBeLessThan(once * 3)
+    expectLinear((size) => {
+      const lines = `${DIFF}\n${LOG}\n`.repeat(size)
+      const some = matcher(size * 3)
+      return () => scrubOutput(lines, some)
+    }, 60)
   })
 
   it('scales linearly on text built to defeat naive matching', () => {
     const unit = 'aB3$cD4%'
-    const values = new ValueMatcher([`${unit.repeat(500)}Z`])
-    const text = unit.repeat(125_000)
-    expect(scrubOutput(text, values).findings).toEqual([])
-    const once = fastest(() => scrubOutput(text, values))
-    const twice = fastest(() => scrubOutput(text + text, values))
-    expect(twice).toBeLessThan(once * 3)
+    const almost = (size: number) => new ValueMatcher([`${unit.repeat(size)}Z`])
+    expect(scrubOutput(unit.repeat(125_000), almost(500)).findings).toEqual([])
+    expectLinear((size) => {
+      const text = unit.repeat(size)
+      const value = almost(size / 100)
+      return () => scrubOutput(text, value)
+    }, 30_000)
   })
 })

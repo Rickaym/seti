@@ -19,7 +19,7 @@ import {
 import type { Method } from './ssh-master-signals.js'
 import type { MasterUsage } from './ssh-master-usage.js'
 import { closeWake, GONE, listenWake, say, writeState } from './ssh-master-wake.js'
-import { linesRead, masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
+import { greets, linesRead, masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
 
 type MasterLogin = NodeAnswer<'ssh.passwords'>['passwords'][number]
 
@@ -226,7 +226,7 @@ async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy
   if (current?.child.exitCode !== null || current.child.signalCode !== null) {
     return 'none'
   }
-  if (!fs.existsSync(masterSocket(task.dirs.mux, alias))) {
+  if (!(await greets(masterSocket(task.dirs.mux, alias)))) {
     await stop(task, alias)
     return 'none'
   }

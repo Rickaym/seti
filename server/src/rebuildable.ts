@@ -3,9 +3,11 @@ import type { Candidate } from './folder-scans.js'
 import { isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
 import { within } from './path-within.js'
+import { createLimiter } from './pollers/scheduler.js'
 
 const GIT_TIMEOUT_MS = 10_000
 const GIT_BATCH = 100
+const REPOS_AT_ONCE = 4
 
 /** The repository whose work tree holds `dir`, looking up to `base`; null outside one. */
 function repoOf(dir: string, base: string): string | null {
@@ -100,8 +102,7 @@ export async function judgeCandidates(base: string, candidates: readonly Candida
       judged.kept.push({ dir: candidate.dir, reason: 'it is in no git repository, so it may be source' })
     }
   }
-  for (const [repo, found] of byRepo) {
-    await judgeInRepo(repo, found, judged)
-  }
+  const limit = createLimiter(REPOS_AT_ONCE)
+  await Promise.all([...byRepo].map(async ([repo, found]) => limit(async () => judgeInRepo(repo, found, judged))))
   return judged
 }

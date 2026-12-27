@@ -144,10 +144,13 @@ with another top-level folder.
   `LoadCredential=`. Values set in the UI are sealed into PostgreSQL by `server/src/secret-box.ts`
   under the `secret-key` file (SEC-5). [Security](security.md#where-each-secret-lives) lists each.
 - Archiving packs an agent's folder and workspace into
-  `~/.seti/archive/<task id>/files-<stamp>.tar.zst`, leaving out the rebuildable folders Storage
-  names (`REBUILDABLE_DIRS` and `REBUILDABLE_IF_IGNORED` in `shared/src/storage.ts`), and reads
-  the bundle back in full before it removes an original. Its transcript moves into a compressed
-  `task_archive` row.
+  `~/.seti/archive/<task id>/files-<stamp>.tar.zst`. `server/src/archive-survey.ts` first lists
+  what is there and picks what stays out: the folders Storage judges rebuildable
+  (`judgeCandidates` in `server/src/rebuildable.ts`), so `dist`, `build`, `target` and `coverage`
+  only where git ignores them. It also keeps build output that only a folder above it makes
+  ignored, one that holds a repository with unsaved work, and every folder in a repository's own
+  data. Before an original goes, the bundle is read back in full and must hold every path the
+  survey kept. Its transcript moves into a compressed `task_archive` row.
 - A published shared tool is written to `shared-tools/<name>-<hash>` under Seti's home (`tool.json`
   and the script); startup rewrites missing folders from the `shared_tool` table and removes the
   rest. Each session gets one stdio MCP server, `shared`, which is `server/src/shared-tool-server.ts`.
@@ -821,6 +824,29 @@ Corners therefore come from tokens only: a component writes `rounded-chip`, `rou
 `rounded-field`, `rounded-panel`, `rounded-card` or a Tailwind step, never a pixel radius, and
 `rounded-full` stays round in every look. Words that only the Classic look shows, such as the
 drawer buttons' labels in `PanelButtons.tsx`, read `look` from `useTheme()`.
+
+## Motion
+
+Everything that moves takes one language (API-52, API-53): 200 ms (`UNFOLD_MS`) for a move that
+shifts layout, 150 ms (`QUICK_MS`) for a small fade or a count, one ease (`CALM_EASE`, the
+`ease-calm` utility), opacity and transform only besides a row's height, and nothing under
+reduced motion. The tokens live in `ui/src/lib/motion.ts`, with the fold keyframes in
+`ui/src/styles/motion.css`; a component never writes its own milliseconds or easing. Nothing
+moves on a screen's first draw, and a re-render that keeps the same data never replays motion.
+
+| Helper (`ui/src/components/motion/`)             | Use it for                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `Reveal`, `Details`, `useFoldGlide`, `glideFold` | A part that folds open and closed: a disclosure, Show more, a section that appears             |
+| `LeavingList` (`grow`, `as`), `usePresence`      | A list whose rows leave by folding away; `grow` makes a new row unfold so the rest glide aside |
+| `useFade`                                        | A floating part, such as the phone's notice line, that pops in and out over the content        |
+| `useValuePop`                                    | A count or badge whose number changes: a quiet rise and fade on each new value                 |
+| `useLingering`                                   | A sheet its owner unmounts when closed: keeps it for the slide away                            |
+
+Class tokens cover the rest: `OVERLAY_MOTION` on every Radix overlay in `ui/src/components/ui`,
+`SLIDE_MOTION` on sheets, `POP_IN` and `POP_OUT` for small floating parts, `ARRIVE_MOTION` for a
+row that fades in, `CHEVRON_TURN` for a fold's chevron and `PRESS_MOTION`, the base of `Button`,
+which animates colours, shadow and the press but never a size. A control that changes size by
+state snaps; give it its own transition only where the change needs to be followed by eye.
 
 ## Reference values
 

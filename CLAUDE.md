@@ -99,8 +99,8 @@ Shell and host:
 
 - Use bash for scripts and quote every variable. Never `rm -rf` a path built from variables.
 - Never kill processes by name or pattern; stop exact PIDs.
-- Never sleep or poll for longer than 270 seconds, since the prompt cache lasts five minutes. Run
-  long commands in the background and end the turn.
+- Never wait with a foreground sleep or a polling loop. Start the command in the background and
+  carry on; you are told when it exits. Watch a CI run with `gh run watch <id> --interval 60`.
 - Never generate synthetic CPU load. Respect your CPU and memory caps, and size build and test
   workers to the cores your system prompt names.
 

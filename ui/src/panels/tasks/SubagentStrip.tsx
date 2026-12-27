@@ -1,9 +1,24 @@
 import { Network } from 'lucide-react'
+import { useValuePop } from '@/components/motion/use-value-pop'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { subagentMarks, type SubagentRow } from '@/lib/subagent-rows'
-import { SUBTASK_LABEL, subtaskCounts } from '@/lib/subtasks'
+import { SUBTASK_LABEL, subtaskCounts, type SubagentMark } from '@/lib/subtasks'
 import { SubtaskLight } from '@/panels/tasks/StatusPill'
 import { SubagentList } from '@/panels/tasks/SubagentList'
+
+/** One status's light and count; a change of the count pops it. */
+function StatusTally({ status, count }: { status: SubagentMark; count: number }) {
+  const ref = useValuePop<HTMLSpanElement>(count)
+  return (
+    <span className="flex shrink-0 items-center gap-1 tabular-nums">
+      <SubtaskLight status={status} />
+      <span ref={ref} className="inline-block">
+        {count}
+      </span>
+      <span className="in-data-agent-frame:hidden max-md:hidden">{SUBTASK_LABEL[status]}</span>
+    </span>
+  )
+}
 
 /** "3 subagents" and a light with the count of each status. */
 function SubagentCounts({ rows }: { rows: readonly SubagentRow[] }) {
@@ -15,11 +30,7 @@ function SubagentCounts({ rows }: { rows: readonly SubagentRow[] }) {
       </span>
       <span aria-hidden className="ml-1.5 flex min-w-0 items-center gap-3 overflow-hidden">
         {subtaskCounts(subagentMarks(rows)).map(({ status, count }) => (
-          <span key={status} className="flex shrink-0 items-center gap-1 tabular-nums">
-            <SubtaskLight status={status} />
-            {count}
-            <span className="in-data-agent-frame:hidden max-md:hidden">{SUBTASK_LABEL[status]}</span>
-          </span>
+          <StatusTally key={status} status={status} count={count} />
         ))}
       </span>
     </>
@@ -47,16 +58,17 @@ export function SubagentsBody({
 }
 
 interface SubagentsSheetProps {
+  open: boolean
   taskId: string
   rows: readonly SubagentRow[]
   onClose: () => void
 }
 
 /** The agent's subagents in a bottom sheet, which the phone's actions menu opens. */
-export function SubagentsSheet({ taskId, rows, onClose }: SubagentsSheetProps) {
+export function SubagentsSheet({ open: shown, taskId, rows, onClose }: SubagentsSheetProps) {
   return (
     <Sheet
-      open
+      open={shown}
       onOpenChange={(open) => {
         if (!open) {
           onClose()

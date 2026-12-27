@@ -3,6 +3,7 @@ import { expect, test, unique } from './support/fixtures.js'
 import {
   lineAnimations,
   runningAgent,
+  stepRetyping,
   takeLineFrames,
   textsOf,
   updateAgent,
@@ -54,6 +55,7 @@ test('a changed agent line is erased to where it differs and typed again, and st
   const title = unique('Line motion')
   const id = await runningAgent(title, FIRST)
   await watchLineFrames(page)
+  await page.clock.install()
   await page.goto(`/#agents/${id}`)
   const row = page.locator(`[data-task-id="${id}"]`)
   const inRow = row.getByTestId('status-line')
@@ -67,8 +69,11 @@ test('a changed agent line is erased to where it differs and typed again, and st
   const headerHeight = (await inHeader.locator('xpath=../..').boundingBox())?.height ?? 0
   const rowHeight = (await row.boundingBox())?.height ?? 0
 
+  // Agents other specs left can push the row past the list's edge, where a line does not move.
+  await row.scrollIntoViewIfNeeded()
   await updateAgent(id, 'status_line', SECOND)
-  await expect(inRow).toHaveText(SECOND, { timeout: 15_000 })
+  await stepRetyping(page, 2)
+  await expect(inRow).toHaveText(SECOND)
   await expect(page.locator('[data-line-typing]')).toHaveCount(0)
   await expect(page.locator('[data-line-caret]')).toHaveCount(0)
   await expect(inHeader).toHaveText(SECOND)

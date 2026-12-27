@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EXIT_MS, HOLD_MS, runLeave, type LeavingElement } from './leave'
+import { EXIT_MS, HOLD_MS, runArrive, runLeave, type Fold, type LeavingElement } from './leave'
 
-const FOLD = { margins: { top: '12px', bottom: '0px' }, gap: { top: '0px', bottom: '-8px' } }
+const FOLD: Fold = { axis: 'height', margins: { start: '12px', end: '0px' }, gap: { start: '0px', end: '-8px' } }
 
 /** An element whose fold animation finishes when the test says, as a browser's would. */
 function fakeElement() {
@@ -18,7 +18,7 @@ function fakeElement() {
         return ''
       },
     },
-    getBoundingClientRect: () => ({ height: 180 }),
+    getBoundingClientRect: () => ({ height: 180, width: 240 }),
     animate: (keyframes, options) => {
       const record = { keyframes, options, cancelled: false }
       animations.push(record)
@@ -99,5 +99,29 @@ describe('runLeave', () => {
     expect(animations[0]?.cancelled).toBe(true)
     expect(styles.has('overflow')).toBe(false)
     expect(done).not.toHaveBeenCalled()
+  })
+})
+
+describe('runArrive', () => {
+  it('unfolds a new item from nothing to its size, then lets go of it', () => {
+    const { element, animations, styles, finish } = fakeElement()
+    runArrive(element, FOLD)
+    expect(animations[0]?.keyframes).toEqual([
+      { height: '0px', marginTop: '0px', marginBottom: '-8px', opacity: 0 },
+      { height: '180px', marginTop: '12px', marginBottom: '0px', opacity: 1 },
+    ])
+    expect(animations[0]?.options.fill).toBe('none')
+    finish()
+    expect(styles.has('overflow')).toBe(false)
+  })
+
+  it('folds by width, with side margins, in a row of items side by side', () => {
+    const { element, animations } = fakeElement()
+    const row: Fold = { axis: 'width', margins: { start: '0px', end: '0px' }, gap: { start: '0px', end: '-8px' } }
+    runLeave(element, { reduced: false, hold: false, fold: () => row }, () => undefined)
+    expect(animations[0]?.keyframes).toEqual([
+      { width: '240px', marginLeft: '0px', marginRight: '0px', opacity: 1 },
+      { width: '0px', marginLeft: '0px', marginRight: '-8px', opacity: 0 },
+    ])
   })
 })

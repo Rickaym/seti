@@ -57,7 +57,7 @@ async function insertTask(title: string, cwd: string): Promise<Task> {
   return task
 }
 
-/** A task started without a repo: a scratch folder with work, dependencies and a build in it. */
+/** A task started without a repo: a scratch folder with work, dependencies and a dist folder. */
 async function scratchTask(title: string): Promise<{ task: Task; scratch: string }> {
   const id = randomUUID()
   const scratch = createScratchDir(id, title)
@@ -65,7 +65,7 @@ async function scratchTask(title: string): Promise<{ task: Task; scratch: string
   write(path.join(scratch, 'src', 'main.ts'), 'export const x = 1\n')
   write(path.join(scratch, 'node_modules', 'left-pad', 'index.js'), 'module.exports = 1\n')
   write(path.join(scratch, 'pkg', 'dist', 'out.js'), 'built\n')
-  write(path.join(scratch, '.venv', 'bin', 'python'), 'venv\n')
+  write(path.join(scratch, '.venv', 'pyvenv.cfg'), 'home = /usr/bin\n')
   await tasks.insert({ id, title, repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
   write(path.join(workspaceDir(id), 'notes', 'mine.md'), 'workspace note\n')
   const task = await tasks.get(id)
@@ -157,7 +157,7 @@ describe('folders Seti may remove', () => {
 })
 
 describe('archive bundle', () => {
-  it('packs the scratch folder and workspace without dependencies, builds or secrets, and restores them', async () => {
+  it('packs the scratch folder and workspace without dependencies or secrets, and restores them', async () => {
     const { task, scratch } = await scratchTask('Pack me')
     writeSecretFile(task.id, 'API_TOKEN', ['fixture', 'value', randomUUID()].join('-'))
     write(path.join(scratch, 'secrets', 'kept.md'), 'kept\n')
@@ -185,7 +185,7 @@ describe('archive bundle', () => {
     expect(fs.readFileSync(path.join(workspaceDir(task.id), 'notes', 'mine.md'), 'utf8')).toBe('workspace note\n')
     expect(fs.existsSync(path.join(scratch, 'node_modules'))).toBe(false)
     expect(fs.existsSync(path.join(scratch, '.venv'))).toBe(false)
-    expect(fs.existsSync(path.join(scratch, 'pkg', 'dist'))).toBe(false)
+    expect(fs.readFileSync(path.join(scratch, 'pkg', 'dist', 'out.js'), 'utf8')).toBe('built\n')
     expect(fs.existsSync(secretsDir(task.id))).toBe(false)
     expect(fs.readFileSync(path.join(scratch, 'secrets', 'kept.md'), 'utf8')).toBe('kept\n')
     expect(fs.existsSync(bundleDir(task.id))).toBe(false)

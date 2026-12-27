@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test'
-import { expectContinuous, heldPrompt, removeAgent, sampleFrames, slowStart } from './support/calm-start-motion.js'
+import {
+  expectContinuous,
+  heldPrompt,
+  holdMessages,
+  removeAgent,
+  sampleFrames,
+  slowStart,
+} from './support/calm-start-motion.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -33,5 +40,26 @@ test('a phone turns the start page into the agent chat in place, the field kept 
     moves.some((keyframes) => keyframes.includes('translate')),
     'the box slides',
   ).toBe(true)
+  await removeAgent(page, request)
+})
+
+test('a phone keeps the first message in view when the session is slow to start', async ({ page, request }) => {
+  const prompt = heldPrompt('Phone slow session')
+  await page.goto('/#agents/new')
+  await main(page).getByLabel('Message').fill(prompt)
+  const release = await holdMessages(page)
+  const sampled = await sampleFrames(page, prompt)
+  await main(page).getByRole('button', { name: 'Start agent' }).tap()
+
+  await expect(main(page).locator('[data-start-page]')).toHaveCount(0, { timeout: 15_000 })
+  await expect(main(page).locator('[data-pending-send]')).toHaveText(prompt)
+  await expect(main(page).getByRole('status').filter({ hasText: 'Starting its session' })).toBeVisible()
+  await expectFitsPhone(page, 'the agent before its first message is stored')
+  await release()
+  await expect(main(page).locator('[data-own-message]')).toHaveText(prompt)
+  await expect(main(page).locator('[data-pending-send]')).toHaveCount(0)
+
+  const { frames } = await sampled()
+  expectContinuous(frames, `Planned: ${prompt}`)
   await removeAgent(page, request)
 })
