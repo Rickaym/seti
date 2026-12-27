@@ -130,7 +130,8 @@ export async function agentEnders(pr: WatchedPr): Promise<Set<string>> {
 
 const MCP_PUSH = /(?:^|__)(?:push_files|create_or_update_file)$/i
 
-const pushesCall = (call: ToolCall): boolean =>
+/** A tool call that pushes commits or opens a PR. */
+export const pushesCall = (call: ToolCall): boolean =>
   createsPrCall(call) ||
   (call.shell?.action === 'run' ? pushTargets(shellCommand(call)) !== null : MCP_PUSH.test(call.mcp?.tool ?? ''))
 
