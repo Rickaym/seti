@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button } from '@/components/ui/button'
+import { OVERLAY_MOTION, POP_IN, SLIDE_MOTION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { closeAgentDock, useAgentDock, type AgentDock } from '@/panels/tasks/agent-docks'
 
@@ -51,8 +52,8 @@ function DockFrame({ task, dock, focus, sheet, onClose }: DockFrameProps) {
       className={cn(
         'absolute z-30 flex flex-col border-border bg-popover outline-none text-popover-foreground shadow-lg',
         sheet
-          ? 'inset-x-0 bottom-0 max-h-[85%] overflow-hidden rounded-t-3xl border-t'
-          : 'top-14 right-2 max-h-[min(40rem,calc(100%-10.5rem))] w-[min(28rem,calc(100%-1rem))] overflow-hidden rounded-xl border dense:top-12',
+          ? `inset-x-0 bottom-0 max-h-[85%] overflow-hidden rounded-t-3xl border-t animate-in fade-in-0 slide-in-from-bottom-10 ${SLIDE_MOTION}`
+          : `top-14 right-2 max-h-[min(40rem,calc(100%-10.5rem))] w-[min(28rem,calc(100%-1rem))] overflow-hidden rounded-xl border dense:top-12 ${POP_IN}`,
       )}
     >
       <div className="flex items-center gap-2 border-b border-border py-1 pr-1 pl-3">
@@ -89,7 +90,13 @@ export function AgentDockArea({ task, sheet, panel, children }: AgentDockAreaPro
   const area = (
     <div className="@container/agent relative flex min-h-0 min-w-0 flex-1 flex-col">
       {children}
-      {open !== null && sheet && <div aria-hidden className="absolute inset-0 z-30 bg-overlay" onClick={close} />}
+      {open !== null && sheet && (
+        <div
+          aria-hidden
+          className={`absolute inset-0 z-30 bg-overlay animate-in fade-in-0 ${OVERLAY_MOTION}`}
+          onClick={close}
+        />
+      )}
       {open !== null && <DockFrame task={task} dock={open.dock} focus={open.focus} sheet={sheet} onClose={close} />}
     </div>
   )

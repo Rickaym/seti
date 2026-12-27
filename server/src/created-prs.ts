@@ -2,6 +2,7 @@ import type { RuntimeEvent } from '@seti/shared'
 import { auditPrLink } from './audit.js'
 import { tasks } from './db.js'
 import { watchPrLinked } from './ea-watch.js'
+import { notePushes } from './pr-ci-watch.js'
 import { createPrWatcher } from './pr-link.js'
 import { prDismissals } from './store/pr-discovery.js'
 import { linkSubagentPrs } from './subtask-prs.js'
@@ -18,6 +19,7 @@ export async function linkCreatedPrs(
   events: readonly RuntimeEvent[],
   since: number | null,
 ): Promise<void> {
+  notePushes(taskId, events)
   const created = watchPrCreation(taskId, events)
   const dismissed = created.length === 0 ? new Set<string>() : await prDismissals.list(taskId)
   const kept = created.filter((pr) => !dismissed.has(pr.url))

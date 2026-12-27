@@ -109,7 +109,7 @@ export function AckRow({ ack }: { ack: RequestAck }) {
   const [open, setOpen] = useState(false)
   const Icon = ICONS[ack.outcome]
   return (
-    <li data-ack-id={ack.id}>
+    <div data-ack-id={ack.id}>
       <div className="flex min-w-0 items-center">
         <Hint slow text={ack.what}>
           <button
@@ -143,6 +143,6 @@ export function AckRow({ ack }: { ack: RequestAck }) {
       <Reveal open={open}>
         <Detail ack={ack} />
       </Reveal>
-    </li>
+    </div>
   )
 }

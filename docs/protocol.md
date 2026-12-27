@@ -3914,7 +3914,10 @@ connections to one; NET-5 says how its reach shows that.
   MUST never be relinked automatically. A merged or closed PR is unlinked after its last update.
 - PR-4: PRs linked to an agent that takes updates, or watched by the EA, are polled every
   `pr_poll`; the first sighting is a baseline. Each change is one `pr` update to every linked
-  agent, except three kinds recorded quiet, which never wake an agent or count as waiting.
+  agent, except three kinds recorded quiet, which never wake an agent or count as waiting. Between
+  those polls, PRs with checks running, and those of an agent that pushed within `push_watch`, are
+  polled every `ci_poll`. A failure goes out when seen; a pass MUST hold for `ci_settle` first.
+  Why: a quick check can pass before slower ones have registered.
 
 | Mark                       | When                                                                                                              | Agent gets          |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------- |
@@ -6466,7 +6469,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   where it stood instead of vanishing: it turns inert at once, so no answer goes twice, and focus
   moves to the next card's first control or, with a keyboard, to the chat's message box. A card
   answered here first shows what the answer did (Allowed, Denied) for 450 ms; then it fades and
-  folds its height away in 220 ms, so the cards and rows after it slide into place. A new card
+  folds its height away in 200 ms, so the cards and rows after it slide into place. A new card
   fades in. This holds in an agent's chat, the Requests page and drawer, a desk and the
   notifications. A chat at its newest line stays there through the fold, and rows that arrive
   glide down to it in 200 ms, or move at once past a screen and a half; a chat scrolled up keeps
@@ -6478,6 +6481,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   same time. The row that was pressed stays where it is; closing a fold whose top sits above the
   view closes it at once and brings its top back into view. Under reduced motion every fold
   opens and closes at once.
+- API-53: What appears, leaves or changes moves in the same calm language as a fold: 200 ms on
+  the one calm ease for a move that shifts layout, 150 ms for a small fade, opacity and transform
+  only besides the height or width a row closes, and no bounce or overshoot. A request row on the
+  Requests page or in its drawer, a Missed row, a notification and an agent in Home's Needs you
+  strip arrive by unfolding from nothing and leave by folding away (API-50), so the rows beside
+  them glide instead of jumping; the strip folds away with its last agent. A phone's passing
+  notice line fades in and out, and a newer one fades in over the one it replaces; a failure
+  still stays until dismissed. Menus, popovers, tooltips, hover cards, selects and dialogs fade
+  in and out in 150 ms, and sheets, the phone's agent actions, subagents, linked PRs and EA call
+  sheets and a mod's dock slide in 200 ms, closing as they opened. A count that changes value,
+  the status bar's "N need you", the Needs you diamond counts, a section's or panel tab's badge,
+  the EA's unread count, the queued count, a subagent status count and an open-question count,
+  rises into place and fades up once in 150 ms. Nothing moves on a screen's first draw, and a
+  re-render that changes nothing, as polling and streaming do, never replays an arrival or a
+  count. A button animates its colours, shadow and press only, never its size. Under reduced
+  motion all of it is instant.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files
@@ -6712,7 +6731,7 @@ others.
 | Pollers      | `poller_limits`: interval 1 min to 1 day (default 5 min); timeout 5 to 120 s (default 30); compute 1 s unawaited, 10 s a run; 48 MB; 500 items; output 1 MB; state 16 KB; 3 runs at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| PRs          | Create request 50 links. `pr_poll` 60 s. `ci_poll` 5 s, for at most 60 min a commit. `ci_settle` 10 s. `push_watch` 3 min. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Threads      | `thread_cap` 50. `dm_window` 24 h. `chat_open` 30 min. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min. `thread_title` 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
