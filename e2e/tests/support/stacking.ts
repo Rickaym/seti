@@ -65,11 +65,13 @@ export async function expectCovered(parent: Locator, nested: Locator) {
   expect(painted.slot).toBe('dialog-overlay')
 }
 
-/** Nothing paints over the middle of `layer`. */
+/** Nothing paints over the middle of `layer` once it has finished opening. */
 export async function expectOnTop(layer: Locator) {
-  const box = await boxOf(layer)
-  const painted = await paintedAt(layer, box.x + box.width / 2, box.y + box.height / 2)
-  expect(painted.inside, 'another layer paints over this one').toBe(true)
+  await expect(async () => {
+    const box = await boxOf(layer)
+    const painted = await paintedAt(layer, box.x + box.width / 2, box.y + box.height / 2)
+    expect(painted.inside, 'another layer paints over this one').toBe(true)
+  }).toPass({ timeout: 5000 })
 }
 
 /** Makes the next access change fail, so a failure toast shows over the open dialogs. */
