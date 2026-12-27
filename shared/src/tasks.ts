@@ -382,6 +382,8 @@ export interface PromptPayload {
   held?: boolean
   /** Updates from outside the conversation the agent received with this turn. */
   inputs?: number
+  /** Channel wakes in a row that needed nothing, this one included if its turn needs nothing. */
+  idle_streak?: number
   /** This message stopped the turn that was running when it was sent. */
   interrupted?: boolean
   /** Sent while a turn ran, so Claude Code queued it for the next point the agent can read it. */

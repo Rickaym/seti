@@ -78,5 +78,5 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
     ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
     ...back.map(describeInput),
   ]
-  return { text: sections.join('\n\n'), count: pending.length }
+  return { text: sections.join('\n\n'), count: pending.length, channelEvents: events.length }
 }

@@ -182,7 +182,7 @@ describe('Now', () => {
     })
     await quiet()
     await waitIdle(id)
-    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 1 }])
+    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 1, idle_streak: 1 }])
     expect(sdk.state.prompts[0]).toContain('Deploy failed')
   })
 
@@ -255,7 +255,7 @@ describe('Now', () => {
     await deliverInputs(id, [event('Third')])
     await quiet()
     await waitIdle(id)
-    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 3 }])
+    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 3, idle_streak: 1 }])
     expect(sdk.state.prompts[0]?.match(/<channel-event /g)).toHaveLength(3)
   })
 })
@@ -282,7 +282,7 @@ describe('After turn', () => {
     await deliverInputs(id, [event('Deploy failed', 'after_turn')])
     await quiet()
     await waitIdle(id)
-    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 1 }])
+    expect(await prompts(id)).toEqual([{ text: '', auto: true, inputs: 1, idle_streak: 1 }])
   })
 })
 
