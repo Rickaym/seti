@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher, HookEvent } from '@anthropic-ai/claude-agent-sdk'
 import { urlAllowed, WEBFETCH_BLOCKED, type SandboxPolicy } from '@seti/shared'
+import { hostAsk } from './egress-answers.js'
 
 /** Where credentials live on this machine. */
 export interface SandboxContext {
@@ -140,6 +141,19 @@ export const unsandboxedHookRules = (): string[] =>
     RUNS_UNSANDBOXED.map((entry) => `/${entry}`),
   )
 
+/** Why WebFetch may not open the URL and what to do, since a subagent often lacks request_change. */
+function webFetchRefusal(url: string | null): string {
+  if (url === null || !URL.canParse(url)) {
+    return `${url ?? 'this URL'} is not on it. Give a full URL, starting with https://.`
+  }
+  const { hostname, port } = new URL(url)
+  return (
+    `${url} is not on it, so retrying will not help. Ask for ${hostname} ` +
+    `${hostAsk(hostname, port === '' ? undefined : Number(port))} and wait. If you lack ` +
+    'that tool, report the host to your caller, or to the user if you have none.'
+  )
+}
+
 /** The proxy refuses other hosts too; the hook says why before a request is made. */
 function webFetchGuard(allowed: () => Promise<readonly string[]>): HookCallback {
   return async (input) => {
@@ -147,7 +161,7 @@ function webFetchGuard(allowed: () => Promise<readonly string[]>): HookCallback 
     if (url !== null && urlAllowed(url, await allowed())) {
       return {}
     }
-    const reason = `${WEBFETCH_BLOCKED}: ${url ?? 'this URL'} is not on it. Ask the user to add the host in Seti.`
+    const reason = `${WEBFETCH_BLOCKED}: ${webFetchRefusal(url)}`
     return Promise.resolve({
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
     })
