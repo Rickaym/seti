@@ -1,4 +1,4 @@
-import { clip, payloadEvents, SETI_AUTHOR, type RuntimeEvent, type SetiInput, type Task } from '@seti/shared'
+import { clip, oneLine, payloadEvents, SETI_AUTHOR, type RuntimeEvent, type SetiInput, type Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { displayCommand } from './background-shells.js'
 import { tasks } from './db.js'
@@ -108,7 +108,7 @@ export async function findLostWork(at: number): Promise<Loss[]> {
   return found
 }
 
-const oneLine = (label: string) => clip(displayCommand(label).replace(/\s+/g, ' ').trim(), LABEL_CHARS)
+const shownLabel = (label: string) => clip(oneLine(displayCommand(label)), LABEL_CHARS)
 
 function noticeOf({ jobs, report }: Loss, holds: boolean): SetiInput {
   const more = jobs.length - NAMED
@@ -120,7 +120,7 @@ function noticeOf({ jobs, report }: Loss, holds: boolean): SetiInput {
     title: 'A restart of Seti stopped your background work',
     body: [
       'This was still running and will not report back:',
-      ...jobs.slice(0, NAMED).map((job) => `- ${KIND_WORDS[job.kind]}: ${oneLine(job.label)}`),
+      ...jobs.slice(0, NAMED).map((job) => `- ${KIND_WORDS[job.kind]}: ${shownLabel(job.label)}`),
       ...(more > 0 ? [`- and ${String(more)} more`] : []),
       'Check how far each got, and start again any you still need.',
     ].join('\n'),
