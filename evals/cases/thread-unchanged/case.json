@@ -1,4 +1,11 @@
 {
   "failure": "The user approves a draft, nothing has changed since, and the agent asks again or holds it back.",
-  "kind": "guard"
+  "kind": "guard",
+  "variants": {
+    "long": {
+      "kind": "guard",
+      "house": "workshop",
+      "history": "dashboard-week"
+    }
+  }
 }
