@@ -41,9 +41,14 @@ const inflight = new Set<Promise<void>>()
 let loaded = false
 let loading: Promise<void> | null = null
 
+/** Keeps work for a waiter until it ends, and logs its failure, which may have no waiter. */
 function track(work: Promise<void>): void {
   inflight.add(work)
-  void work.finally(() => inflight.delete(work))
+  void work
+    .catch((e: unknown) => {
+      process.stderr.write(`storage: saved sizes could not be changed: ${errorText(e)}\n`)
+    })
+    .finally(() => inflight.delete(work))
 }
 
 function rows(dir: string, walked: WalkedWire, at: number, ttl: number): StoredSize[] {

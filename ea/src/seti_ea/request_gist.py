@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from loguru import logger
+
 from seti_ea.speech import GithubKind, speakable
 from seti_ea.toolkit import dicts
 
@@ -16,6 +18,8 @@ Asks = Literal["yes", "word", "none"]
 
 # Seti's EA_READ_BACK_CHARS: a longer call is allowed in Seti only.
 READ_BACK_CHARS = 600
+# What a call does when its own fields defeat the words below; it is never the whole effect.
+UNCLEAR = "do something Seti cannot put in a few words"
 NAME_CHARS = 40
 TITLE_CHARS = 60
 PROMPT_WORDS = 20
@@ -143,7 +147,8 @@ def _segments(command: str) -> list[list[str]]:
             segments.append([])
         else:
             segments[-1].append(token)
-    return [_unwrapped([t for t in seg if not re.match(r"^\w+=", t)]) for seg in segments if seg]
+    commands = ([t for t in seg if not re.match(r"^\w+=", t)] for seg in segments)
+    return [_unwrapped(command) for command in commands if command]
 
 
 def _refs(refs: list[str]) -> str:
@@ -344,6 +349,15 @@ def plain_words(request: Mapping[str, Any], *, fenced: bool = False) -> str | No
 
 
 def call_gist(request: Mapping[str, Any], *, fenced: bool = False) -> tuple[str, bool, bool]:
+    """`_described`, or `UNCLEAR` for a call it fails on, so one request never hides the others."""
+    try:
+        return _described(request, fenced=fenced)
+    except Exception as e:
+        logger.debug(f"EA cannot describe request {request.get('id')}: {type(e).__name__}")
+        return UNCLEAR, True, False
+
+
+def _described(request: Mapping[str, Any], *, fenced: bool) -> tuple[str, bool, bool]:
     """What a held call does in a few words, whether it sends text outward, and whether it is plain.
 
     Plain means the words state the whole effect, so a bare yes may allow it: Seti's plain words for
@@ -390,7 +404,7 @@ def whole(request: Mapping[str, Any]) -> bool:
     text = str(request.get("input") or "")
     try:
         json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return False
     return len(" ".join(text.split())) <= READ_BACK_CHARS
 

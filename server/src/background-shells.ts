@@ -245,11 +245,12 @@ export async function shellIndex(taskId: string): Promise<ShellIndex> {
   }
   const next = (catchUps.get(taskId) ?? Promise.resolve(index)).then(run, run)
   catchUps.set(taskId, next)
-  void next.finally(() => {
+  const forget = () => {
     if (catchUps.get(taskId) === next) {
       catchUps.delete(taskId)
     }
-  })
+  }
+  void next.then(forget, forget)
   return next
 }
 

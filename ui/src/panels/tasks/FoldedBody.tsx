@@ -1,5 +1,15 @@
 import { ChevronDown } from 'lucide-react'
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { useFoldGlide } from '@/components/motion/use-fold-glide'
 import { Button } from '@/components/ui/button'
 import { FindFocusContext } from '@/hooks/useFindMarks'
@@ -11,14 +21,35 @@ import { KeepViewContext } from '@/panels/tasks/fold-context'
 /** Whether the closed text runs past its fold: two lines, or the same height of blocks. */
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
-/** Keeps an opened bounded fold's card end, where its answer buttons sit, in reach. */
-function useInReach(root: RefObject<HTMLDivElement | null>, opened: boolean) {
+/**
+ * Keeps an opening bounded fold's card end, where its answer buttons sit, in reach as it grows.
+ * Returns what ends that at its full height, so the reader's own scrolling then stays.
+ */
+function useInReach(root: RefObject<HTMLDivElement | null>, opened: boolean): () => void {
+  const finish = useRef<(() => void) | null>(null)
   useLayoutEffect(() => {
     const el = root.current
-    if (opened && el !== null) {
+    if (!opened || el === null) {
+      return undefined
+    }
+    const keep = () => {
       keepCardEndInReach(el.parentElement ?? el)
     }
+    const growth = new ResizeObserver(keep)
+    growth.observe(el)
+    finish.current = () => {
+      keep()
+      growth.disconnect()
+    }
+    return () => {
+      growth.disconnect()
+      finish.current = null
+    }
   }, [root, opened])
+  return useCallback(() => {
+    finish.current?.()
+    finish.current = null
+  }, [])
 }
 
 /** The message row holding `el`, and whether its top sits above the chat's view. */
@@ -82,13 +113,14 @@ export function FoldedBody({ children, className, bounded }: Props) {
   }, [open])
 
   const scrolls = open && bounded !== undefined
-  useInReach(root, scrolls)
+  const onOpened = useInReach(root, scrolls)
   const {
     toggle: glide,
     show,
     expanded,
   } = useFoldGlide(body, open, setOpen, {
     instantClose: () => body.current !== null && rowAbove(body.current).above,
+    onOpened,
   })
 
   useEffect(() => {

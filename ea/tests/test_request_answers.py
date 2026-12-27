@@ -84,6 +84,29 @@ async def test_a_typed_yes_after_the_read_back_allows_the_call_once(fake: FakeSe
     assert fake.answered_requests == [{"decision": "allow", "id": REQ, "ask": 1}]
 
 
+async def test_a_command_that_starts_with_a_variable_is_read_back_whole(fake: FakeSeti) -> None:
+    command = 'BODY="$(cat notes.md)" && gh pr create --body "$BODY"'
+    fake.permission_requests = [held(input=json.dumps({"command": command}))]
+    chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
+    [asked] = results(await events_of(chat, "Let the logout agent open its PR"))
+    assert "That allows Fix the logout button to run Bash: " in asked["text"]
+    assert "gh pr create --body" in asked["text"]
+
+
+async def test_a_call_that_cannot_be_described_is_read_back_whole(
+    fake: FakeSeti, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object) -> None:
+        raise IndexError
+
+    monkeypatch.setattr("seti_ea.request_gist._mcp", fail)
+    sends = {"channel": "C0123456789", "message": "Deploy is done"}
+    fake.permission_requests = [held(tool_name="mcp__chat__send_message", input=json.dumps(sends))]
+    chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
+    [asked] = results(await events_of(chat, "Let the logout agent send it"))
+    assert '"channel": "C0123456789"' in asked["text"]
+
+
 async def test_the_read_back_of_a_merge_uses_setis_plain_words(fake: FakeSeti) -> None:
     words = {"text": "Merge acme/web#582 by squash", "title": "feat: slot weights", "quoted": False}
     fake.permission_requests = [

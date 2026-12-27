@@ -10,6 +10,7 @@ import {
   scrubSummary,
   scrubValue,
 } from './scrub.js'
+import { expectLinear } from './test-scaling.js'
 
 describe('redactSecrets', () => {
   it.each([
@@ -199,26 +200,15 @@ describe('Google OAuth tokens', () => {
   it('stays linear on long runs of token characters', () => {
     const runs = (n: number) =>
       `ya29.${'a'.repeat(30)}${'.a'.repeat(n)} 1//0${'b-'.repeat(n)} ya29.${'a.'.repeat(n)} ${'1//0b ya29.a '.repeat(n / 4)}`
-    const both = (text: string) => () => {
-      expect(redactCredentials(text)).toContain('[redacted]')
-      expect(redactSecrets(text)).toContain('[redacted]')
-    }
-    const once = fastest(both(runs(3_000)))
-    const twice = fastest(both(runs(6_000)))
-    expect(twice).toBeLessThan(once * 3)
+    expectLinear((size) => {
+      const text = runs(size)
+      return () => {
+        expect(redactCredentials(text)).toContain('[redacted]')
+        expect(redactSecrets(text)).toContain('[redacted]')
+      }
+    }, 3_000)
   })
 })
-
-/** The fastest of a few runs, in milliseconds, so one slow run does not decide a ratio. */
-function fastest(run: () => void): number {
-  let best = Number.POSITIVE_INFINITY
-  for (let i = 0; i < 3; i += 1) {
-    const started = performance.now()
-    run()
-    best = Math.min(best, performance.now() - started)
-  }
-  return best
-}
 
 describe('session material', () => {
   const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')

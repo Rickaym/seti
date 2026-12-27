@@ -7,6 +7,7 @@ import type { CloudflareAccess, PublicAccess } from './config.js'
 import { clientNetwork } from './rate-limit.js'
 import { createSetupCode, storeEnforced } from './seti-auth.js'
 import { auditEvents } from './store/audit.js'
+import { passkeyRows } from './store/auth.js'
 import { USER_AUTH } from './test-auth.js'
 import { SoftAuthenticator } from './test-authenticator.js'
 
@@ -471,11 +472,26 @@ describe('enforcement', () => {
     const check = await data<Started>(await call(app, 'POST /api/auth/step-up/options', signedIn, {}))
     const answer = { ceremony: check.ceremony, response: twoKey.assert(check.options.challenge) }
     await data(await call(app, 'POST /api/auth/step-up', signedIn, answer))
+    const remove = passkeyRows.deleteUnlessLast
+    let open = () => undefined
+    const bothIn = new Promise<undefined>((resolve) => {
+      open = () => {
+        resolve(undefined)
+      }
+    })
+    const removing = vi.spyOn(passkeyRows, 'deleteUnlessLast').mockImplementation(async (id, keepHost) => {
+      if (removing.mock.calls.length === 2) {
+        open()
+      }
+      await bothIn
+      return remove(id, keepHost)
+    })
     const statuses = await Promise.all(
       [one, two].map(
         async ({ passkey }) => (await call(app, `DELETE /api/auth/passkeys/${passkey.id}`, signedIn)).status,
       ),
     )
+    removing.mockRestore()
     expect(statuses.toSorted((a, b) => a - b)).toEqual([200, 409])
     const left = await data<PasskeyInfo[]>(await call(app, 'GET /api/auth/passkeys', local))
     expect(left.filter((passkey) => passkey.rp_id === host)).toHaveLength(1)
