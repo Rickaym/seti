@@ -60,6 +60,8 @@ test('on a phone a long message opens whole in place and the answer buttons stay
   await openLongText(card, async (more) => {
     await more.tap()
   })
+  const excerpt = card.getByRole('region', { name: 'Message being answered' })
+  await expect.poll(async () => excerpt.evaluate((el) => el.getAnimations().length)).toBe(0)
   await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeInViewport()
   await expectFitsPhone(page, 'a reply notification with a long message open')
   await card.screenshot({ path: test.info().outputPath('replying-long-open-notice-phone.png') })

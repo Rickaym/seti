@@ -12,13 +12,29 @@ import { KeepViewContext } from '@/panels/tasks/fold-context'
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
 /** Keeps an opened bounded fold's card end, where its answer buttons sit, in reach. */
-function useInReach(root: RefObject<HTMLDivElement | null>, opened: boolean) {
+function useInReach(body: RefObject<HTMLDivElement | null>, opened: boolean) {
   useLayoutEffect(() => {
-    const el = root.current
-    if (opened && el !== null) {
-      keepCardEndInReach(el.parentElement ?? el)
+    const el = body.current
+    if (!opened || el === null) {
+      return undefined
     }
-  }, [root, opened])
+    // Wait for the opening glide to release the height before measuring the scroll area.
+    const reveal = () => {
+      keepCardEndInReach(el.parentElement?.parentElement ?? el)
+    }
+    const animations = el.getAnimations()
+    if (animations.length === 0) {
+      reveal()
+    }
+    for (const animation of animations) {
+      animation.addEventListener('finish', reveal)
+    }
+    return () => {
+      for (const animation of animations) {
+        animation.removeEventListener('finish', reveal)
+      }
+    }
+  }, [body, opened])
 }
 
 /** The message row holding `el`, and whether its top sits above the chat's view. */
@@ -82,7 +98,6 @@ export function FoldedBody({ children, className, bounded }: Props) {
   }, [open])
 
   const scrolls = open && bounded !== undefined
-  useInReach(root, scrolls)
   const {
     toggle: glide,
     show,
@@ -90,6 +105,8 @@ export function FoldedBody({ children, className, bounded }: Props) {
   } = useFoldGlide(body, open, setOpen, {
     instantClose: () => body.current !== null && rowAbove(body.current).above,
   })
+
+  useInReach(body, expanded && scrolls)
 
   useEffect(() => {
     const row = body.current?.closest<HTMLElement>('[data-message-id]')
