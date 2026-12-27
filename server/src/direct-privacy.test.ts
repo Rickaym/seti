@@ -12,9 +12,10 @@ import { appendMessage, endSession } from './runner.js'
 import { prepareAsk } from './side-chat/ask.js'
 import { messageSearch } from './store/search.js'
 import { taskDigest, transcriptPage } from './task-actions.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 import { openWorkspace } from './workspace/engine.js'
 
@@ -61,7 +62,7 @@ const recipient = await make(ids.recipient, 'Privacy recipient')
 const third = await make(ids.third, 'Privacy third')
 const to = (await ensureMember(recipient)).handle
 
-await postTeamMessage({ kind: 'task', taskId: sender.id }, SECRET, { to })
+await postAndSettle({ kind: 'task', taskId: sender.id }, SECRET, { to })
 await waitIdle(recipient.id)
 const posted = JSON.stringify({ message: { text: SECRET, to_kind: 'task', to_task_id: recipient.id } }, null, 1)
 await appendMessage(sender.id, {
@@ -128,7 +129,7 @@ describe('a direct message in a transcript', () => {
   })
 
   it('shows the EA the direct messages it is party to', async () => {
-    await postTeamMessage({ kind: 'ea' }, 'Only for you and me', { to })
+    await postAndSettle({ kind: 'ea' }, 'Only for you and me', { to })
     await waitIdle(recipient.id)
     const text = await (await sendRaw('GET', `/tasks/${recipient.id}/messages`)).text()
     expect(text).toContain('Only for you and me')

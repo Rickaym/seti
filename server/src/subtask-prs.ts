@@ -2,7 +2,7 @@ import type { InputSubtask, SubtaskBrief } from '@seti/shared'
 import { auditSubtaskPrLink } from './audit.js'
 import type { CreatedPr } from './pr-link.js'
 import { subtaskPrs } from './store/subtasks.js'
-import { agentTodos, foldedChanges, subtaskBriefs, subtaskOf } from './subtask-cache.js'
+import { agentTodos, foldedChanges, subtaskBrief, subtaskBriefs } from './subtask-cache.js'
 import { publish } from './task-events.js'
 
 type Linker = 'agent' | 'user'
@@ -51,7 +51,7 @@ export async function linkSubagentPrs(
 ): Promise<boolean> {
   let changed = false
   for (const { url, parent } of created) {
-    const subtask = parent === null ? null : await subtaskOf(taskId, parent, openSince)
+    const subtask = parent === null ? null : await subtaskBrief(taskId, parent, openSince)
     if (subtask !== null) {
       changed = (await linkSubtaskPr(taskId, url, subtask, 'agent')) || changed
     }
@@ -68,7 +68,7 @@ export async function inputSubtask(
   toolUseId: string,
   openSince: number | null,
 ): Promise<InputSubtask | null> {
-  const subtask = await subtaskOf(taskId, toolUseId, openSince)
+  const subtask = await subtaskBrief(taskId, toolUseId, openSince)
   if (subtask === null) {
     return null
   }

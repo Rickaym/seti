@@ -27,7 +27,6 @@ interface Draft {
   sdk_task_id: string | null
   description: string
   subagent_type: string | null
-  prompt: string
   background: boolean
   ended: Ended | null
   /** The runtime reported on it while Seti ran it, so a query closed without an outcome ended it. */
@@ -38,7 +37,17 @@ interface Draft {
   usage: SubtaskUsage | null
   started_at: string
   ended_at: string | null
-  result: string | null
+  /** The first line of its final report, and the id of the message that holds the report. */
+  summary: string | null
+  result_id: number | null
+}
+
+/** What a subtask index keeps, as plain data that a restart can read back. */
+export interface SavedSubtasks {
+  lastId: number
+  drafts: Draft[]
+  /** Each name a subagent is addressed by, with the subagent's place in `drafts`. */
+  names: [string, number][]
 }
 
 type Patch = Partial<Draft>
@@ -65,7 +74,6 @@ function newDraft(
     sdk_task_id: null,
     description: subagent.label,
     subagent_type: subagent.agentType ?? null,
-    prompt: subagent.prompt ?? '',
     background: subagent.background === true,
     ended: null,
     live: false,
@@ -74,25 +82,33 @@ function newDraft(
     usage: null,
     started_at: row.created_at,
     ended_at: null,
-    result: null,
+    summary: null,
+    result_id: null,
   }
+}
+
+/** A new final report: what the list shows of it, and where the whole text is. */
+const report = (row: MessageRow, text: string): Patch => ({ summary: firstLine(text), result_id: row.id })
+
+const endText = ({ status, result }: EventOf<'tool.ended'>): string => {
+  const body = result.agent?.text ?? result.text
+  return status === 'error' ? body : (result.agent?.report ?? body)
 }
 
 /** What the subagent call's own result says: launched in the background, failed, or finished. */
 function agentResultPatch(draft: Draft, row: MessageRow, event: EventOf<'tool.ended'>): Patch {
   const { result } = event
-  const body = result.agent?.text ?? result.text
   if (result.job !== undefined) {
     return { background: true }
   }
   if (event.status === 'error') {
-    return { result: body, ended: 'failed', ended_at: row.created_at }
+    return { ...report(row, endText(event)), ended: 'failed', ended_at: row.created_at }
   }
   if (result.agent?.done !== true && draft.background) {
     return {}
   }
   const usage = result.agent?.usage === undefined ? draft.usage : usageOf(result.agent.usage)
-  return { result: result.agent?.report ?? body, usage, ended: 'completed', ended_at: row.created_at }
+  return { ...report(row, endText(event)), usage, ended: 'completed', ended_at: row.created_at }
 }
 
 const startedPatch = (draft: Draft, row: MessageRow, event: EventOf<'job.started'>): Patch => ({
@@ -114,13 +130,14 @@ function updatedPatch(draft: Draft, row: MessageRow, event: EventOf<'job.updated
   if (ended === undefined || draft.ended !== null) {
     return { background }
   }
-  return { background, ended, ended_at: event.endedAt ?? row.created_at, result: draft.result ?? event.error ?? null }
+  const failure = draft.result_id === null && event.error !== undefined ? report(row, event.error) : {}
+  return { background, ended, ended_at: event.endedAt ?? row.created_at, ...failure }
 }
 
 const endedPatch = (draft: Draft, row: MessageRow, event: EventOf<'job.ended'>): Patch => ({
   ended: event.status,
   ended_at: row.created_at,
-  result: event.summary.trim() === '' ? draft.result : event.summary,
+  ...(event.summary.trim() === '' ? {} : report(row, event.summary)),
   usage: event.usage === undefined ? draft.usage : usageOf(event.usage),
 })
 
@@ -145,9 +162,9 @@ const isJob = (event: RuntimeEvent): event is JobEvent =>
 
 const callOf = (event: JobEvent): string | null => (event.type === 'job.updated' ? null : event.callId)
 
-function firstLine(value: string | null): string | null {
+function firstLine(value: string): string | null {
   const line = value
-    ?.split('\n')
+    .split('\n')
     .map((part) => part.replace(/[#*`>]/g, '').trim())
     .find((part) => part !== '')
   if (line === undefined) {
@@ -182,7 +199,7 @@ function briefOf(draft: Draft, openSince: number | null): SubtaskBrief {
     usage: draft.usage,
     started_at: draft.started_at,
     ended_at: draft.ended_at,
-    summary: firstLine(draft.result),
+    summary: draft.summary,
     pr_urls: [],
   }
 }
@@ -198,6 +215,31 @@ export class SubtaskIndex {
   private readonly byCall = new Map<string, Draft>()
   /** Subagents by the SDK task id, agent id or name that SendMessage addresses them with. */
   private readonly byAgent = new Map<string, Draft>()
+
+  static from({ lastId, drafts, names }: SavedSubtasks): SubtaskIndex {
+    const index = new SubtaskIndex()
+    index.lastId = lastId
+    for (const draft of drafts) {
+      index.drafts.push(draft)
+      draft.tool_use_ids.forEach((id) => index.byCall.set(id, draft))
+    }
+    for (const [name, at] of names) {
+      const draft = drafts[at]
+      if (draft !== undefined) {
+        index.byAgent.set(name, draft)
+      }
+    }
+    return index
+  }
+
+  save(): SavedSubtasks {
+    const places = new Map(this.drafts.map((draft, at) => [draft, at]))
+    return {
+      lastId: this.lastId,
+      drafts: this.drafts,
+      names: [...this.byAgent].map(([name, draft]) => [name, places.get(draft) ?? -1]),
+    }
+  }
 
   /** Folds one message in; true when it changed a subtask. Older messages are ignored. */
   apply(row: MessageRow): boolean {
@@ -220,14 +262,47 @@ export class SubtaskIndex {
     return this.drafts.map((draft) => briefOf(draft, openSince))
   }
 
-  /** One subtask with its prompt and final report, found by any of its tool use ids. */
-  find(toolUseId: string, openSince: number | null): Subtask | null {
+  /** One subtask, found by any of its tool use ids. */
+  find(toolUseId: string, openSince: number | null): SubtaskBrief | null {
     const draft = this.byCall.get(toolUseId)
-    if (!draft) {
-      return null
+    return draft === undefined ? null : briefOf(draft, openSince)
+  }
+
+  /** The ids of the messages that hold a subtask's prompt and, once it reported, its report. */
+  sources(toolUseId: string): number[] {
+    const draft = this.byCall.get(toolUseId)
+    return draft === undefined ? [] : [draft.message_id, ...(draft.result_id === null ? [] : [draft.result_id])]
+  }
+
+  /** A subtask's prompt and final report, read from the messages `sources` names. */
+  texts(toolUseId: string, rows: readonly MessageRow[]): Pick<Subtask, 'prompt' | 'result'> {
+    const draft = this.byCall.get(toolUseId)
+    let prompt = ''
+    let result: string | null = null
+    for (const row of rows) {
+      for (const event of rowEvents(row)) {
+        if (event.type === 'tool.started' && event.call.callId === draft?.tool_use_id) {
+          prompt = event.call.subagent?.prompt ?? ''
+        } else if (row.id === draft?.result_id && (result === null || event.type !== 'job.updated')) {
+          result = this.reportIn(draft, event) ?? result
+        }
+      }
     }
-    const result = draft.result === null ? null : trimText(draft.result)
-    return { ...briefOf(draft, openSince), prompt: trimText(draft.prompt), result }
+    return { prompt: trimText(prompt), result: result === null ? null : trimText(result) }
+  }
+
+  /** The final report an event of the message that set it carries, if it does. */
+  private reportIn(draft: Draft, event: RuntimeEvent): string | undefined {
+    if (event.type === 'tool.ended') {
+      return event.callId === draft.tool_use_id && event.result.job === undefined ? endText(event) : undefined
+    }
+    if ((event.type !== 'job.ended' && event.type !== 'job.updated') || this.byAgent.get(event.jobId) !== draft) {
+      return undefined
+    }
+    if (event.type === 'job.updated') {
+      return event.error
+    }
+    return event.summary.trim() === '' ? undefined : event.summary
   }
 
   private alias(draft: Draft, toolUseId: string): void {

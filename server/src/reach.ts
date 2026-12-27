@@ -68,13 +68,13 @@ async function mcpUse(taskId: string, since: string): Promise<Map<string, ReachU
   return new Map(rows.map((row) => [row.server, { requests: row.calls, writes: null, last_day: row.day }]))
 }
 
-async function reachFacts(task: Task, since: string, probe: boolean): Promise<ReachFacts> {
-  const access = await effectiveAccess(task, probe)
+async function reachFacts(task: Task, since: string, read: 'prompt' | 'route'): Promise<ReachFacts> {
+  const access = await effectiveAccess(task, read === 'route')
   const [policy, connections, credential, refused, use, routes, model, sockets] = await Promise.all([
     sandboxPolicy.get(),
     taskConnections(task),
     credentialHosts.forTask(task.id),
-    stillRefused(task.id),
+    read === 'route' ? stillRefused(task.id) : [],
     mcpUse(task.id, since),
     egressDays.byRoute(task.id, since),
     modelLogin(task),
@@ -113,7 +113,7 @@ const movingShown = (facts: ReachFacts, read: 'prompt' | 'route') =>
 async function buildReach(task: Task, days: number, read: 'prompt' | 'route'): Promise<AgentReach> {
   const since = windowStart(days)
   const [facts, reached, counting] = await Promise.all([
-    reachFacts(task, since, read === 'route'),
+    reachFacts(task, since, read),
     egressDays.forTask(task.id, since),
     countingSince(task),
   ])
@@ -122,7 +122,10 @@ async function buildReach(task: Task, days: number, read: 'prompt' | 'route'): P
   return { ...base, items: reachItems(facts), reached, sockets: [...facts.sockets], moving }
 }
 
-/** The record without the reader check, for the agent's prompt; it starts no MCP probe. */
+/**
+ * The record without the reader check, for the agent's prompt. It starts no MCP probe and leaves
+ * out refused hosts, which the prompt never names and only a walk of the transcript finds.
+ */
 export const reachOf = async (task: Task): Promise<AgentReach> => buildReach(task, 7, 'prompt')
 
 /**

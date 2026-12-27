@@ -65,8 +65,8 @@ async def test_post_sends_the_text_and_says_what_it_reached(tools: EaTools, fake
     assert result.ok
     assert fake_seti.posts() == [("/api/team/messages", {"text": "@voicemail the release is at 3pm @nobody"})]
     assert result.text == (
-        "Posted to the group chat. Reached mid-turn: @voicemail; reached at the next step: @dashboard; "
-        "waiting for the next turn: @docs; deafened, so not told: @login. No task has the handle @nobody."
+        "Posted to the group chat. Reaches mid-turn: @voicemail; reaches at the next step: @dashboard; "
+        "waits for the next turn of: @docs; deafened, so not told: @login. No task has the handle @nobody."
     )
     assert result.summary == "Posted to the group chat, 3 agents"
 
@@ -94,10 +94,10 @@ def test_authors_and_outcomes_read_plainly() -> None:
     assert team_author({"author_kind": "user"}) == "the user"
     assert team_author({"author_kind": "task", "author_handle": "docs"}) == "@docs"
     assert team_outcome([delivery("a", "start"), delivery("b", "start")], []) == (
-        "Posted to the group chat. Started: @a and @b."
+        "Posted to the group chat. Starts: @a and @b."
     )
     assert team_outcome([delivery("a", "start")], [], ["old"]) == (
-        "Posted to the group chat. Started: @a. @old is archived and got nothing until restored."
+        "Posted to the group chat. Starts: @a. @old is archived and got nothing until restored."
     )
     assert reply_outcome([], ["old"]) == (
         "Replied in the group chat. @old is archived and got nothing until restored."
@@ -145,7 +145,7 @@ async def test_a_direct_message_finds_the_agent_by_title_and_names_who_sees_it(
     assert result.ok
     assert fake_seti.posts() == [("/api/team/messages", {"text": "Also add a test", "to": "button"})]
     assert result.text == (
-        "Sent @button a direct message; it joined its running turn. Only you, @button and the user see it."
+        "Sent @button a direct message; it joins its running turn. Only you, @button and the user see it."
     )
     by_handle = await tools.call("post_team_chat", {"to": "@button", "text": "Thanks"})
     assert by_handle.summary == "Sent @button a direct message"

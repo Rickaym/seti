@@ -15,9 +15,10 @@ import {
 import { tasks } from '../db.js'
 import { callSetiTool, setiToolSets } from '../seti-tools/server.js'
 import * as slack from '../slack/web-thread.js'
+import { threadFollows } from '../store/threads.js'
 import { changeMod } from './actions.js'
 import { modHost } from './bundled.js'
-import { canReadSlack } from './native-slack.js'
+import { slackToolNames } from './native-slack.js'
 
 const mod = 'native-slack'
 const id = randomUUID()
@@ -51,7 +52,7 @@ async function setup(host = 'slack.com') {
 
 afterEach(async () => {
   vi.restoreAllMocks()
-  await changeMod(mod, { enabled: false, settings: { connection: '', grants: '', files: false } })
+  await changeMod(mod, { enabled: false, settings: { connection: '', grants: '', files: false, history: false } })
 })
 
 it('only the user can enable Slack thread reads and grant channels', async () => {
@@ -64,7 +65,7 @@ it('only the user can enable Slack thread reads and grant channels', async () =>
 it('refuses a connection for another host', async () => {
   const connection = await setup('example.com')
   try {
-    expect(await canReadSlack(id)).toBe(false)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(false)
     expect(await tool()).toBeUndefined()
   } finally {
     await deleteConnection(connection)
@@ -109,17 +110,17 @@ it('checks discovery, exact agent and channel grants, revocation during a read a
 it('requires dedicated access and fresh grants after a token rotation', async () => {
   const connection = await setup()
   try {
-    expect(await canReadSlack(id)).toBe(true)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(true)
     await setConnectionProfiles(connection, ['default'])
-    expect(await canReadSlack(id)).toBe(false)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(false)
     await setConnectionProfiles(connection, [])
     const grants = await stamped(connection)
     await setConnectionValue(connection, 'value', `${token}2`)
-    expect(await canReadSlack(id)).toBe(false)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(false)
     await changeMod(mod, { settings: { grants } })
-    expect(await canReadSlack(id)).toBe(false)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(false)
     await changeMod(mod, { settings: { grants: await stamped(connection) } })
-    expect(await canReadSlack(id)).toBe(true)
+    expect((await slackToolNames(id)).has('mod_native-slack_read')).toBe(true)
   } finally {
     await deleteConnection(connection)
   }
@@ -179,5 +180,58 @@ it('requires separate file access, saves in the calling workspace and checks tok
   } finally {
     await deleteConnection(connection)
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('lists only granted channels and active matching follows without touching delivery state', async () => {
+  const connection = await setup()
+  const at = new Date().toISOString()
+  const other = 'C9876543210'
+  try {
+    for (const container of [args.channel, other]) {
+      await threadFollows.add(
+        id,
+        { service: 'slack', space: 'example', container, thread: args.ts, since: args.ts, url: null, every: false },
+        'kept',
+        at,
+      )
+    }
+    const before = await threadFollows.forTask(id)
+    const list =
+      (await setiToolSets(agent)).full.find((entry) => entry.name === 'mod_native-slack_channels') ?? expect.fail()
+    const result = await callSetiTool(list, id, {})
+    expect(result.content[0]?.text).toContain(args.ts)
+    expect(result.content[0]?.text).toContain(args.channel)
+    expect(result.content[0]?.text).not.toContain(other)
+    expect(await threadFollows.forTask(id)).toEqual(before)
+    await changeMod(mod, { settings: { grants: '' } })
+    expect((await callSetiTool(list, id, {})).isError).toBe(true)
+  } finally {
+    await deleteConnection(connection)
+  }
+})
+
+it('requires opt-in and a matching channel before every history call', async () => {
+  const connection = await setup()
+  const historyTool = async () =>
+    (await setiToolSets(agent)).full.find((entry) => entry.name === 'mod_native-slack_history')
+  const history = vi
+    .spyOn(slack, 'readSlackHistory')
+    .mockResolvedValue({ channel: args.channel, messages: [], before: null })
+  try {
+    expect(await historyTool()).toBeUndefined()
+    await changeMod(mod, { settings: { history: true } })
+    const entry = (await historyTool()) ?? expect.fail()
+    expect((await callSetiTool(entry, id, { channel: 'C9876543210' })).isError).toBe(true)
+    expect((await callSetiTool(entry, id, { ...args })).isError).toBe(true)
+    expect(history).not.toHaveBeenCalled()
+    const target = { channel: args.channel, before: args.ts }
+    expect((await callSetiTool(entry, id, target)).content[0]?.text).toContain('"messages"')
+    expect(history).toHaveBeenCalledWith(target, token)
+    await changeMod(mod, { settings: { history: false } })
+    expect((await callSetiTool(entry, id, target)).isError).toBe(true)
+    expect(history).toHaveBeenCalledTimes(1)
+  } finally {
+    await deleteConnection(connection)
   }
 })

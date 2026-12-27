@@ -12,6 +12,14 @@ import {
 type Change = NonNullable<ToolCall['plan']>
 type Report = NonNullable<EventOf<'tool.ended'>['result']['plan']>
 
+/** What a todo index keeps, as plain data that a restart can read back. */
+export interface SavedTodos {
+  lastId: number
+  items: AgentTodo[]
+  session: string | null
+  calls: [string, Change][]
+}
+
 const isStatus = (value: unknown): value is TodoStatus =>
   typeof value === 'string' && (TODO_STATUSES as readonly string[]).includes(value)
 
@@ -26,6 +34,19 @@ export class TodoIndex {
   private items: AgentTodo[] = []
   private session: string | null = null
   private readonly calls = new Map<string, Change>()
+
+  static from({ lastId, items, session, calls }: SavedTodos): TodoIndex {
+    const index = new TodoIndex()
+    index.lastId = lastId
+    index.items = items
+    index.session = session
+    calls.forEach(([id, change]) => index.calls.set(id, change))
+    return index
+  }
+
+  save(): SavedTodos {
+    return { lastId: this.lastId, items: this.items, session: this.session, calls: [...this.calls] }
+  }
 
   /** Folds one message in; true when it changed the list. Older messages are ignored. */
   apply(row: MessageRow): boolean {

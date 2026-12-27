@@ -1,10 +1,9 @@
 import type { IntegrationStatus, McpConnector } from '@seti/shared'
 import { Hash, Mail, MessageCircle, RefreshCw, ChevronDown } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { useState } from 'react'
 import { SettingSwitch } from '@/components/SettingSwitch'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
 import { relativeTime } from '@/lib/time'
@@ -15,11 +14,13 @@ import { ConnectGmail } from './ConnectGmail'
 import { ConnectWhatsApp } from './ConnectWhatsApp'
 import { IntegrationAccess } from './IntegrationAccess'
 import { IntegrationAccount, SlackInstall } from './IntegrationAccount'
+import { IntegrationHealth } from './IntegrationHealth'
 import { IntegrationInventory } from './IntegrationInventory'
 import { IntegrationReplies } from './IntegrationReplies'
 import { SlackEditor } from './SlackEditor'
 import { WhatsAppBridge, WhatsAppSetup } from './WhatsAppBridge'
-import { statuses, refreshAccounts } from './integration-accounts'
+import { ThreadedRepliesLine } from './channels/ThreadedRepliesLine'
+import { statuses, refreshAccounts, reader, routes } from './integration-accounts'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 import { useModChange } from './mods/use-mod-change'
 
@@ -45,19 +46,6 @@ function refresh() {
   refreshAccounts()
 }
 
-function More({ title, label, children }: { title: string; label: string; children: ReactNode }) {
-  return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button aria-label={label} size="sm" variant="ghost" className="group -ml-2">
-          {title}
-          <ChevronDown className="group-data-[state=open]:rotate-180" />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 pb-2 pt-1">{children}</CollapsibleContent>
-    </Collapsible>
-  )
-}
 function AddService({
   existing,
   connector,
@@ -139,77 +127,158 @@ function AddOn({ gmail }: { gmail: boolean }) {
     </div>
   )
 }
-function replyLabel(status: IntegrationStatus) {
-  return status.replies ? 'Replies on' : 'Replies off'
+function incoming(status: IntegrationStatus) {
+  if (!status.replies) {
+    return 'Incoming messages off'
+  }
+  if (status.provider === 'gmail') {
+    return 'Followed email threads'
+  }
+  const slack = status.provider === 'slack'
+  const groups = slack ? 'Threads' : 'Groups'
+  if (status.groups && status.dms) {
+    return `${groups} and direct messages`
+  }
+  return status.groups ? groups : 'Direct messages'
 }
-function Service({ status, connector }: { status: IntegrationStatus; connector: McpConnector | undefined }) {
-  const { provider, servers, host_required: hosts, last_event_at: last } = status
+
+const sections = ['Account', 'Incoming messages', 'Agent access', 'Advanced'] as const
+function AccountPanel({ status }: { status: IntegrationStatus }) {
+  const { provider, servers, host_required: hosts } = status
+  const { data } = usePolled(reader)
+  return (
+    <>
+      {hosts.length > 0 && <EnableHost names={hosts} />}
+      {servers.map((name) =>
+        provider === 'whatsapp' ? (
+          <WhatsAppBridge key={name} name={name} />
+        ) : (
+          <IntegrationAccount key={name} provider={provider} name={name} />
+        ),
+      )}
+      {provider === 'gmail' && data && <ThreadedRepliesLine threaded={data.threaded} onChecked={reader.refresh} />}
+      {provider === 'gmail' && <AddOn gmail />}
+      {provider === 'slack' && <AddOn gmail={false} />}
+    </>
+  )
+}
+function Management({ status }: { status: IntegrationStatus }) {
+  const [section, select] = useState<(typeof sections)[number]>('Account')
+  const { provider, servers, host_required: hosts } = status
+  return (
+    <div className="space-y-4 border-t border-border pt-3">
+      <div role="group" aria-label="Manage integration" className="flex flex-wrap gap-1">
+        {sections.map((item) => (
+          <Button
+            key={item}
+            size="sm"
+            variant={section === item ? 'secondary' : 'ghost'}
+            aria-pressed={section === item}
+            onClick={() => {
+              select(item)
+            }}
+          >
+            {item}
+          </Button>
+        ))}
+      </div>
+      {section === 'Account' && <AccountPanel status={status} />}
+      {section === 'Incoming messages' && (
+        <div className="space-y-3 text-meta leading-relaxed text-muted-foreground">
+          <p className="text-ui text-foreground">
+            Choose which new messages reach agents following a conversation. Turning this off keeps their follows.
+            Sending permissions stay the same.
+          </p>
+          <IntegrationReplies
+            provider={provider}
+            onChange={() => {
+              statuses.refresh()
+              reader.refresh()
+              routes.refresh()
+            }}
+          />
+        </div>
+      )}
+      {section === 'Agent access' && <IntegrationAccess names={[...servers, ...hosts]} provider={provider} />}
+      {section === 'Advanced' && (
+        <>
+          <IntegrationInventory key={JSON.stringify([servers, hosts])} provider={provider} onChange={refresh} />
+          {provider === 'whatsapp' && <WhatsAppSetup />}
+        </>
+      )}
+    </div>
+  )
+}
+function Service({
+  status,
+  connector,
+  revision,
+}: {
+  status: IntegrationStatus
+  connector: McpConnector | undefined
+  revision: number
+}) {
+  const [open, setOpen] = useState(false)
+  const { provider, servers, host_required: hosts, last_event_at: last, following } = status
   const { title, icon, setup } = services[provider]
-  const names = [...servers, ...hosts]
-  const existing = names.length > 0
-  const active = replyLabel(status)
+  const existing = servers.length + hosts.length > 0
   return (
     <SettingsCard
       title={title}
       icon={<ServiceIcon icon={provider} fallback={icon} />}
-      actions={<AddService existing={existing} provider={provider} connector={connector} />}
+      actions={
+        <>
+          <AddService existing={existing} provider={provider} connector={connector} />
+          {existing && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={open}
+              aria-label={`Manage ${title}`}
+              onClick={() => {
+                setOpen(!open)
+              }}
+            >
+              Manage
+              <ChevronDown className={open ? 'rotate-180' : ''} />
+            </Button>
+          )}
+        </>
+      }
     >
-      <div className="space-y-2 px-4.5 pb-3 text-ui">
-        {!existing && <p className="text-muted-foreground">{setup}</p>}
-        {hosts.length > 0 && <EnableHost names={hosts} />}
-        {servers.map((name) =>
-          provider === 'whatsapp' ? (
-            <WhatsAppBridge name={name} key={name} />
-          ) : (
-            <IntegrationAccount
-              location={provider === 'slack' && servers.length > 1 ? 'main' : 'all'}
-              key={name}
-              provider={provider}
-              name={name}
-            />
-          ),
-        )}
-        {existing && (
-          <div className="border-t border-border pt-2">
-            {last !== null && (
-              <p className="text-meta text-muted-foreground">
-                Last {provider === 'gmail' ? 'read' : 'event'} {relativeTime(last)}
-              </p>
-            )}
-            <IntegrationReplies
-              label={active}
-              provider={provider}
-              following={status.following}
-              onChange={statuses.refresh}
-            />
-            <More title="Agent access" label={`${title} agent access`}>
-              <IntegrationAccess names={names} provider={provider} />
-            </More>
-          </div>
-        )}
-        {provider === 'gmail' && existing && <AddOn gmail />}
-        {provider === 'slack' && (
-          <More title="Channel and file access" label="Slack channel and file access">
-            <AddOn gmail={false} />
-          </More>
-        )}
-        {provider === 'whatsapp' && !existing && <WhatsAppSetup />}
-        {existing && (
-          <More title="Connection details" label={`${title} connection details`}>
-            {provider === 'slack' &&
-              servers.length > 1 &&
-              servers.map((name) => (
-                <IntegrationAccount key={name} name={name} provider={provider} location="details" />
-              ))}
-            <IntegrationInventory key={JSON.stringify([servers, hosts])} provider={provider} onChange={refresh} />
+      <div className="space-y-3 px-4.5 pb-4 text-ui">
+        {existing ? (
+          <>
+            <IntegrationHealth key={revision} status={status} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground">
+              <span>
+                {following} active {following === 1 ? 'follow' : 'follows'}
+              </span>
+              <span>
+                {status.replies && 'Incoming: '}
+                {incoming(status)}
+              </span>
+              {last !== null && (
+                <span>
+                  Last {provider === 'gmail' ? 'read' : 'event'} {relativeTime(last)}
+                </span>
+              )}
+            </div>
+            {open && <Management status={status} />}
+          </>
+        ) : (
+          <>
+            <p className="text-muted-foreground">{setup}</p>
             {provider === 'whatsapp' && <WhatsAppSetup />}
-          </More>
+            {provider === 'slack' && <AddOn gmail={false} />}
+          </>
         )}
       </div>
     </SettingsCard>
   )
 }
 export function IntegrationsPage() {
+  const [revision, bump] = useState(0)
   const { data, error } = usePolled(statuses)
   const { common, error: catalogError } = useConnectors('')
   return (
@@ -218,9 +287,18 @@ export function IntegrationsPage() {
       header={
         <SettingsHeader
           title="Integrations"
-          description="Your existing accounts and follows are here. Choose who can use each account."
+          description="Status updates automatically while this page is open. Manage each connection to choose what reaches your agents."
           actions={
-            <Button variant="outline" size="sm" onClick={refresh}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                refresh()
+                reader.refresh()
+                routes.refresh()
+                bump((v) => v + 1)
+              }}
+            >
               <RefreshCw />
               Refresh
             </Button>
@@ -233,7 +311,12 @@ export function IntegrationsPage() {
         {catalogError !== '' && <p role="alert">{catalogError}</p>}
         {data === undefined && error === null && <p role="status">Checking integrations...</p>}
         {data?.map((status) => (
-          <Service key={status.provider} status={status} connector={common.find((c) => c.name === status.provider)} />
+          <Service
+            revision={revision}
+            key={status.provider}
+            status={status}
+            connector={common.find((c) => c.name === status.provider)}
+          />
         ))}
       </div>
     </SettingsBody>

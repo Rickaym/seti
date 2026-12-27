@@ -78,10 +78,13 @@ function commandWrite(command: ShellCommand, cwd: string | null, line: string, s
 
 function lineWrite(line: string, scope: ProtectedScope): string | undefined {
   let cwd: string | null = null
+  let previous: string | null = null
   for (const command of shellCommands(line)) {
     const { words } = commandWords(command.words)
     if (words[0] === 'cd') {
-      cwd = cdTarget(words, cwd, scope.home)
+      const from = cwd
+      cwd = cdTarget(words, cwd, scope.home, previous)
+      previous = from
       continue
     }
     const dir = commandWrite(command, cwd, line, scope)

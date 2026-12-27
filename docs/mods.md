@@ -23,6 +23,27 @@ to check or change an individual agent. The existing runtime definitions, creden
 names and webhooks stay in place. There is no second sign-in or copy of the credentials.
 Disabling replies leaves follows intact.
 
+### Trying native tools
+
+In **Connection details**, expand **Native tool list** to review coverage. **Use native tools**
+switches eligible sandboxed agents on their next session. Assign the account explicitly
+to the agent or its credential first. A default alone does not grant access. Keep the
+original connection and any bridge or webhook in place. **Restore connector tools**
+reverses this choice without rewriting permissions or follows.
+
+- Gmail needs a signed-in Google account with the Gmail API enabled for its OAuth project.
+  The native selection covers search, labels, message and thread reads, and approved threaded
+  replies. Enable the separate attachment mod to save files. New messages and draft operations
+  still need connector tools. Switching also changes the reader for existing Gmail follows.
+- WhatsApp needs the paired local bridge and a verified host grant. The native selection
+  covers chats, contacts, message lookup, text replies, reactions and read receipts. Media
+  and transcription still need connector tools.
+- Slack uses the separate [Slack mod](../mods/native-slack/README.md) with a dedicated token
+  and per-agent channel grants. History and file downloads each have their own switch.
+  Keep the existing client for search, sends and reactions and keep the Events webhook for replies.
+
+### Returning to manual management
+
 To reverse the move, choose **Connection details** and **Switch to manual**. This returns the
 server to MCP servers and permits removal of its backing configuration or plugin. Choose
 **Manage in Integrations** to undo the switch. Switching management preserves access and

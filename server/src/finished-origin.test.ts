@@ -8,8 +8,9 @@ import { browser, decrypt, subscription, type Browser } from './fake-push.js'
 import { deliverInputs, wakeTask } from './inputs.js'
 import { resetPresence } from './presence.js'
 import { endSession, runTurn } from './runner.js'
-import { ensureMember, postTeamMessage } from './team.js'
+import { ensureMember } from './team.js'
 import { userApi } from './test-api.js'
+import { postAndSettle } from './test-team.js'
 import { noteSetiContinue, noteUserPart } from './turn-origin.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -106,7 +107,7 @@ async function userMessage(task: Task, prompt = 'go'): Promise<void> {
 async function agentMessage(task: Task, text = 'Your branch is rebased'): Promise<void> {
   const sender = await newAgent()
   const { handle } = await ensureMember(task)
-  await postTeamMessage({ kind: 'task', taskId: sender.id }, text, { to: handle })
+  await postAndSettle({ kind: 'task', taskId: sender.id }, text, { to: handle })
 }
 
 let event = 0

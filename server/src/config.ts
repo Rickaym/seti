@@ -130,6 +130,12 @@ export const PROOF_FILE = DEV_MODE ? env('SETI_PROOF_FILE', '') : ''
 /** A private Seti `pnpm prove` starts offers every model, since its run is what proves one. */
 export const PROVING = DEV_MODE && process.env.SETI_PROVING === '1'
 
+/**
+ * The login file a private Seti with a Claude home of its own reads its model token from, in
+ * place and never written; connectors and MCP sign-ins still come from its own, empty home.
+ */
+export const PROVING_LOGIN_FILE = PROVING ? env('SETI_PROVING_LOGIN_FILE', '') : ''
+
 /** A JSON file `{ "free": bytes, "total": bytes }` test runs read as every disk's space instead. */
 export const TEST_DISK_FILE = DEV_MODE ? env('SETI_TEST_DISK_FILE', '') : ''
 

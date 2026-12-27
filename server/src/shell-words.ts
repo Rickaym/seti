@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { commentsOf } from './shell-comments.js'
 
 /** A redirection of a simple command, such as `2>` to `/dev/null` or `>&` to `1`. */
 export interface Redirect {
@@ -39,12 +40,14 @@ function doubleQuoted(line: string, open: number): [string, number] {
 class Lexer {
   readonly tokens: Token[] = []
   private readonly line: string
+  private readonly comments: ReadonlyMap<number, number>
   private word = ''
   private started = false
   private quoted = false
 
   constructor(line: string) {
     this.line = line
+    this.comments = commentsOf(line)
   }
 
   run(): Token[] {
@@ -93,7 +96,8 @@ class Lexer {
       this.end()
       return i + 1
     }
-    return this.operator(i) ?? this.plain(char, i)
+    const comment = this.started ? undefined : this.comments.get(i)
+    return comment ?? this.operator(i) ?? this.plain(char, i)
   }
 
   private operator(i: number): number | null {
@@ -216,18 +220,29 @@ export const expandHome = (target: string, home: string) => {
   if (variable !== null) {
     return path.join(home, target.slice(variable[1]?.length ?? 0))
   }
-  return target === '~' || target.startsWith('~/') ? path.join(home, target.slice(1)) : target
+  const user = /^~([\w.-]*)(?=\/|$)/.exec(target)?.[1]
+  return user === '' || user === path.basename(home) ? path.join(home, target.slice(user.length + 1)) : target
 }
 
-/** The directory a cd moves to, null when it cannot be told. */
-export function cdTarget(words: readonly string[], cwd: string | null, home: string): string | null {
-  const target = words[1] ?? '~'
+/** The directory a cd moves to, null when it cannot be told; `cd -` goes back to `previous`. */
+export function cdTarget(
+  words: readonly string[],
+  cwd: string | null,
+  home: string,
+  previous: string | null = null,
+): string | null {
+  const args = words.slice(1)
+  const at = args.findIndex((word) => !/^-[LPe@]+$/.test(word))
+  const target = (args[at] === '--' ? args[at + 1] : args[at]) ?? '~'
+  if (target === '-') {
+    return previous
+  }
   if (/[$`]/.test(target.replace(/^(\$HOME|\$\{HOME\})(?=\/|$)/, ''))) {
     return null
   }
   const expanded = expandHome(target, home)
   if (path.isAbsolute(expanded)) {
-    return expanded
+    return path.resolve(expanded)
   }
-  return cwd === null ? null : path.resolve(cwd, expanded)
+  return /^[~+-]/.test(expanded) || cwd === null ? null : path.resolve(cwd, expanded)
 }

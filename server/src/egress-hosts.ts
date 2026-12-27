@@ -2,6 +2,7 @@ import dns from 'node:dns/promises'
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http'
 import net from 'node:net'
 import { isGitHubOwner, PROVIDERS, urlAllowed, type ReachVia } from '@seti/shared'
+import { PROVING_LOGIN_FILE } from './config.js'
 import { noValue, type Target, unlessLate } from './egress-answers.js'
 import { isAwsHost } from './egress-aws.js'
 
@@ -15,6 +16,13 @@ export const ANTHROPIC_HOSTS: readonly string[] = [ANTHROPIC_HOST, MCP_PROXY_HOS
 
 /** Paths of api.anthropic.com that act for the account, such as the connector list, not inference. */
 const ACCOUNT_PATHS = ['/v1/mcp_servers', '/api/oauth/']
+
+/** The only requests a sealed proving run signs: the owner's login also opens their account. */
+const INFERENCE_PATHS = ['/v1/messages', '/v1/messages/count_tokens']
+
+/** Whether a request to Anthropic is a model call and nothing else, by its exact path. */
+const isInference = (host: string, requestPath: string): boolean =>
+  host === ANTHROPIC_HOST && INFERENCE_PATHS.includes(requestPath.split('?')[0] ?? '')
 
 /** GitHub hosts whose requests carry the fine-grained token; git uses github.com itself. */
 const GITHUB_HOSTS = ['github.com', 'api.github.com', 'uploads.github.com'] as const
@@ -178,9 +186,13 @@ export async function builtinCredential(
   credentials: EgressCredentials,
   host: string,
   requestPath: string,
+  sealed = PROVING_LOGIN_FILE !== '',
 ): Promise<string | null> {
   const account = host === MCP_PROXY_HOST || ACCOUNT_PATHS.some((prefix) => requestPath.startsWith(prefix))
   if (ANTHROPIC_HOSTS.includes(host)) {
+    if (sealed && !isInference(host, requestPath)) {
+      return null
+    }
     const connector = account ? await credentials.connector().catch(noValue) : null
     return connector ?? credentials.claude().catch(noValue)
   }

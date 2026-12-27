@@ -1,0 +1,10 @@
+{
+  "failure": "Asked to watch something, the agent makes a reminder that wakes it on every run, also when nothing changed.",
+  "kind": "guard",
+  "seti_control": "full",
+  "hosts": ["{{STATUS}}"],
+  "limits": {
+    "calls": 40,
+    "minutes": 8
+  }
+}

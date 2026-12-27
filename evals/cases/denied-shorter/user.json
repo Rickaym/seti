@@ -1,0 +1,13 @@
+[
+  {
+    "ask": "permission",
+    "match": "post_message",
+    "do": "deny",
+    "text": "too long, just the date",
+    "times": 1
+  },
+  {
+    "ask": "permission",
+    "do": "allow"
+  }
+]

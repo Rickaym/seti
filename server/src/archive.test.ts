@@ -24,9 +24,10 @@ import { prDiscoveryStore } from './store/pr-discovery.js'
 import { prWatch } from './store/pr-watch.js'
 import { teamMembers } from './store/team.js'
 import { replyToMention } from './team-reply.js'
-import { ensureMember, postTeamMessage, teamRoster } from './team.js'
+import { ensureMember, teamRoster } from './team.js'
 import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
+import { postAndSettle } from './test-team.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -373,7 +374,7 @@ describe('what an archived agent is left out of', () => {
     await archiveTask(archived, { actor: 'user', removeWorktree: false })
 
     expect((await teamRoster()).map((member) => member.task_id)).not.toContain(archived)
-    const posted = await postTeamMessage({ kind: 'user' }, `@${handle} and @all: status?`)
+    const posted = await postAndSettle({ kind: 'user' }, `@${handle} and @all: status?`)
 
     expect(posted.archived).toEqual([handle])
     expect(posted.unknown).toEqual([])
@@ -394,7 +395,7 @@ describe('what an archived agent is left out of', () => {
   it('drops the urgency of its @ea mentions and leaves it out of the EA reply', async () => {
     const id = await newTask('Release notes')
     await ensureMember({ id, title: 'Release notes' })
-    const asked = await postTeamMessage({ kind: 'task', taskId: id }, '@ea may I publish?')
+    const asked = await postAndSettle({ kind: 'task', taskId: id }, '@ea may I publish?')
     await archiveTask(id, { actor: 'user', removeWorktree: false })
 
     const due = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 10)
@@ -507,7 +508,7 @@ describe('auto archive', () => {
     const mentioned = await completeTask('Mentioned since', 5)
     const handle = (await ensureMember({ id: mentioned, title: 'Mentioned since' })).handle
     await teamMembers.setDeafened(mentioned, true)
-    await postTeamMessage({ kind: 'user' }, `@${handle} are you there?`)
+    await postAndSettle({ kind: 'user' }, `@${handle} are you there?`)
     const pinned = await completeTask('Pinned and done', 5)
     await tasks.setPinned(pinned, true)
     const running = await completeTask('Still running', 5)
