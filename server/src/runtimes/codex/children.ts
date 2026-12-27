@@ -14,11 +14,36 @@ export const childActivity = (message: RpcCall) =>
 
 const threadState = envelope.extend({ status: z.looseObject({ type: z.string() }) })
 const turnNote = z.looseObject({ turn: z.looseObject({ id: z.string() }) })
+const spawned = z.looseObject({
+  thread: z.looseObject({
+    source: z.looseObject({
+      subAgent: z.looseObject({
+        thread_spawn: z.looseObject({ parent_thread_id: z.string(), agent_path: z.string() }),
+      }),
+    }),
+  }),
+})
 
 /** The app-server multiplexes the parent and all of its children over one connection. */
 export class Children {
   private readonly names = new Map<string, { parent: string; path: string }>()
   readonly running = new Map<string, string>()
+
+  /** The child whose turn starts here before the call that names it was reported, or null. */
+  unnamed(message: RpcCall, root: string): string | null {
+    const threadId = envelope.safeParse(message.params).data?.threadId
+    const known = threadId === undefined || threadId === root || this.names.has(threadId)
+    return known || message.method !== 'turn/started' ? null : threadId
+  }
+
+  /** Takes a child's name and parent from Codex's own record of its thread. */
+  named(threadId: string, record: unknown, root: string): void {
+    const spawn = spawned.safeParse(record).data?.thread.source.subAgent.thread_spawn
+    if (spawn !== undefined) {
+      const parent = spawn.parent_thread_id === root ? '' : spawn.parent_thread_id
+      this.names.set(threadId, { parent, path: spawn.agent_path })
+    }
+  }
 
   /** A closed child cannot finish its turn. Finalize it through the ordinary job and approval path. */
   lostTurn(message: RpcCall, root: string): RpcCall | null {

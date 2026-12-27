@@ -377,7 +377,7 @@ export function codexRig(bench: RigBench, script: Script): Rig {
   for (const name of ['.zshenv', '.bash_profile', '.bash_env']) {
     writeFileSync(path.join(home, name), profile)
   }
-  model.play(modelTurns(script), childTurns(script.turns.flat()))
+  const ownUrl = model.play(modelTurns(script), childTurns(script.turns.flat()))
   const spawns: SpawnRecord[] = []
   const started: RealProcess[] = []
   const start: NonNullable<Launcher['spawn']> = (request) => {
@@ -391,7 +391,7 @@ export function codexRig(bench: RigBench, script: Script): Rig {
     const real = new RealProcess(
       {
         command: request.command,
-        args: request.args,
+        args: request.args.map((arg) => arg.replaceAll(model.baseUrl, ownUrl)),
         cwd: work,
         env,
         tap: new Tap(script, { work, nextTurn }, model),
