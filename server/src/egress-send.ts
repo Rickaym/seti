@@ -47,6 +47,10 @@ export async function bodyOf(
 /** Sends the request's body as planned and relays the answer back to the sandbox. */
 export function relay({ host, req, res, plan, sent }: Relayed, out: http.ClientRequest): void {
   let refused = false
+  if (plan.kind !== 'whole' && req.headers['transfer-encoding'] !== undefined) {
+    // Node frames no body of a GET or DELETE by itself, and unframed bytes read as another request.
+    out.setHeader('transfer-encoding', 'chunked')
+  }
   out.on('response', (upstream) => {
     const status = upstream.statusCode ?? 502
     res.writeHead(status, withNote(withoutHopByHop(upstream.headers), sent, status))
