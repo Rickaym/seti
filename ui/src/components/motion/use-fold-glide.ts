@@ -6,6 +6,8 @@ interface FoldGlideOptions {
   instantClose?: () => boolean
   /** Closed, the element has no height at all, as a folded card's body. */
   foldsAway?: boolean
+  /** Runs each time the element reaches its full height, by a glide or at once; keep it stable. */
+  onOpened?: () => void
 }
 
 /**
@@ -19,7 +21,7 @@ export function useFoldGlide(
   element: RefObject<HTMLElement | null>,
   open: boolean,
   setOpen: (open: boolean) => void,
-  { instantClose = () => false, foldsAway = false }: FoldGlideOptions = {},
+  { instantClose = () => false, foldsAway = false, onOpened = still }: FoldGlideOptions = {},
 ) {
   const heading = useRef<boolean | null>(null)
   const pending = useRef<number | null>(null)
@@ -36,13 +38,19 @@ export function useFoldGlide(
     heading.current = null
     stop.current()
     stop.current = still
-    if (open && el !== null && from !== null) {
-      heading.current = true
-      stop.current = glideFold(el, { from, to: el.offsetHeight }, () => {
-        heading.current = null
-      })
+    if (!open || el === null) {
+      return
     }
-  }, [element, open])
+    if (from === null) {
+      onOpened()
+      return
+    }
+    heading.current = true
+    stop.current = glideFold(el, { from, to: el.offsetHeight }, () => {
+      heading.current = null
+      onOpened()
+    })
+  }, [element, open, onOpened])
   const toggle = () => {
     const el = element.current
     const next = !(heading.current ?? open)
@@ -56,6 +64,7 @@ export function useFoldGlide(
     } else if (next && open) {
       stop.current = glideFold(el, { from, to: el.offsetHeight }, () => {
         heading.current = null
+        onOpened()
       })
     } else if (next) {
       cut.current = from
