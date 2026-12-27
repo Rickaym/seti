@@ -32,8 +32,15 @@ PUSH_PLAIN = frozenset({"-u", "--set-upstream", "-q", "--quiet", "-v", "--verbos
 BARE_PUSH = re.compile(
     rf"\s*(?:timeout[ \t]+{TIMEOUT_DURATION.pattern}[ \t]+)?git[ \t]+push(?:[ \t]+[\w./:@'\"-]+)*\s*"
 )
-# One branch by name, or one pushed as another.
+# One branch by name, or one pushed as another; a source of only zeros deletes the branch instead.
 PUSH_BRANCH = re.compile(r"(?!HEAD$)[\w./-]+(:[\w./-]+)?")
+PUSH_DELETE = re.compile(r"\+?(?:0{40}(?:0{24})?)?:")
+# Seti's reason for a write outside: "Push to acme/web, outside your organisations", a host first off GitHub.
+OUTSIDE = re.compile(
+    r"(?:Fork|Review|[A-Z][a-z ]* (?:to|on|into)) "
+    r"(?:([\w-]*\.[\w.-]*)/)?([\w~-]+)(?:/([\w.~-]+))?, outside your organisations"
+)
+UNPLACED = "a repository Seti cannot tell is yours"
 OUTWARD_WORDS = frozenset(
     {"send", "post", "reply", "comment", "email", "mail", "message", "publish", "review", "draft", "schedule"}
 )
@@ -96,6 +103,23 @@ def _repo(text: str) -> str:
     """`owner/repo` as "the repo repo"; empty when there is none."""
     name = text.strip().rstrip(",").split("/")[-1].removesuffix(".git")
     return f"the {spoken(name)} repo" if name else ""
+
+
+def _reaches(request: Mapping[str, Any]) -> tuple[str, bool]:
+    """The repository a call writes to in words, and whether they name it and nothing else."""
+    reason = str(request.get("reason") or "")
+    found = OUTSIDE.match(reason)
+    if found:
+        host, owner, name = found.groups()
+        repo = f"{spoken(owner)}'s {spoken(name.removesuffix('.git'))} repo" if name else spoken(owner)
+        more = reason[found.end() :].startswith(";")
+        place = f"{repo}{f' on {spoken(host)}' if host else ''}, outside your organisations"
+        return f"{place}{', and elsewhere' if more else ''}", bool(name) and not more
+    if UNPLACED in reason or ", outside your organisations" in reason:
+        return UNPLACED, False
+    prs = dicts(request.get("prs"))
+    repo = _repo(str(prs[0].get("repo", ""))) if prs else ""
+    return repo, bool(repo)
 
 
 def _input(request: Mapping[str, Any]) -> dict[str, Any]:
@@ -172,12 +196,9 @@ def _push(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
     short = "".join(a for a in options if not a.startswith("--"))
     force = "f" in short or any(a.startswith("--force") for a in options) or any(r[:1] == "+" for r in refs)
     removes = "d" in short or "--delete" in options
-    deleted = [ref for ref in refs if removes or ref.startswith(":")]
+    deleted = [ref for ref in refs if removes or PUSH_DELETE.match(ref)]
     pushed = [ref for ref in refs if ref not in deleted]
-    reason = str(request.get("reason") or "")
-    found = re.search(r"Push to ([\w.-]+/[\w.-]+)", reason)
-    prs = dicts(request.get("prs"))
-    repo = _repo(found[1]) if found else _repo(str(prs[0].get("repo", ""))) if prs else ""
+    repo, placed = _reaches(request)
     verb = "force-push" if force else "push"
     said = [f"{verb} {_refs(pushed)}"] if pushed or not (deleted or removes) else []
     if deleted or removes:
@@ -185,13 +206,13 @@ def _push(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
     where = f" {'to' if len(said) == 1 and not (deleted or removes) else 'on'} {repo}" if repo else ""
     one = len(refs) == 1 and PUSH_BRANCH.fullmatch(refs[0]) is not None
     known = all(option in PUSH_PLAIN for option in options)
-    return f"{' and '.join(said)}{where}", one and known and not deleted and bool(repo)
+    return f"{' and '.join(said)}{where}", one and known and not deleted and placed
 
 
 def _gh(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:
     pair = (args[0], args[1]) if len(args) > 1 else (args[0] if args else "", "")
-    prs = dicts(request.get("prs"))
-    on = f" on {_repo(str(prs[0].get('repo', '')))}" if prs else ""
+    repo, _ = _reaches(request)
+    on = f" on {repo}" if repo else ""
     if pair in GH_TEXT:
         return f"{GH_TEXT[pair]}{on}", True
     if pair in GH_PLAIN:
@@ -382,7 +403,9 @@ def _described(request: Mapping[str, Any], *, fenced: bool) -> tuple[str, bool, 
         if said is None:
             return gist, outward, plain
         quick = (request.get("plain") or {}).get("quick") is True
-        return said, outward, quick and not outward
+        outside = OUTSIDE.match(str(request.get("reason") or "")) is not None
+        where = ", outside your organisations" if outside else ""
+        return f"{said}{where}", outward, quick and not outward
     if tool.startswith("mcp__"):
         gist, outward = _mcp(tool)
         return gist, outward, False
