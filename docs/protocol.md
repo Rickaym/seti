@@ -1903,6 +1903,8 @@ interrupted only for that.
   model provider's hosts, and it never suggests turning the sandbox off. A body
   over 1 MiB streams on while the proxy watches the rest; a placeholder in it cuts the request off
   and answers 413. A held body goes upstream with its exact length.
+- EGR-28: A body the proxy passes on stays part of its own request: one whose length the sandbox did
+  not state leaves chunked, whatever the method.
 - EGR-15: A connection's Body setting is off by default and only the user changes it. With it on,
   the proxy swaps the value into a held body (EGR-14) on the connection's hosts, never on the
   agent's model hosts (EGR-17): string-escaped
