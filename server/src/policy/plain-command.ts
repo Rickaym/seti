@@ -17,7 +17,8 @@ const PUSH_OPTIONS: OptionSpec = {
 }
 
 const REMOTE = /^[\w.-]+$/
-const REFSPEC = /^(\+?)([\w./-]+)(?::([\w./-]+))?$/
+/** One branch, or one pushed as another; an all-zero source deletes, so it is neither. */
+const REFSPEC = /^(\+?)(?!0{40})([\w./-]+)(?::([\w./-]+))?$/
 
 /** The remote and refspec a push names; null for a URL, more than one refspec or a deletion. */
 function pushPlaces(positionals: readonly string[]): { remote?: string; spec: RegExpExecArray | null } | null {

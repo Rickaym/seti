@@ -47,7 +47,7 @@ function requestReading([host, method, path]: readonly [string, string, string])
   if (read.read) {
     return 'read'
   }
-  return `${json(read)} | kinds ${json(writeKinds(read.write, false))} | ${writeHeadline(read.write)}`
+  return `${json(read)} | kinds ${json(writeKinds(read.write, false, read.write.danger === null ? [] : [read.write.danger]))} | ${writeHeadline(read.write)}`
 }
 
 describe('how Seti reads GitHub requests and gh lines', () => {

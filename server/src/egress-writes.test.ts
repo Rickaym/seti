@@ -1,4 +1,4 @@
-import type { EgressWrite } from '@seti/shared'
+import { egressWrite, type EgressWrite } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { onlyQueries, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
 import { writeHeadline } from './egress-write-words.js'
@@ -76,6 +76,27 @@ describe('the GitHub request classifier', () => {
       repo: 'acme/web',
       refs: [],
     })
+  })
+
+  it('asks as a merge about a push of more refs than it lists, and keeps every delete it can', () => {
+    const write = writeOf('github.com', 'POST', '/acme/web.git/git-receive-pack')
+    const many = (count: number, to: string) =>
+      Array.from({ length: count }, (_, i) => `${OLD} ${to} refs/heads/b${String(i)}`)
+    const settled = (...commands: string[]) => settleWithBody(write, 'pack', receivePack(...commands))
+    expect(settled(...many(50, NEW))).toMatchObject({ merge: null, danger: null })
+
+    const last = settled(...many(50, NEW), `${OLD} ${NEW} refs/heads/main`)
+    expect(last).toMatchObject({ merge: UNNAMED_MERGE, danger: null })
+    expect(last === null ? '' : writeHeadline(last)).toBe('Push more than 50 branches and tags to acme/web')
+
+    const deletes = settled(...many(60, NEW), `${OLD} ${ZERO} refs/heads/main`)
+    expect(deletes?.refs).toHaveLength(50)
+    expect(deletes?.refs).toContain('delete main')
+    expect(deletes).toMatchObject({ merge: UNNAMED_MERGE, danger: null })
+
+    const all = settled(...many(51, ZERO))
+    expect(all).toMatchObject({ merge: UNNAMED_MERGE, danger: { kind: 'branch_delete', target: null } })
+    expect(egressWrite.safeParse(all).success).toBe(true)
   })
 
   it('reads a WebDAV push and any other write method on github.com as a push', () => {

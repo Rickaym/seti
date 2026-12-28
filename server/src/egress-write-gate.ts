@@ -14,9 +14,6 @@ import { bindRestMerge, classifyGitHub, settleWithBody, type BodyNeed, type Clas
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
 export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
 
-/** How much of a receive-pack request the proxy reads for its refs before the pack streams on. */
-const PACK_HEAD = 64 * 1024
-
 /** How often the proxy tells a client it still works on a held write, so it keeps waiting. */
 const KEEP_ALIVE_MS = 20_000
 
@@ -74,7 +71,7 @@ async function readFor(need: BodyNeed, req: IncomingMessage, plan: BodyPlan): Pr
   if (need !== 'pack' && !identity(req.headers)) {
     return { plan, body: null }
   }
-  const read = await readUpTo(req, need === 'pack' ? PACK_HEAD : BODY_LIMIT)
+  const read = await readUpTo(req, BODY_LIMIT)
   if (read === null) {
     return null
   }

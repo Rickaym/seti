@@ -28,6 +28,9 @@ export const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 export const MERGE_SUBJECT_MAX = 1000
 export const MERGE_BODY_MAX = 8000
 
+/** The most refs a write lists; a push of more asks as a merge. */
+export const EGRESS_REFS_MAX = 50
+
 /** A write a sandboxed process sends to GitHub: a git push, or an API or GraphQL write. */
 export const EGRESS_WRITE_KINDS = ['push', 'api'] as const
 export type EgressWriteKind = (typeof EGRESS_WRITE_KINDS)[number]
@@ -43,7 +46,7 @@ export const egressWrite = z.object({
   path: z.string().max(2000),
   kind: z.enum(EGRESS_WRITE_KINDS),
   repo: z.string().max(200).nullable(),
-  refs: z.array(z.string().max(300)).max(50),
+  refs: z.array(z.string().max(300)).max(EGRESS_REFS_MAX),
   /** The GraphQL mutations a request runs, by field name. */
   mutations: z.array(z.string().max(100)).max(20),
   /** A destructive change the request makes, which asks whatever else lets writes through. */
@@ -72,7 +75,7 @@ export const egressWrite = z.object({
    */
   bases: z
     .array(z.object({ branch: z.string().max(300), base: z.boolean() }))
-    .max(50)
+    .max(EGRESS_REFS_MAX)
     .optional(),
   /**
    * A SHA-256 of the body the proxy read, or a value of its own where it read none, so that only

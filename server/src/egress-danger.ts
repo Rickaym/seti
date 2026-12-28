@@ -114,9 +114,13 @@ const MUTATIONS: Readonly<Record<string, EgressDanger>> = {
   deletePackageVersion: 'package_delete',
 }
 
+/** The destructive change a GraphQL mutation makes, or undefined. */
+export const mutationDanger = (name: string): EgressDanger | undefined =>
+  Object.hasOwn(MUTATIONS, name) ? MUTATIONS[name] : undefined
+
 /** The destructive change a GraphQL request's mutations make, if any. */
 export function graphqlDanger(mutations: readonly string[]): Danger | null {
-  const found = mutations.find((name) => name in MUTATIONS)
-  const kind = found === undefined ? undefined : MUTATIONS[found]
+  const found = mutations.find((name) => mutationDanger(name) !== undefined)
+  const kind = found === undefined ? undefined : mutationDanger(found)
   return kind === undefined ? null : { kind, target: null, detail: found ?? null }
 }

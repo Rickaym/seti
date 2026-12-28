@@ -15,10 +15,15 @@ type Danger = NonNullable<EgressWrite['danger']>
 /** A held write as Seti reads it: why it asks, its kinds and repository, and what it merges. */
 export interface Read {
   why: Why
+  /** Whether its repository is outside the user's organisations, whatever else makes it ask. */
+  outside: boolean
   held: HeldWrite
   pull: { repo: string; number: number } | null
-  danger: Danger | null
+  dangers: readonly Danger[]
 }
+
+/** Destructive kinds that ask only when the branch or tag matters. */
+const DELETES = new Set<Danger['kind']>(['branch_delete', 'tag_delete'])
 
 async function pullOf(write: EgressWrite): Promise<Read['pull']> {
   const merge = write.merge
@@ -73,27 +78,24 @@ async function riskyDelete(repo: string, ref: string): Promise<Danger | null> {
   return risk === null ? null : { kind: 'branch_delete', target: ref, detail: risk }
 }
 
-/** The destructive change a write makes, confirmed where a delete asks only when it matters. */
-async function dangerOf(write: EgressWrite, repo: string | null): Promise<Danger | null> {
+/** The destructive changes a write makes, confirmed where a delete asks only when it matters. */
+async function dangersOf(write: EgressWrite, repo: string | null): Promise<Danger[]> {
   const { danger } = write
-  if (
-    repo !== null &&
-    danger !== null &&
-    danger.target !== null &&
-    (danger.kind === 'branch_delete' || danger.kind === 'tag_delete')
-  ) {
-    return riskyDelete(repo, danger.kind === 'tag_delete' ? `tag ${danger.target}` : danger.target)
+  if (danger !== null && (repo === null || danger.target === null || !DELETES.has(danger.kind))) {
+    return [danger]
   }
-  if (danger !== null || repo === null) {
-    return danger
+  if (repo === null) {
+    return []
   }
-  for (const ref of write.refs.filter((one) => one.startsWith('delete '))) {
-    const risky = await riskyDelete(repo, ref.slice('delete '.length))
-    if (risky !== null) {
-      return risky
-    }
+  const target = danger?.target ?? null
+  const named = danger?.kind === 'tag_delete' ? `tag ${target ?? ''}` : target
+  const pushed = write.refs.filter((ref) => ref.startsWith('delete ')).map((ref) => ref.slice('delete '.length))
+  const risky: Danger[] = []
+  for (const ref of [...(named === null ? [] : [named]), ...pushed]) {
+    const found = await riskyDelete(repo, ref)
+    risky.push(...(found === null ? [] : [found]))
   }
-  return null
+  return risky
 }
 
 /** Why Seti asks about a write, its kinds and repository, and what it merges or destroys. */
@@ -102,10 +104,10 @@ export async function readWrite(task: Task, write: EgressWrite): Promise<Read> {
   const repo = pull?.repo ?? write.repo
   const owner = repo?.split('/')[0]?.toLowerCase()
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
-  const danger = await dangerOf(write, repo)
-  const kinds = writeKinds({ ...write, danger }, await toBase(write, repo))
+  const dangers = await dangersOf(write, repo)
+  const kinds = writeKinds(write, await toBase(write, repo), dangers)
   const held = { kinds, repo, pr: pull?.number ?? null }
-  return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger }
+  return { why: whyOf(dangers.length > 0, kinds.includes('merge'), outside), outside, held, pull, dangers }
 }
 
 function whyOf(destroys: boolean, merges: boolean, outside: boolean): Why {

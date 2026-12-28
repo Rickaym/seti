@@ -5,6 +5,7 @@ import {
   githubRuleText,
   type EgressWrite,
   type EgressWriteAnswer,
+  type RequestPlain,
   type Task,
 } from '@seti/shared'
 import { audit } from './audit.js'
@@ -35,22 +36,25 @@ const REASONS: Readonly<Record<Why, string>> = {
 /**
  * Whether a choice of the user's lets the write through when no GitHub rule of theirs decides:
  * the agent's own command that names it (one the user's rule or answer let run, for a merge or a
- * destructive change), a `PushTo` rule outside the user's organisations, or Bypass inside them.
+ * destructive change), Bypass inside the user's organisations, or a `PushTo` rule outside them,
+ * where a merge needs Bypass as well.
  */
-async function letThrough(task: Task, { why, held }: Read): Promise<boolean> {
+async function letThrough(task: Task, { why, outside, held }: Read): Promise<boolean> {
   if (coveringCall(task.id, held) !== null) {
     return true
   }
   if (why === 'danger') {
     return false
   }
-  const owner = held.repo?.split('/')[0]?.toLowerCase()
-  if (why === 'outside') {
-    const rules = owner === undefined ? undefined : (await allowedOwners(task.id)).get(owner)
-    countRuleHits(rules ?? [])
-    return rules !== undefined
+  const bypass = async () => (await permissionModeOf(task)) === 'bypassPermissions'
+  if (!outside) {
+    return bypass()
   }
-  return (await permissionModeOf(task)) === 'bypassPermissions'
+  const owner = held.repo?.split('/')[0]?.toLowerCase() ?? ''
+  const rules = (await allowedOwners(task.id)).get(owner)
+  const passes = rules !== undefined && (why === 'outside' || (await bypass()))
+  countRuleHits(passes ? rules : [])
+  return passes
 }
 
 /** The rules Always would add: one per ordinary kind at the write's repository; none for merges. */
@@ -113,7 +117,8 @@ const ownPr = (task: Task, { repo, number }: Pull) =>
 
 /** Why the request asks: the rule or reason, whose PR a merge is, and which process sent it. */
 function reasonOf(task: Task, read: Read, held: string | null, from: string): string {
-  const why = held === null ? REASONS[read.why] : `Your Ask rule holds this: ${held}`
+  const also = read.outside && read.why !== 'outside' ? ', and this one is outside your organisations' : ''
+  const why = held === null ? `${REASONS[read.why]}${also}` : `Your Ask rule holds this: ${held}`
   if (read.pull === null) {
     return `${why}. ${from}`
   }
@@ -134,7 +139,7 @@ async function auditHeld(task: Task, write: EgressWrite, read: Read, allowed: bo
       repo: read.held.repo,
       kinds: [...read.held.kinds],
       why: read.why,
-      danger: read.danger?.kind ?? null,
+      danger: read.dangers[0]?.kind ?? null,
       method: write.method,
       path: write.path,
       refs: write.refs,
@@ -145,18 +150,25 @@ async function auditHeld(task: Task, write: EgressWrite, read: Read, allowed: bo
 
 /** A write outside asks for care as the push check's does; a write Seti cannot word, as a write. */
 function cautionOf(read: Read): 'outward' | 'write' | undefined {
-  if (read.why === 'outside') {
+  if (read.outside) {
     return 'outward'
   }
-  return read.pull === null || read.danger !== null ? 'write' : undefined
+  return read.pull === null || read.dangers.length > 0 ? 'write' : undefined
+}
+
+/** The words of a write that destroys: each change, then the write itself where it does more. */
+function dangerWords(write: EgressWrite, { dangers, held }: Read, from: string): RequestPlain {
+  const unread = write.kind === 'push' && write.merge !== null && write.refs.length === 0
+  const changes = unread ? [] : dangers.map((danger) => dangerHeadline(danger, held.repo, write.method))
+  const more =
+    write.kind === 'push' ? write.merge !== null || write.refs.length > dangers.length : write.mutations.length > 1
+  return dangerPlain([...changes, ...(more ? [writeHeadline(write)] : [])], from)
 }
 
 /** The request's words: a destructive change, a merge as PERM-19 words it, or Seti's headline. */
 async function wordsOf(task: Task, write: EgressWrite, read: Read, from: string) {
-  if (read.danger !== null) {
-    const plain = dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from)
-    const all = { text: writeHeadline(write), title: null, quoted: false }
-    return { plain: write.mutations.length > 1 ? { ...plain, actions: [...plain.actions, all] } : plain }
+  if (read.dangers.length > 0) {
+    return { plain: dangerWords(write, read, from) }
   }
   return read.pull === null
     ? { plain: writePlain(write, from) }

@@ -1975,10 +1975,15 @@ interrupted only for that.
   `heads%2Fmain` and `refs/heads/main` are the branch `main`; a ref that does not decode cleanly to
   a branch or tag asks as a merge. A repository the API names by id (`/repositories/<id>/...`) is
   read by the same rules as `/repos/<owner>/<repo>/...`, under the name GitHub gives that id; one
-  Seti cannot name asks as a merge. A GraphQL write or a push whose body the proxy does not read in
-  full (larger than 1 MiB, compressed, or a push whose refs do not parse) asks as a merge that names
-  no pull request. The proxy reads the refs a push updates from the head of its body, a REST merge's
-  method, a repository or release change and a contents commit's branch from its body, and a GraphQL
+  Seti cannot name asks as a merge. A GraphQL write whose body the proxy does not read in full
+  (larger than 1 MiB or
+  compressed) asks as a merge that names no pull request. A push whose refs the proxy cannot read
+  (compressed, signed, past the first 1 MiB, or on a path not in that form) asks as such a merge and
+  as a delete of a branch and of a tag, since it may be one, so it asks in Bypass too. A push of
+  more than 50 refs asks as a merge that names no pull request, and its card says so: its deletes
+  are listed and checked first, and one with more than 50 deletes asks as a destructive change. The
+  proxy reads the refs a push updates from the first 1 MiB of its body, a REST merge's method, a
+  repository or release change and a contents commit's branch from its body, and a GraphQL
   request by parsing its documents as GitHub does: the root fields of each mutation, through
   fragments and inline fragments and by field name, never an alias or a fragment's name, with each
   argument read from the variable the document passes or its default. Each write has kinds:
@@ -2012,7 +2017,10 @@ interrupted only for that.
   deploy keys or webhooks. The user's rules decide first: `GitHub(<kind>)` or
   `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an owner, are Allow,
   Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny wins
-  over Ask over Allow, and an Allow covers a write only when it covers every kind it makes.
+  over Ask over Allow. A write makes every kind that fits it, so a push to the default branch is a
+  `push` and a `merge`, and one that deletes two branches at risk and a released tag is a `push`, a
+  `branch_delete` and a `tag_delete`: a Deny or Ask rule on any of them holds it, and an Allow covers
+  it only when rules cover them all.
   `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must name. When
   no rule decides, the write goes through on an open shell call of the agent's own that names it as
   PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel` and
@@ -2022,9 +2030,12 @@ interrupted only for that.
   merge's grant covers only the pull request the command names, by number or URL, never one that
   names none, and the delete of that PR's own branch, and a merge through `gh api` counts as one);
   an Ask rule yields only to the user's answer to that command, so one merge asks once; on a
-  `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
-  destructive change, so Bypass holds no merge inside them by design. Anything else asks, as it does
-  by default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
+  `PushTo(<owner>)` rule outside the user's organisations, where a merge needs Bypass as well; or in
+  Bypass inside them, except a destructive change, so Bypass holds no merge inside them by design.
+  Bypass by itself lets no write to a repository Seti can name outside them through; a write whose
+  repository Seti cannot name, such as a GraphQL comment that gives only a node id, does not count
+  as outside, so Bypass lets it through unless it is destructive. Anything else asks, as it does by
+  default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
   `102 Processing` line every 20 seconds so the client keeps waiting, while one request of kind
   `egress` per write asks the user; the same write sent again with the same body (by its SHA-256)
   waits on that request, and any other write asks on its own. A merge reads as the command
@@ -2197,7 +2208,8 @@ interrupted only for that.
   the home, all of which run code outside the sandbox; a shell command that writes them is decided
   as any other, and the startup files of the agent's own checkouts are ordinary files. Rules and
   these built-ins match a call by what it does, so a shell command, an edit or a read of any runtime
-  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
+  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool. A
+  redirection counts wherever the shell reads one, so `cat a>f` writes `f` as `cat a > f` does.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
@@ -4338,8 +4350,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   urgent (soonest timeout, then oldest) as the agent's title and what it asks in words Seti builds
   from its own fields, never the agent's description, ids, hashes or URLs. It never speaks over
   the user, and a reply under way finishes first. A bare yes answers only a line that states the
-  whole effect from Seti's own fields: a lone push naming its repository and branch (never a force
-  push or a branch delete), an edit or write naming its file, or a read. Any other call, a plan and
+  whole effect from Seti's own fields: a lone push of one branch, naming it and its repository,
+  with the owner, the host off GitHub and that it is outside where it is outside the user's
+  organisations (never a force push, a branch delete, a second branch or place, an option that
+  pushes more, or a push with a variable, a git option or a program before it, save a bare
+  `timeout <duration>`), an edit or write naming its file, or a read. Any other call, a plan and
   a message going outward offer to read or summarise it first, and then only "allow" or "approve" in
   so many words binds; a question is read as asked; a secret question and an access change are left
   to Seti and the EA

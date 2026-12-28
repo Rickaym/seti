@@ -1,4 +1,5 @@
 import { spend } from './budget.js'
+import { redirectStarts } from './shell-redirects.js'
 
 /** A file a command writes or reads through a redirection. */
 interface Redirect {
@@ -27,10 +28,20 @@ function nextQuote(quote: string | null, char: string): string | null {
 
 const SPACE = /\s/
 
-/** Splits a command into words as written, quotes kept, at unquoted whitespace. */
-export function rawWords(text: string): string[] {
+/** Splits a command at unquoted whitespace and at each of `starts`, quotes kept. */
+function wordsAt(text: string, starts: readonly number[]): string[] {
   const words: string[] = []
   let start = 0
+  let next = 0
+  const cut = (end: number) => {
+    for (let at = starts[next]; at !== undefined && at < end; at = starts[next]) {
+      words.push(text.slice(start, at))
+      start = at
+      next += 1
+    }
+    words.push(text.slice(start, end))
+    start = end + 1
+  }
   let quote: string | null = null
   for (let i = 0; i < text.length; i += 1) {
     spend()
@@ -38,25 +49,27 @@ export function rawWords(text: string): string[] {
     if (char === '\\' && quote !== "'") {
       i += 1
     } else if (quote === null && SPACE.test(char)) {
-      words.push(text.slice(start, i))
-      start = i + 1
+      cut(i)
     } else {
       quote = nextQuote(quote, char)
     }
   }
-  words.push(text.slice(start))
+  cut(text.length)
   return words.filter((w) => w !== '')
 }
+
+/** Splits a command into words as written, quotes kept, redirections apart from other words. */
+export const rawWords = (text: string): string[] => wordsAt(text, redirectStarts(text))
 
 /** A word with its backslash escapes resolved and every quote dropped, as allow rules read it. */
 export const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
-const REDIRECT = /^\d*(&>>|&>|>>|>\||>&|<<<|<&|<>|>|<)(.*)$/s
+const REDIRECT = /^(?:\d*|\{[A-Za-z_]\w*\})(&>>|&>\||&>|>>|>\||>&|<<<|<<-?|<&|<>|>|<)(.*)$/s
 const NO_FILE = /^(\/dev\/(null|stdout|stderr|fd\/\d+)|\d+|-)$/
 
 function redirectOf(op: string, target: string): Redirect | null {
   const file = unquote(target)
-  if (op === '<<<' || NO_FILE.test(file) || ((op === '>&' || op === '<&') && /^\d*-?$/.test(file))) {
+  if (op.startsWith('<<') || NO_FILE.test(file) || ((op === '>&' || op === '<&') && /^\d*-?$/.test(file))) {
     return null
   }
   return { dir: op === '<' || op === '<>' || op === '<&' ? 'in' : 'out', target: file }
@@ -198,8 +211,13 @@ function strip(raw: readonly string[], assignment: (word: string) => boolean): S
 }
 
 /** One command as allow rules see it, from its text as written. */
-export function commandShape(text: string): CommandShape {
-  const { words: raw, redirects } = withoutRedirects(rawWords(text))
+export const commandShape = (text: string): CommandShape => shapeOf(rawWords(text))
+
+/** Text that is surely data: only a `<` or `>` that starts a word redirects. */
+export const dataShape = (text: string): CommandShape => shapeOf(wordsAt(text, []))
+
+function shapeOf(given: readonly string[]): CommandShape {
+  const { words: raw, redirects } = withoutRedirects(given)
   const { starts } = strip(raw, isSafeAssignment)
   const last = raw.slice(starts[starts.length - 1] ?? 0)
   const words = last.map(unquote)
