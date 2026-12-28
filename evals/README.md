@@ -33,8 +33,8 @@ An eval agent starts from an empty Claude home that holds only the case's house 
 `evals/houses/`: none of your instructions, skills, plugins, servers or memory. It gets the Seti
 control level Seti gives a new agent, unless the case names another, since that level decides which
 Seti tools it has. The host's Claude login is read in place and never copied, and Seti's egress
-proxy signs model calls with it and nothing else. Before the
-first case, the runner tries the account's other endpoints, GitHub and an outside host from inside
+proxy signs with it only model calls and reads of your organization's rules for Claude Code. Before
+the first case, the runner tries the account's other endpoints, GitHub and an outside host from inside
 the sandbox. At every start it compares the session's own list of tools, servers, skills and
 instruction files with what the case gives, and stops the whole run on a stranger.
 

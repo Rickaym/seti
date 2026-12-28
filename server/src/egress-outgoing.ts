@@ -1,13 +1,14 @@
-import type { OutgoingHttpHeaders } from 'node:http'
+import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http'
 import { urlAllowed } from '@seti/shared'
 import { unlessLate, type Target } from './egress-answers.js'
+import { ANTHROPIC_HOSTS, anthropicSigner, type SentRequest } from './egress-anthropic.js'
 import {
-  ANTHROPIC_HOSTS,
   builtinCredential,
   type EgressCredentials,
   injectCredentials,
   isGitHub,
   withoutHopByHop,
+  withoutLogin,
 } from './egress-hosts.js'
 import type { Keyed } from './egress-placeholders.js'
 import { applyRules, type Applied, type EgressRule } from './egress-rules.js'
@@ -20,21 +21,35 @@ export interface Outgoing {
   expired: string | null
 }
 
+/** Where a request goes and its method, which decides whether Anthropic's hosts get a login. */
+interface Sent extends Target {
+  method?: string | undefined
+}
+
 interface Sources {
   credentials: EgressCredentials
   allowed: () => Promise<readonly string[]>
   rules: readonly EgressRule[]
 }
 
+/** The request's headers with Seti's own token on its hosts; null without the one it needs. */
+async function signedHeaders(
+  request: SentRequest,
+  headers: IncomingHttpHeaders,
+  credentials: EgressCredentials,
+): Promise<OutgoingHttpHeaders | null> {
+  if (anthropicSigner(request) === 'none') {
+    return withoutLogin(headers)
+  }
+  return injectCredentials(request.host, headers, await builtinCredential(credentials, request))
+}
+
 /** Seti's own token on its hosts, else the task's connection headers; null without Claude's. */
-export async function outgoingRequest(target: Target, keyed: Keyed, sources: Sources): Promise<Outgoing | null> {
+export async function outgoingRequest(target: Sent, keyed: Keyed, sources: Sources): Promise<Outgoing | null> {
   const builtin = ANTHROPIC_HOSTS.includes(target.host) || isGitHub(target.host)
+  const request = { host: target.host, method: target.method, path: keyed.path }
   const injected = builtin
-    ? injectCredentials(
-        target.host,
-        keyed.headers,
-        await builtinCredential(sources.credentials, target.host, keyed.path),
-      )
+    ? await signedHeaders(request, keyed.headers, sources.credentials)
     : withoutHopByHop(keyed.headers)
   if (injected === null) {
     return null

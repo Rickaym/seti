@@ -727,7 +727,8 @@ endpoint saved, Seti embeds with OpenAI when it finds an OpenAI key on the host.
 
 Sandboxed agents hold no keys or tokens; the agent's egress proxy adds them. For Anthropic it uses
 the Claude token in Settings, Credentials (from `claude setup-token`), otherwise the host's Claude
-Code login.
+Code login, and adds it to model calls, not to the rest of your account
+([What an agent can do with your Claude login](security.md#what-an-agent-can-do-with-your-claude-login)).
 
 New connection starts at a list of services to pick by name. Each one asks only for what that
 service needs, in the service's own words, and fills in the hosts, header, token URL and scope:

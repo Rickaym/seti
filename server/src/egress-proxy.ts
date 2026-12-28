@@ -7,7 +7,6 @@ import type { ReachVia } from '@seti/shared'
 import {
   answer,
   answerLate,
-  connectorOff,
   NO_CLAUDE_CREDENTIAL,
   parseAuthority,
   refusalReason,
@@ -15,20 +14,14 @@ import {
   refuseSocket,
   signInExpiredText,
   type Target,
+  UPGRADED_CLAUDE,
   UPGRADED_WRITE,
 } from './egress-answers.js'
+import { ANTHROPIC_HOST, ANTHROPIC_HOSTS, anthropicRefusal } from './egress-anthropic.js'
 import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egress-aws.js'
 import { headersForBody } from './egress-body.js'
 import { serveCodex, type CodexCredential } from './egress-codex.js'
-import {
-  ANTHROPIC_HOST,
-  connectorOf,
-  directAddress,
-  type EgressCredentials,
-  INTERCEPTED_HOSTS,
-  isGitHub,
-  withoutHopByHop,
-} from './egress-hosts.js'
+import { directAddress, type EgressCredentials, INTERCEPTED_HOSTS, isGitHub, withoutHopByHop } from './egress-hosts.js'
 import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
 import type { MailDeliver } from './egress-mail.js'
 import { outgoingRequest, type Outgoing } from './egress-outgoing.js'
@@ -279,6 +272,10 @@ class Egress {
       refuseSocket(socket, 400, 'Bad Request', 'Seti sandbox proxy: unknown connection')
       return
     }
+    if (ANTHROPIC_HOSTS.includes(target.host)) {
+      refuseSocket(socket, 403, 'Forbidden', UPGRADED_CLAUDE)
+      return
+    }
     const keyed = await this.withKeys(target, req.url ?? '/', req.headers)
     if ('status' in keyed) {
       refuseSocket(socket, keyed.status, keyed.reason, keyed.body)
@@ -322,7 +319,7 @@ class Egress {
   }
 
   /** Seti's own token on its hosts, else the task's connection headers; null without Claude's. */
-  private async outgoing(target: Target, keyed: Keyed): Promise<Outgoing | null> {
+  private async outgoing(target: Target & { method?: string | undefined }, keyed: Keyed): Promise<Outgoing | null> {
     const { credentials, allowed } = this.options
     return outgoingRequest(target, keyed, { credentials, allowed, rules: this.rulesFor(target) })
   }
@@ -338,13 +335,14 @@ class Egress {
     if (planned === null) {
       return
     }
-    const connector = connectorOf(target.host, keyed.path)
-    if (connector !== null && this.options.connectorAllowed?.(connector) === false) {
-      answer(res, 403, connectorOff(connector), 'application/json')
+    const request = { host: target.host, method: req.method, path: keyed.path }
+    const barred = anthropicRefusal(request, this.options.connectorAllowed)
+    if (barred !== null) {
+      answer(res, 403, barred, 'application/json')
       req.resume()
       return
     }
-    const prepared = await this.outgoing(target, keyed)
+    const prepared = await this.outgoing({ ...target, method: req.method }, keyed)
     if (prepared === null) {
       answer(res, 401, NO_CLAUDE_CREDENTIAL, 'application/json')
       req.resume()

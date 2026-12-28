@@ -12,17 +12,15 @@ import type { ContainerCredentials } from './aws-credentials.js'
 import { grantConnection } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
 import { refusalText, ControlLate } from './egress-answers.js'
+import { ANTHROPIC_HOST, MCP_PROXY_HOST } from './egress-anthropic.js'
 import type { EgressAws } from './egress-aws.js'
 import { connectionRule, mcpLoginRules } from './egress-connections.js'
 import {
-  ANTHROPIC_HOST,
   builtinCredential,
-  connectorOf,
   directAddress,
   githubOwnerOf,
   type EgressCredentials,
   injectCredentials,
-  MCP_PROXY_HOST,
   modelOnly,
 } from './egress-hosts.js'
 import { swapPlaceholders, type EgressPlaceholder } from './egress-placeholders.js'
@@ -345,30 +343,6 @@ describe('githubOwnerOf', () => {
   })
 })
 
-describe('a sealed proving run', () => {
-  it('signs model calls only, never a request that acts for the account', async () => {
-    const signed = async (host: string, requestPath: string) => builtinCredential(both, host, requestPath, true)
-    expect(await signed(ANTHROPIC_HOST, '/v1/messages?beta=true')).toBe(CLAUDE)
-    expect(await signed(ANTHROPIC_HOST, '/v1/messages/count_tokens')).toBe(CLAUDE)
-    const unsigned = [
-      '/v1/mcp_servers',
-      '/v1/code/triggers',
-      '/v1/sessions',
-      '/v1/files',
-      '/api/oauth/profile',
-      '/v1/messages/../code/triggers',
-      '/v1/messages/batches',
-      '//v1/messages',
-      `https://${ANTHROPIC_HOST}/v1/messages`,
-    ]
-    for (const requestPath of unsigned) {
-      expect(await signed(ANTHROPIC_HOST, requestPath)).toBeNull()
-    }
-    expect(await signed(MCP_PROXY_HOST, '/v1/mcp/server')).toBeNull()
-    expect(await signed(MCP_PROXY_HOST, '/v1/messages')).toBeNull()
-  })
-})
-
 describe('the GitHub sign-in a request asks for', () => {
   it('lets owner-less GraphQL and search pick an App installation, and never user requests', async () => {
     const asked: [string | null, boolean][] = []
@@ -382,9 +356,9 @@ describe('the GitHub sign-in a request asks for', () => {
     }
     const paths = ['/graphql', '/search/issues?q=x', '/user', '/user/repos', '/notifications', '/repos/Octocat/x']
     for (const requestPath of paths) {
-      await builtinCredential(credentials, 'api.github.com', requestPath)
+      await builtinCredential(credentials, { host: 'api.github.com', method: 'GET', path: requestPath })
     }
-    await builtinCredential(credentials, 'github.com', '/graphql')
+    await builtinCredential(credentials, { host: 'github.com', method: 'GET', path: '/graphql' })
     expect(asked).toEqual([
       [null, true],
       [null, true],
@@ -583,7 +557,7 @@ describe('egress proxy', () => {
 
   it('lets Claude through with the credential over CONNECT even with an empty allowlist', async () => {
     const running = await proxy(async () => Promise.resolve([]), both)
-    const seen = await throughTunnel(running.socketPath, ANTHROPIC_HOST, { 'x-api-key': PLACEHOLDER })
+    const seen = await throughTunnel(running.socketPath, ANTHROPIC_HOST, { 'x-api-key': PLACEHOLDER }, '/v1/messages')
     expect(seen.authorization).toBe(`Bearer ${CLAUDE}`)
     expect(seen.apiKey).toBeUndefined()
     const { status, socket } = await connect(running.socketPath, 'api.github.com:443')
@@ -595,12 +569,13 @@ describe('egress proxy', () => {
   it('reaches only the model provider in model-only mode, with Claude and no other credential', async () => {
     const only = modelOnly(token(CLAUDE))
     const running = await proxy(only.allowed, only.credentials, [], { connectorAllowed: only.connectorAllowed })
-    const inference = await throughTunnel(running.socketPath, ANTHROPIC_HOST, { 'x-api-key': PLACEHOLDER })
+    const headers = { 'x-api-key': PLACEHOLDER }
+    const inference = await throughTunnel(running.socketPath, ANTHROPIC_HOST, headers, '/v1/messages')
     expect(inference.authorization).toBe(`Bearer ${CLAUDE}`)
     for (const authority of ['api.github.com:443', 'github.com:443', 'plain.test:443', 'x.tunnel.test:443']) {
       expect(await connectStatus(running, authority)).toBe(403)
     }
-    const connector: unknown = await throughTunnel(running.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/srv_1')
+    const connector: unknown = await throughTunnel(running.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/mcpsrv_1')
     expect(connector).toEqual({ error: expect.stringContaining('turned off for this agent') as unknown })
     await running.close()
   })
@@ -640,35 +615,6 @@ describe('egress proxy', () => {
     const { status, socket } = await connect(running.socketPath, `${MCP_HOST}:443`)
     expect(status).toBe(403)
     socket.destroy()
-    await running.close()
-  })
-
-  it('reaches claude.ai connectors and the connector list with the host login, inference with Claude', async () => {
-    const running = await proxy(async () => Promise.resolve([]), both)
-    const connector = await throughTunnel(running.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/srv_1')
-    expect(connector.authorization).toBe(`Bearer ${CONNECTOR}`)
-    const list = await throughTunnel(running.socketPath, ANTHROPIC_HOST, {}, '/v1/mcp_servers?limit=1000')
-    expect(list.authorization).toBe(`Bearer ${CONNECTOR}`)
-    const inference = await throughTunnel(running.socketPath, ANTHROPIC_HOST, {}, '/v1/messages')
-    expect(inference.authorization).toBe(`Bearer ${CLAUDE}`)
-    await running.close()
-    const tokenOnly = await proxy(async () => Promise.resolve([]), { ...both, connector: token(null) })
-    const fallback = await throughTunnel(tokenOnly.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/srv_1')
-    expect(fallback.authorization).toBe(`Bearer ${CLAUDE}`)
-    await tokenOnly.close()
-  })
-
-  it('refuses a claude.ai connector the task turned off, and only that one', async () => {
-    expect(connectorOf(MCP_PROXY_HOST, '/v1/mcp/srv_off/tools?x=1')).toBe('srv_off')
-    expect(connectorOf(ANTHROPIC_HOST, '/v1/mcp/srv_off')).toBeNull()
-    expect(connectorOf(MCP_PROXY_HOST, '/v1/other')).toBeNull()
-    const running = await proxy(async () => Promise.resolve([]), both, [], {
-      connectorAllowed: (id) => id !== 'srv_off',
-    })
-    const on = await throughTunnel(running.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/srv_on')
-    expect(on).toMatchObject({ path: '/v1/mcp/srv_on', authorization: `Bearer ${CONNECTOR}` })
-    const off: unknown = await throughTunnel(running.socketPath, MCP_PROXY_HOST, {}, '/v1/mcp/srv_off')
-    expect(off).toEqual({ error: expect.stringContaining('srv_off is turned off for this agent') as unknown })
     await running.close()
   })
 
