@@ -5,6 +5,7 @@ import { HostCard } from '@/panels/resources/HostCard'
 import { TasksCard } from '@/panels/resources/TasksCard'
 import { CpuCapCard } from './CpuCapCard'
 import { MemoryCapCard } from './MemoryCapCard'
+import { WorkerBudgetCard } from './WorkerBudgetEditor'
 import { SettingsBody, SettingsHeader } from './layout'
 
 export function ResourcesPage() {
@@ -15,7 +16,7 @@ export function ResourcesPage() {
       header={
         <SettingsHeader
           title="Resources"
-          description="What this host, Seti's services and each agent's runtime use, sampled every 10 s, and each agent's memory and CPU caps."
+          description="What this host, Seti's services and each agent's runtime use, sampled every 10 s, and each agent's memory, CPU and worker limits."
           actions={
             sampled === null ? undefined : <span className="text-xs text-muted-foreground">Sampled {sampled}</span>
           }
@@ -39,6 +40,7 @@ export function ResourcesPage() {
         )}
         <MemoryCapCard />
         <CpuCapCard />
+        <WorkerBudgetCard />
         {data !== undefined && (
           <>
             <ComponentsCard components={data.components} />

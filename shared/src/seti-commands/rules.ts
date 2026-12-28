@@ -176,6 +176,7 @@ const DECLARED_GRAMMAR: Partial<Readonly<Record<SettingId, SetiGrammar>>> = {
   workspace: { kind: 'workspace', rule: USER },
   memory: { kind: 'amount', source: 'memory', rule: BOTH },
   cpu: { kind: 'amount', source: 'cpu', rule: BOTH },
+  'worker-budget': { kind: 'open', tabs: [] },
   rename: { kind: 'text', prompt: 'a title', max: 200, rule: USER },
   restart: { kind: 'run', rule: WIDEN },
   archive: { kind: 'run', rule: WIDEN },

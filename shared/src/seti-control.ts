@@ -22,7 +22,7 @@ export const SETI_CONTROL_LABELS: Record<SetiControlLevel, string> = {
 
 const WORKER_CAPS =
   `up to ${String(DELEGATE_LIMITS.running)} running, ${String(WORKER_LIMITS.live)} kept, ` +
-  `${String(WORKER_LIMITS.perHour)} an hour, $${String(DELEGATE_LIMITS.budgetUsd)} a day`
+  `${String(WORKER_LIMITS.perHour)} an hour at Self. Set the rolling 24-hour budget in Session`
 
 /** What each level lets the agent do, for the access dialog and notes. */
 export const SETI_CONTROL_HINTS: Record<SetiControlLevel, string> = {

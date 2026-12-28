@@ -2,9 +2,9 @@ import { DELEGATE_LIMITS, WORKER_LIMITS, type Task } from '@seti/shared'
 import { tasks } from '../db.js'
 import { HttpError } from '../http.js'
 import { delegates } from '../store/delegates.js'
+import { workerBudget } from '../worker-budget.js'
 
 const HOUR_MS = 60 * 60 * 1000
-const DAY_MS = 24 * HOUR_MS
 
 const refuse = (reason: string) => new HttpError(409, reason)
 
@@ -54,16 +54,18 @@ async function checkDelegateLimits(callerId: string): Promise<void> {
   if (caller.seti_control === 'self') {
     await checkWorkerLimits(caller)
   }
-  const { running, install, budgetUsd } = DELEGATE_LIMITS
+  const { running, install } = DELEGATE_LIMITS
   if ((await runningFor(callerId)) >= running) {
     throw refuse(`You have ${String(running)} agents running already; wait for one to end`)
   }
   if ((await runningFor(null)) >= install) {
     throw refuse(`${String(install)} agents that agents started are running on this Seti; wait for one to end`)
   }
-  const since = new Date(Date.now() - DAY_MS).toISOString()
-  if ((await delegates.costSince(callerId, since)) >= budgetUsd) {
-    throw refuse(`The agents you started in the last 24 hours have cost $${String(budgetUsd)} or more`)
+  const { effective, spent_usd } = await workerBudget(callerId)
+  if (spent_usd !== null && spent_usd >= effective) {
+    throw refuse(
+      `Your workers have cost $${String(effective)} or more in the last 24 hours ($${spent_usd.toFixed(2)}). The user can change your worker budget in agent settings under Session.`,
+    )
   }
 }
 

@@ -13,6 +13,17 @@ export const SECOND_OPINION_TAG = 'second-opinion'
  */
 export const DELEGATE_LIMITS = { running: 4, install: 12, budgetUsd: 10, waitMinutes: 60 } as const
 
+export const workerBudgetInput = z.object({
+  cap: z.number().positive().max(999999999.99).multipleOf(0.01).nullable(),
+})
+
+export interface WorkerBudget {
+  override: number | null
+  effective: number
+  default_usd: number
+  spent_usd: number | null
+}
+
 /**
  * Further limits on a lead at Seti control Self, fixed rather than set: `live` unarchived
  * workers (four running plus two whose results it still reads), and `perHour` starts (four at a

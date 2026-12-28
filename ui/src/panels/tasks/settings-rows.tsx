@@ -8,6 +8,7 @@ import {
 } from '@seti/shared'
 import type { ReactNode } from 'react'
 import { AccessSummary } from '@/panels/access/TaskAccess'
+import { WorkerBudgetEditor } from '@/panels/settings/WorkerBudgetEditor'
 import { AgentPermissions } from '@/panels/tasks/AgentPermissions'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
 import { CodexApprovals } from '@/panels/tasks/CodexApprovals'
@@ -100,6 +101,7 @@ const SESSION: Rows<'session'> = {
   nightly: ({ task, caps }) => (caps?.dreams === false ? null : { body: <TaskNightly taskId={task.id} /> }),
   memory: ({ task }) => ({ body: <TaskMemory taskId={task.id} /> }),
   cpu: ({ task }) => ({ body: <TaskCpu taskId={task.id} /> }),
+  'worker-budget': ({ task }) => ({ body: <WorkerBudgetEditor key={task.id} taskId={task.id} /> }),
   compaction: ({ task, caps }) => ({ body: <CompactionRow taskId={task.id} caps={caps} />, stack: true }),
 }
 
