@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import { DEFAULT_PROFILE_ID, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
+import * as credentials from './claude-credential.js'
 import { sql, tasks } from './db.js'
 import { hostProxyEnv } from './host-proxy.js'
 import { launchPlan } from './launch-plan.js'
@@ -19,7 +20,7 @@ import { githubTokens } from './secrets.js'
 import { permissionRules } from './store/permissions.js'
 import { setUnsandboxedProxy } from './store/task-proxy.js'
 import { readLoopback, writeLoopback } from './task-loopback.js'
-import { closeTaskProxy, routeEgressForTests } from './task-proxy.js'
+import { closeTaskProxy, refreshClaudeLogin, routeEgressForTests } from './task-proxy.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
 vi.mock('./github.js', async (importOriginal) => ({
@@ -28,7 +29,7 @@ vi.mock('./github.js', async (importOriginal) => ({
   gh: async () => Promise.reject(new Error('offline')),
 }))
 
-const HOSTS = ['api.github.com', 'slack.com'] as const
+const HOSTS = ['api.github.com', 'slack.com', 'api.anthropic.com'] as const
 const GITHUB_VALUE = `ghp_${randomUUID().replaceAll('-', '')}`
 const SLACK_VALUE = `xoxb-${randomUUID()}`
 const run = promisify(execFile)
@@ -128,6 +129,24 @@ describe("Seti's proxy for an agent outside the sandbox", () => {
       const plan = await launchPlan(task)
       expect(plan.hostProxy).toEqual({ github: true })
       env = { ...(await hostProxyEnv(task.id, plan)), HOST_SLACK: plan.grant.connections[0]?.placeholder ?? '' }
+    })
+
+    it('changes the login used for model requests on the same proxy at a turn boundary', async () => {
+      const login = vi
+        .spyOn(credentials, 'claudeCredential')
+        .mockImplementation(async (key) => Promise.resolve({ source: 'login', token: key ?? 'original' }))
+      const read = async () => curl(env, ['https://api.anthropic.com/v1/models'])
+      try {
+        refreshClaudeLogin(task.id, 'first')
+        await read()
+        expect(seen.at(-1)?.authorization).toBe('Bearer first')
+        refreshClaudeLogin(task.id, 'second')
+        await read()
+        expect(seen.at(-1)?.authorization).toBe('Bearer second')
+      } finally {
+        refreshClaudeLogin(task.id, null)
+        login.mockRestore()
+      }
     })
 
     it('points the processes at a loopback listener, with CA files that hold no key', () => {

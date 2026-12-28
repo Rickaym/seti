@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { egressWrite, egressWriteAnswer } from './egress-write.js'
 import { MEMORY_EVENTS } from './memory.js'
+import { nextMessage } from './node-message.js'
 import { policyShadowCount } from './policy-shadow.js'
 import { cpuScopeSchema, memoryScopeSchema } from './processes.js'
 import { isModelHost } from './providers.js'
@@ -8,31 +9,6 @@ import { reachVia } from './reach.js'
 import { STORED_RUNTIMES } from './runtimes/stored.js'
 import { LOGIN_REASONS } from './ssh.js'
 import { TASK_STATUSES } from './tasks.js'
-
-/** An attachment of a message the node hands its session, as the agent's workspace holds it. */
-const promptAttachment = z.object({
-  path: z.string(),
-  name: z.string(),
-  kind: z.enum(['text', 'image', 'file']),
-  type: z.string(),
-  mime: z.string(),
-  size: z.number(),
-  lines: z.number().nullable(),
-  shown: z.boolean(),
-  reference: z.string(),
-})
-
-/** A message waiting for its session: what the user or Seti sent, and how it goes out. */
-const nextMessage = z.object({
-  prompt: z.string().nullable(),
-  attachments: z.array(promptAttachment).exactOptional(),
-  interrupted: z.boolean(),
-  retry: z.boolean().exactOptional(),
-  client_id: z.string().exactOptional(),
-  from: z.string().exactOptional(),
-  priority: z.enum(['now', 'next']).exactOptional(),
-  held: z.boolean().exactOptional(),
-})
 
 /** The state of an agent's session, reported each time it changes. */
 export const sessionChanged = z.object({
@@ -183,8 +159,18 @@ const outputTexts = z
 const askSchemas = {
   /** Records the prompt row of a message going out, or queued when a turn runs. */
   'prompt.open': {
-    ask: z.object({ next: nextMessage, queued: z.boolean(), packStamp: z.string().optional() }),
-    answer: z.object({ promptId: z.int(), text: z.string(), packStamp: z.string().optional() }),
+    ask: z.object({
+      next: nextMessage,
+      queued: z.boolean(),
+      packStamp: z.string().optional(),
+      refreshClaude: z.boolean().optional(),
+    }),
+    answer: z.object({
+      promptId: z.int(),
+      text: z.string(),
+      packStamp: z.string().optional(),
+      claudeLogin: z.string().nullable().optional(),
+    }),
   },
   /** Runs what waits for the agent's process to start; the process starts after the answer. */
   'session.opening': { ask: z.object({}), answer: z.object({}) },

@@ -1,6 +1,7 @@
 import { isClaudeRow, type PrInput, type PromptPayload, type TaskStatus } from '@seti/shared'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
+import * as logins from './claude-logins.js'
 import { OPENER_WAIT_MS, SESSION_IDLE_MS } from './config.js'
 import { messages, tasks } from './db.js'
 import { fakeAssistant, fakeBackground, fakeMessage, fakeResult, type FakeSession } from './fake-sdk.js'
@@ -10,6 +11,7 @@ import type * as McpSelection from './mcp-selection.js'
 import { onTurnEnd, registerContextProvider, runTurn, sessionState, stopTurn } from './runner.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { rewinds } from './store/rewinds.js'
+import * as proxy from './task-proxy.js'
 import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -252,6 +254,24 @@ describe('one streaming session per task', () => {
     })
     await vi.advanceTimersByTimeAsync(SESSION_IDLE_MS)
     expect(session.closed).toBe(true)
+  })
+
+  it('repins the next turn after a Claude switch without closing a background job', async () => {
+    const key = vi.spyOn(logins, 'hostLoginKey').mockReturnValue('original')
+    const refresh = vi.spyOn(proxy, 'refreshClaudeLogin')
+    try {
+      const id = await newTask()
+      const session = await turn(id, 'fan out')
+      key.mockReturnValue('replacement')
+      expect(await turn(id, 'try again')).toBe(session)
+      expect(refresh).toHaveBeenLastCalledWith(id, 'replacement')
+      expect(sessionState(id)).toEqual({ open: true, background: 1 })
+      expect(session.closed).toBe(false)
+      session.emit(fakeBackground())
+    } finally {
+      key.mockRestore()
+      refresh.mockRestore()
+    }
   })
 
   it('starts a new process for a pending rewind or changed context, once background work ended', async () => {
