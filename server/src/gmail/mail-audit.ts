@@ -61,42 +61,42 @@ export async function auditMailFailed(
   })
 }
 
-/** How long one agent's unthreaded replies for one reason make one record. */
+/** How long one agent's blocked replies for one reason make one record. */
 const COALESCE_MS = 10 * 60_000
 
-/** When each agent's last unthreaded record for each reason was made. */
-const lastUnthreaded = new Map<string, number>()
+/** When each agent's last blocked record for each reason was made. */
+const lastBlocked = new Map<string, number>()
 
 /** Whether this agent's miss for this reason is the first in its window, noting it if so. */
 function firstInWindow(taskId: string, reason: MissReason, now: number): boolean {
-  for (const [key, at] of lastUnthreaded) {
+  for (const [key, at] of lastBlocked) {
     if (now - at > COALESCE_MS) {
-      lastUnthreaded.delete(key)
+      lastBlocked.delete(key)
     }
   }
   const key = `${taskId}\n${reason}`
-  if (lastUnthreaded.has(key)) {
+  if (lastBlocked.has(key)) {
     return false
   }
-  lastUnthreaded.set(key, now)
+  lastBlocked.set(key, now)
   return true
 }
 
 /**
- * Records an allowed Gmail reply Seti left to the connector, which sends it unthreaded: one
+ * Records a Gmail reply Seti stopped before sending, with one
  * record per agent and reason every 10 minutes, so an agent cannot grow the log unbounded.
  */
-export async function auditMailUnthreaded(taskId: string, tool: string, reason: MissReason): Promise<void> {
+export async function auditMailBlocked(taskId: string, tool: string, reason: MissReason): Promise<void> {
   if (!firstInWindow(taskId, reason, Date.now())) {
     return
   }
   const title = await titleOf(taskId)
   await audit.record({
     actor: 'system',
-    kind: 'task.mail_unthreaded',
+    kind: 'task.mail_send_failed',
     subject_type: 'task',
     subject_id: taskId,
-    summary: `Left a Gmail reply of task "${title}" to the connector, unthreaded: ${reason}`,
-    detail: { title, tool, reason },
+    summary: `Blocked a Gmail reply for task "${title}" before sending: ${reason}`,
+    detail: { title, tool, reason, outcome: 'not_sent' },
   })
 }

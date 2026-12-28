@@ -11,7 +11,7 @@ export type MailDeliver = (call: NodeAsk<'mail.deliver'>) => Promise<NodeAnswer<
 
 /** The most of one request to Gmail's MCP host the proxy reads to find a reply in it. */
 const MAIL_LIMIT = 40 * 1024 * 1024
-/** The most every proxy of this process holds at once; a body past it streams on unread. */
+/** The most every proxy of this process holds at once; a body past it is refused. */
 const TOTAL_LIMIT = 64 * 1024 * 1024
 /** Arguments nested deeper than this are no reply Seti delivers, and are never hashed. */
 const MAX_NESTING = 64
@@ -44,26 +44,34 @@ interface Held {
 const plainId = (id: unknown): id is string | number | null | undefined =>
   id === undefined || id === null || typeof id === 'string' || typeof id === 'number'
 
-function heldCallOf(message: unknown): Held | null {
-  if (!isRecord(message) || message.method !== 'tools/call' || !isRecord(message.params) || !plainId(message.id)) {
+const BLOCK = { blocked: true } as const
+type Decision = Held | typeof BLOCK | null
+
+/** Only a fresh message or an unrelated tool may go to the connector. */
+function heldCall(message: unknown): Decision {
+  if (!isRecord(message)) {
+    return BLOCK
+  }
+  if (message.method !== 'tools/call') {
     return null
+  }
+  if (!isRecord(message.params)) {
+    return BLOCK
   }
   const { name, arguments: args } = message.params
-  if ((name !== 'reply' && name !== 'send_message') || !isRecord(args) || nestedPast(args, MAX_NESTING)) {
+  if (name !== 'reply' && name !== 'send_message') {
     return null
   }
-  return replyArgs(name, args) === null
-    ? null
-    : { id: message.id ?? null, ask: { tool: name, hash: callHash(name, args) } }
-}
-
-/** The reply a JSON-RPC message calls; null for any other message, and for any that fails to read. */
-function heldCall(message: unknown): Held | null {
-  try {
-    return heldCallOf(message)
-  } catch {
+  if (!isRecord(args) || !plainId(message.id) || nestedPast(args, MAX_NESTING)) {
+    return BLOCK
+  }
+  if (name === 'send_message' && !('replyToMessageId' in args || 'replyThreadId' in args || 'draftId' in args)) {
     return null
   }
+  if (replyArgs(name, args) === null) {
+    return BLOCK
+  }
+  return { id: message.id ?? null, ask: { tool: name, hash: callHash(name, args) } }
 }
 
 /** Whether the bytes open at most MAX_CONTAINERS objects and arrays, by every `{` and `[`. */
@@ -77,31 +85,29 @@ function fewContainers(body: Buffer): boolean {
   return true
 }
 
-/** A cheap look at the bytes: one small JSON object that names a tool call of a reply tool. */
-function mayHoldReply(body: Buffer): boolean {
-  const start = body.findIndex((byte) => byte !== 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d)
-  return (
-    body[start] === OPEN_BRACE &&
-    body.includes('"tools/call"') &&
-    (body.includes('"reply"') || body.includes('"send_message"')) &&
-    fewContainers(body)
-  )
-}
-
-function parsed(body: Buffer): unknown {
+function heldIn(body: Buffer): Decision {
+  if (body.length > MAIL_LIMIT || !fewContainers(body)) {
+    return BLOCK
+  }
   try {
-    return JSON.parse(body.toString('utf8'))
+    return heldCall(JSON.parse(body.toString('utf8')))
   } catch {
-    return null
+    return BLOCK
   }
 }
 
-/** Whether a request may carry a reply the proxy reads: a plain JSON POST to Gmail's MCP host. */
-const wanted = (target: Target, req: IncomingMessage) =>
-  target.host === GMAIL_HOST &&
-  req.method === 'POST' &&
-  identity(req.headers) &&
-  bodyTypeOf(req.headers['content-type']) === 'json'
+function refuse(res: ServerResponse) {
+  answer(
+    res,
+    400,
+    JSON.stringify({
+      error:
+        'Seti could not verify this Gmail request. Nothing was sent. For replies, open the original and use reply with its messageId. Send new mail with explicit content instead of a draft ID.',
+    }),
+    JSON_TYPE,
+  )
+  return null
+}
 
 interface HeldRequest {
   target: Target
@@ -110,28 +116,24 @@ interface HeldRequest {
   plan: BodyPlan
 }
 
-/** The reply a whole body calls, read from it; null for a body that calls none. */
-const heldIn = (body: Buffer): Held | null => (mayHoldReply(body) ? heldCall(parsed(body)) : null)
-
-/** Asks the control plane to deliver the reply and answers it; the body goes on when it passes. */
-async function deliverHeld(body: Buffer, held: Held | null, res: ServerResponse, deliver: MailDeliver) {
-  const whole: BodyPlan = { kind: 'whole', body }
+async function deliverHeld(body: Buffer, held: Decision, res: ServerResponse, deliver: MailDeliver | undefined) {
   if (held === null) {
-    return whole
+    return { kind: 'whole', body } as const
+  }
+  if ('blocked' in held || deliver === undefined) {
+    return refuse(res)
   }
   const delivered = await deliver(held.ask).catch(() => null)
-  if (delivered?.kind === 'pass') {
-    return whole
-  }
-  const result = delivered?.result ?? { content: [{ type: 'text', text: UNASKED }], isError: true }
+  const result =
+    delivered?.kind === 'answer' ? delivered.result : { content: [{ type: 'text', text: UNASKED }], isError: true }
   answer(res, 200, JSON.stringify({ jsonrpc: '2.0', id: held.id, result }), JSON_TYPE)
   return null
 }
 
-type Read = { body: Buffer; held: Held | null } | BodyPlan | 'late' | null
+type Read = Buffer | 'large' | 'late' | null
 
 /**
- * Reads and parses the body within this proxy's one slot and the process's cap, both released
+ * Reads the body within this proxy's one slot and the process's cap, both released
  * before any delivery waits; a body that is late after READ_MS, too large or gone comes back so.
  */
 async function readHeld(req: IncomingMessage, deliver: MailDeliver, limit: number): Promise<Read> {
@@ -146,7 +148,7 @@ async function readHeld(req: IncomingMessage, deliver: MailDeliver, limit: numbe
     if (read === null) {
       return deadline.signal.aborted ? 'late' : null
     }
-    return read.complete ? { body: read.head, held: heldIn(read.head) } : { kind: 'rest', head: read.head, watch: [] }
+    return read.complete ? read.head : 'large'
   } finally {
     clearTimeout(timer)
     holding.delete(deliver)
@@ -154,37 +156,43 @@ async function readHeld(req: IncomingMessage, deliver: MailDeliver, limit: numbe
   }
 }
 
-async function readAndDeliver(req: IncomingMessage, res: ServerResponse, deliver: MailDeliver, limit: number) {
-  const read = await readHeld(req, deliver, limit)
-  if (read === 'late') {
-    answer(res, 408, LATE)
-    req.resume()
-    return null
-  }
-  return read === null || 'kind' in read ? read : deliverHeld(read.body, read.held, res, deliver)
+const noDelivery: MailDeliver = async () => Promise.reject(new Error('No mail delivery'))
+
+function acceptsBody(req: IncomingMessage) {
+  return identity(req.headers) && bodyTypeOf(req.headers['content-type']) === 'json'
 }
 
-/**
- * Holds a Gmail reply on its way to Google's Gmail MCP server and asks the control plane to
- * deliver it (THR-25): an answer goes back to the agent as the server's own, and anything else
- * goes on to Google unchanged. A proxy reads one body at a time and the process at most
- * TOTAL_LIMIT; a body past either streams on unread, and one slower than READ_MS is refused.
- * Returns how the body goes on, or null once answered.
- */
+/** Gmail requests that cannot be classified must never stream through as unchecked sends. */
 export async function holdMail(
   { target, req, res, plan }: HeldRequest,
   deliver: MailDeliver | undefined,
 ): Promise<BodyPlan | null> {
-  if (deliver === undefined || plan.kind === 'rest' || !wanted(target, req)) {
+  if (target.host !== GMAIL_HOST || req.method !== 'POST') {
     return plan
+  }
+  if (plan.kind === 'rest' || !acceptsBody(req)) {
+    req.resume()
+    return refuse(res)
   }
   if (plan.kind === 'whole') {
     return deliverHeld(plan.body, heldIn(plan.body), res, deliver)
   }
   const limit = Math.min(MAIL_LIMIT, TOTAL_LIMIT - reserved)
   const declared = Number(req.headers['content-length'] ?? '0')
-  if (holding.has(deliver) || limit <= 0 || Number.isNaN(declared) || declared > limit) {
-    return plan
+  const slot = deliver ?? noDelivery
+  if (holding.has(slot) || limit <= 0 || Number.isNaN(declared) || declared > limit) {
+    req.resume()
+    return refuse(res)
   }
-  return readAndDeliver(req, res, deliver, limit)
+  const read = await readHeld(req, slot, limit)
+  if (read === 'late') {
+    answer(res, 408, LATE)
+    req.resume()
+    return null
+  }
+  if (read === 'large') {
+    req.resume()
+    return refuse(res)
+  }
+  return read === null ? null : deliverHeld(read, heldIn(read), res, deliver)
 }

@@ -146,14 +146,21 @@ export async function planReply(args: ReplyArgs, answered: AnsweredMessage, cont
   const signature = signatureOf(args, identity)
   const line = attribution(answered.from, sentAt(answered.date, answered.internalDate), context.timeZone)
   const quote = quoteOf({ text: answered.text, html: answered.html, images: answered.images, line })
+  const parent = inReplyTo(answered.messageId)
+  if (parent === null) {
+    throw new MailFailure('no_parent_id')
+  }
+  if (quote === null) {
+    throw new MailFailure('no_quote')
+  }
   const bodies = replyBodies(text, signature.parts, quote, line)
   const subject = replySubject(answered.subject)
-  const parts: PlannedPart[] = [...own, ...quotedAttachments(quote?.images ?? [])]
+  const parts: PlannedPart[] = [...own, ...quotedAttachments(quote.images)]
   const built = await buildMessage({
     from: identity.from,
     ...to,
     subject,
-    inReplyTo: inReplyTo(answered.messageId),
+    inReplyTo: parent,
     references: references(answered),
     ...bodies,
     attachments: parts,
@@ -166,7 +173,7 @@ export async function planReply(args: ReplyArgs, answered: AnsweredMessage, cont
     to: toView(to.to),
     cc: toView(to.cc),
     bcc: toView(to.bcc),
-    quote: { included: quote !== null, length: quote?.text.length ?? 0, clipped: quote?.clipped ?? false },
+    quote: { included: true, length: quote.text.length, clipped: quote.clipped },
     attachments: own.map((part) => part.view),
     signature: signature.state,
     textDerived: text.textDerived,

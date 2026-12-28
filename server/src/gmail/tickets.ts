@@ -66,14 +66,19 @@ export function claimMailTicket(
   server?: string,
 ): Promise<Answer> | null {
   prune(Date.now())
-  const ticket = tickets.get(keyOf(taskId, call.tool, call.hash))
+  const key = keyOf(taskId, call.tool, call.hash)
+  const ticket = tickets.get(key)
   if (ticket === undefined || (server !== undefined && ticket.server !== server)) {
     return null
   }
   if (ticket.outcome === null) {
     ticket.at = Date.now()
-    ticket.outcome = deliver(ticket.planned).finally(() => {
+    ticket.outcome = deliver(ticket.planned).finally(async () => {
       ticket.at = Date.now()
+      // Only a failed plan is safe to replace on fresh approval. Keep every attempted send.
+      if (!(await ticket.planned).ok && tickets.get(key) === ticket) {
+        tickets.delete(key)
+      }
     })
   }
   return ticket.outcome

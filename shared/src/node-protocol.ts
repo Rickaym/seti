@@ -290,7 +290,7 @@ const askSchemas = {
   'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
   /**
    * Delivers an allowed Gmail reply the proxy holds, named by its tool and the hash of its exact
-   * arguments: `pass` sends the call to Google as it is, `answer` is the MCP result for the agent.
+   * arguments: `pass` is a legacy refusal. Only `answer` supplies the agent's MCP result.
    */
   'mail.deliver': {
     ask: z.object({ tool: z.enum(['reply', 'send_message']), hash: z.string().regex(/^[0-9a-f]{64}$/) }),
