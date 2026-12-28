@@ -5,6 +5,53 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.7.0 - 2026-12-28
+
+Mod API 1.58.0.
+
+### Features
+
+- evals: replay jobs agents got wrong on a sealed private Seti (#1067)
+- integrations: add native Gmail and WhatsApp tools and extend Slack reads (#1049)
+- ui: rows, toasts, overlays and counters appear and leave with the same calm motion (#1048)
+- ui: everything that folds opens and closes with one calm motion (#1046)
+- integrations: adopt Gmail, Slack and WhatsApp accounts in place (#1040)
+- chat: copy a table from a message as a table (#1045)
+- mail: deliver an allowed reply in its thread through the Gmail API (#1036)
+- integrations: add Gmail downloads, Slack thread reads, WhatsApp pairing and signed package checks (#1038)
+
+### Fixes
+
+- gmail: reject follow-ups to disconnected sent replies (#1087)
+- gmail: block replies without verified threading and a quoted original (#1086)
+- mods: show a mod's late reading on its send card, and steady the slow browser tests (#1081)
+- restart: tell an idle agent which background work a restart stopped (#1078)
+- sandbox: a refused WebFetch says how to ask for the host (#1080)
+- agents: reread a conversation before sending an older draft (#1079)
+- sessions: end only the turn when the database goes away (#1076)
+- team: a chat post returns at once instead of waiting for every agent it reaches (#1059)
+- sandbox: comments, a failed cd and braces no longer hide a delete from the guard (#1069)
+- start: the first message stays in view while an agent's session is slow to start (#1074)
+- ea: announce every request, end a call hung up while connecting, and keep focus in desk fields (#1073)
+- archive: keep build folders git does not ignore (#1071)
+- sandbox: the command guard stops refusing output formats and text in heredocs (#1058)
+- runtime: start an agent's process without a DNS lookup per open socket (#1063)
+- server: keep running when a background promise fails (#1070)
+- remove the causes of server tests that fail at random (#1068)
+- chat: the last step through your messages always reaches the newest reply (#1064)
+- upgrade: stop waiting for a release that keeps crashing (#1052)
+- desks: a desk form without the dark slab, with smooth unfolding (#1044)
+- credentials: keep the runtime accounts note inside its card (#1043)
+- agents: keep a subagent's card to one line (#1042)
+- chat: fold every embedded message in an agent's chat to two lines (#1041)
+
+### Performance
+
+- runtime: keep what a transcript folds into across a restart (#1065)
+- turns: read only what is new when a turn starts (#1062)
+- prs: tell an agent its CI result within seconds of the last check (#1053)
+- hooks: run knip from its cache before a push (#1056)
+
 ## 0.6.0 - 2026-12-25
 
 Mod API 1.58.0.
