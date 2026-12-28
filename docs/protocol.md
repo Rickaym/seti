@@ -3912,6 +3912,9 @@ connections to one; NET-5 says how its reach shows that.
 
   A missing ticket, unavailable threading, unread parent, new recipient, missing parent
   Message-ID, missing quote or other planning failure stops the reply before delivery.
+  For a sent follow-up, trace its parent headers through earlier sent messages in the thread
+  until reaching an incoming message or the original. If the chain breaks, refuse the send.
+  Never switch to a different parent or add earlier correspondence without fresh approval.
   Seti records `task.mail_send_failed` with outcome `not_sent` and the reason once per agent
   and reason every 10 minutes. A sent reply
   is audited as `task.mail_sent` with the tool, the message and thread ids, the recipient and

@@ -157,6 +157,7 @@ export type MailSendReason =
   | 'not_found'
   | 'too_large'
   | 'bad_attachment'
+  | 'detached_reply'
   | 'no_parent_id'
   | 'no_quote'
   | 'no_recipients'
@@ -175,6 +176,7 @@ export const MAIL_SEND_REASONS: Record<MailSendReason, string> = {
   not_found: 'Gmail has no message or thread with that id',
   too_large: 'the reply is larger than Gmail accepts',
   bad_attachment: 'an attachment is not base64 content Seti can send',
+  detached_reply: 'an earlier sent reply is disconnected from the original conversation',
   no_parent_id: 'the original has no usable Message-ID for threading',
   no_quote: 'the original has no content Seti can quote',
   no_recipients: 'the reply has no recipient',

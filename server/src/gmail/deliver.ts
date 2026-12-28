@@ -4,7 +4,7 @@ import type { Fetch } from '../mcp-oauth.js'
 import type { ReplyArgs } from './args.js'
 import { ask, bearer, jsonOf, Unreachable } from './http.js'
 import { identityOf } from './identity.js'
-import { MailFailure, newestInThread, readAnswered, refusalReason } from './message.js'
+import { MailFailure, newestInThread, readAnswered, refusalReason, verifySentChain } from './message.js'
 import { planReply, type PlannedMessage, type ReplyPlan, type ReplyView } from './plan.js'
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -60,6 +60,7 @@ export async function prepareReply(args: ReplyArgs, options: ReadOptions): Promi
     if (args.threadId !== null && answered.threadId !== args.threadId) {
       return { ok: false, reason: 'not_found' }
     }
+    await verifySentChain(answered, token, fetcher)
     const identity = await identityOf(options.account, token, options.canReadSettings, fetcher)
     return { ok: true, plan: await planReply(args, answered, { identity, timeZone: options.timeZone }) }
   } catch (e) {
