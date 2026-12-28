@@ -44,34 +44,43 @@ const compactHook = (instructions: () => Promise<string | null>): HookCallbackMa
 
 type EditNotes = ReturnType<typeof editNoteHooks>
 
-/** Bash calls it noted at once, so a call nobody asks about is not kept for long. */
-const SHELL_DIRS_KEPT = 50
+/** Calls it noted at once, so a call nobody asks about is not kept for long. */
+const CALLS_KEPT = 500
+
+/** What the PreToolUse hook saw of a call: its shell's folder for a Bash call, and plan mode. */
+interface CallPlace {
+  cwd?: string
+  plans?: boolean
+}
 
 /**
- * The folder the agent's shell is in for each Bash call, as the PreToolUse hook reports it, kept
- * until the call is asked about; the shell keeps a `cd` of an earlier call.
+ * Where each call runs, as the PreToolUse hook reports it, kept until the call is asked about:
+ * the folder of a Bash call, since the shell keeps a `cd` of an earlier call, and plan mode.
  */
-function shellDirs() {
-  const dirs = new Map<string, string>()
+function callPlaces() {
+  const places = new Map<string, CallPlace>()
   const hook: HookCallback = async (input) => {
     if (input.hook_event_name === 'PreToolUse') {
-      dirs.set(input.tool_use_id, input.cwd)
-      const [oldest] = dirs.keys()
-      if (dirs.size > SHELL_DIRS_KEPT && oldest !== undefined) {
-        dirs.delete(oldest)
+      places.set(input.tool_use_id, {
+        ...(input.tool_name === 'Bash' ? { cwd: input.cwd } : {}),
+        ...(input.permission_mode === undefined ? {} : { plans: input.permission_mode === 'plan' }),
+      })
+      const [oldest] = places.keys()
+      if (places.size > CALLS_KEPT && oldest !== undefined) {
+        places.delete(oldest)
       }
     }
     return Promise.resolve({})
   }
-  const take = (id: string) => {
-    const dir = dirs.get(id)
-    dirs.delete(id)
-    return dir
+  const take = (id: string): CallPlace => {
+    const place = places.get(id)
+    places.delete(id)
+    return place ?? {}
   }
-  return { matcher: { matcher: 'Bash', hooks: [hook] } satisfies HookCallbackMatcher, take }
+  return { matcher: { hooks: [hook] } satisfies HookCallbackMatcher, take }
 }
 
-type ShellDirs = ReturnType<typeof shellDirs>
+type CallPlaces = ReturnType<typeof callPlaces>
 
 /**
  * Decides each tool call the runtime would ask about by asking the control plane, and keeps its
@@ -81,7 +90,7 @@ const decideByAsking =
   (
     taskId: string,
     session: AbortSignal,
-    { edits, dirs }: { edits: EditNotes; dirs: ShellDirs },
+    { edits, places }: { edits: EditNotes; places: CallPlaces },
     decided: ReadonlySet<string>,
   ): CanUseTool =>
   async (tool, input, { signal, ...options }) => {
@@ -90,8 +99,7 @@ const decideByAsking =
       return { behavior: 'allow', updatedInput: input }
     }
     const both = AbortSignal.any([signal, session])
-    const cwd = dirs.take(options.toolUseID)
-    const asked = { tool, input, options, ...(cwd === undefined ? {} : { cwd }) }
+    const asked = { tool, input, options, ...places.take(options.toolUseID) }
     const { result, context } = await nodeLink.ask(taskId, 'permission.ask', asked, both)
     edits.keep(options.toolUseID, context)
     // The control plane answered with what canUseToolFor decided.
@@ -234,15 +242,15 @@ export async function sessionHost(
   const decided = decidedServers(servers)
   const shadow = shadowHooks(task, sandboxed, session, sandboxDirs)
   const edits = editNoteHooks()
-  const dirs = shellDirs()
+  const places = callPlaces()
   const notes = { PostToolUse: edits.PostToolUse, PostToolUseFailure: edits.PostToolUseFailure }
   const elicit = elicitAnswers(async (asked, signal) =>
     nodeLink.ask(task.id, 'call.decide', { call: elicitationCall(asked) }, AbortSignal.any([signal, session])),
   )
   const checks = sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided)
-  const own = withHooks(withHooks(checks, elicit.hooks), { PreToolUse: [dirs.matcher] })
+  const own = withHooks(withHooks(checks, elicit.hooks), { PreToolUse: [places.matcher] })
   return {
-    decide: shadow.observe(decideByAsking(task.id, session, { edits, dirs }, decided)),
+    decide: shadow.observe(decideByAsking(task.id, session, { edits, places }, decided)),
     elicit: elicit.onElicitation,
     hooks: withHooks(withHooks(own, notes), shadow.hooks),
     toolServers: Object.fromEntries(servers.map((server) => [server.name, hostedServer(task.id, server)])),

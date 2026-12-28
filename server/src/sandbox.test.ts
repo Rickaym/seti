@@ -203,7 +203,7 @@ describe('sessionOptions', () => {
       'Bash',
       undefined,
       'mcp__.*',
-      'Bash',
+      undefined,
       undefined,
     ])
     expect(denies(opts)).toContain('Edit(//**/.claude/settings.json)')
@@ -245,7 +245,7 @@ describe('sessionOptions', () => {
       'Bash',
       undefined,
       'mcp__.*',
-      'Bash',
+      undefined,
       undefined,
     ])
     expect(opts.env?.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined()

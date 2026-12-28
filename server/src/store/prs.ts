@@ -21,6 +21,13 @@ export async function linkedPrUrls(): Promise<string[]> {
   return rows.map((row) => row.pr_url)
 }
 
+/** The `owner/repo` of every PR an agent was linked to, on github.com. */
+export async function linkedRepos(): Promise<string[]> {
+  const rows = await sql<{ repo: string }[]>`SELECT DISTINCT substring(pr_url from
+    '^https://github\\.com/([^/]+/[^/]+)/pull/') AS repo FROM task_pr WHERE pr_url LIKE 'https://github.com/%/pull/%'`
+  return rows.map((row) => row.repo)
+}
+
 /** The archived agents among those with a linked PR. */
 export async function archivedLinkedTaskIds(): Promise<Set<string>> {
   const rows = await sql<{ id: string }[]>`SELECT DISTINCT t.id FROM task_pr p JOIN task t ON t.id = p.task_id

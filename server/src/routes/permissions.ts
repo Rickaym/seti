@@ -3,6 +3,9 @@ import {
   addPermissionRulesInput,
   answerPermissionInput,
   applyStarterRulesInput,
+  auditedCallParams,
+  auditedCallsQuery,
+  auditedSeenInput,
   declineStarterRulesInput,
   permissionRequestParams,
   permissionRuleParams,
@@ -11,11 +14,13 @@ import {
   reviewCoverageQuery,
   setBypassInput,
   shadowSince,
+  ruleBranchesInput,
   ruleEffectsInput,
   taskPermissionRuleParams,
   undoPermissionRulesInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { askNextTime, listAudited, markAuditedSeen } from '../audited-list.js'
 import { setBypass } from '../bypass.js'
 import { eaAnswerOnWord } from '../ea-authority.js'
 import { eaReadOnly } from '../ea-guard.js'
@@ -35,6 +40,7 @@ import {
 } from '../permission-rules.js'
 import { permissionTimeout, setPermissionTimeout } from '../permission-timeout.js'
 import { forReader } from '../request-reader.js'
+import { missingBranches } from '../rule-branches.js'
 import { ruleEffects } from '../rule-effects.js'
 import { applyStarterRules, declineStarterRules, starterRuleSets } from '../starter-rules.js'
 import { policyShadow } from '../store/policy-shadow.js'
@@ -43,7 +49,7 @@ import { policyShadow } from '../store/policy-shadow.js'
  * The EA may list rules and requests, never change rules; it answers a request only on the user's
  * word (eaAnswerOnWord).
  */
-const userOnly = eaReadOnly('change permission rules or the request timeout')
+const userOnly = eaReadOnly('change permission rules, the request timeout or the audited list')
 
 const bypassUserOnly = eaReadOnly("turn an agent's Bypass on or off")
 
@@ -60,6 +66,9 @@ export const permissionRoutes = new Hono()
     ok(c, await undoPermissionRules(null, c.req.valid('json'))),
   )
   .post('/rules/effects', validJson(ruleEffectsInput), async (c) => ok(c, await ruleEffects(c.req.valid('json').rules)))
+  .post('/rules/branches', validJson(ruleBranchesInput), async (c) =>
+    ok(c, await missingBranches(c.req.valid('json').rules)),
+  )
   .get('/rules/coverage', valid('query', reviewCoverageQuery), async (c) =>
     ok(c, await ruleCoverage(null, c.req.valid('query').rule)),
   )
@@ -75,6 +84,11 @@ export const permissionRoutes = new Hono()
     await declineStarterRules(c.req.valid('json').server)
     return ok(c, await starterRuleSets())
   })
+  .get('/audited', valid('query', auditedCallsQuery), async (c) => ok(c, await listAudited(c.req.valid('query'))))
+  .post('/audited/seen', validJson(auditedSeenInput), async (c) => ok(c, await markAuditedSeen(c.req.valid('json'))))
+  .post('/audited/:call_id/ask', valid('param', auditedCallParams), async (c) =>
+    ok(c, await askNextTime(c.req.valid('param').call_id)),
+  )
   .get('/requests', async (c) => ok(c, await pendingRequests()))
   .get('/timeout', async (c) => ok(c, await permissionTimeout()))
   .get('/shadow', valid('query', policyShadowQuery), async (c) =>

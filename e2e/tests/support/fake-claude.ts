@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { answersIn, answersReply, workAfter, type Then } from './fake-answers.js'
+import { askingAs } from './fake-ask-rules.js'
 import { Asking } from './fake-asking.js'
 import { stopChildren } from './fake-children.js'
 import { dreamQuery } from './fake-dream.js'
@@ -325,7 +326,7 @@ class FakeClaude {
   private async played(prompt: string): Promise<boolean> {
     try {
       await (PERMISSION_PROMPTS.some((ask) => prompt.includes(ask))
-        ? actPermission(this.asking.ask, this.actor(), prompt)
+        ? actPermission(askingAs({ ...this.options, canUseTool: this.asking.ask }), this.actor(), prompt)
         : (this.fallback.play(prompt, this.actor()) ?? this.subagent.play(prompt) ?? this.answer(prompt)))
       return true
     } catch (e) {

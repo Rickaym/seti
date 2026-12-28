@@ -23,7 +23,7 @@ from seti_ea.reminder_tools import (
     reminder_line,
     upcoming_runs,
 )
-from seti_ea.rules_tools import RULES_ARGS, rules_text
+from seti_ea.rules_tools import RULES_ARGS, audited_text, rules_text
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.storage_tools import (
     BACKUP_FOLDER_ARG,
@@ -532,7 +532,8 @@ SETTINGS_SPECS: list[ToolSpec] = [
         "with why, no key, or ready), and every runtime and model Seti offers new agents now. With "
         "rules, the permission rules instead: the user's, those from Claude Code's settings files, Seti's "
         "built-in rules and guards, and with agent that agent's own and its project's, to explain "
-        "why a call asked or was refused. Only the user changes these.",
+        "why a call asked or was refused. With audited, the calls Audit rules let run. "
+        "Only the user changes these.",
         RULES_ARGS,
     ),
 ]
@@ -2091,6 +2092,8 @@ class SettingsTools:
         return ToolResult(f"Done. {self._settings_words(after)}", "Changed EA settings")
 
     async def get_security_settings(self, args: Mapping[str, Any]) -> ToolResult:
+        if arg_bool(args, "audited"):
+            return await audited_text(self._seti)
         if arg_bool(args, "rules"):
             ref = arg_str(args, "agent", required=False)
             return await rules_text(self._seti, await self._resolve_task(ref) if ref else None)

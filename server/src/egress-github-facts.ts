@@ -1,3 +1,6 @@
+import { REQUEST_PR_STATES } from '@seti/shared'
+import { z } from 'zod'
+import type { GitHubLookup } from './egress-github-get.js'
 import { branchPath } from './egress-path.js'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
@@ -13,6 +16,17 @@ async function defaultBranch(repo: string): Promise<string | null> {
     const name = await cache.remember(`gh:default:${repo.toLowerCase()}`, HOUR_S, async () =>
       (await gh(['api', `repos/${repo}`, '--jq', '.default_branch'])).trim(),
     )
+    return name === '' ? null : name
+  } catch {
+    return null
+  }
+}
+
+/** A repository's default branch as GitHub has it now, never from a cache; null when it cannot. */
+export async function defaultBranchNow(repo: string): Promise<string | null> {
+  try {
+    const args = ['api', `repos/${repo}`, '--jq', '.default_branch']
+    const name = (await gh(args, { timeoutMs: PULL_WAIT_MS })).trim()
     return name === '' ? null : name
   } catch {
     return null
@@ -54,6 +68,9 @@ export async function repoOfId(id: string): Promise<string | null> {
   }
 }
 
+/** How long Seti waits for GitHub to say which branch a pull request merges into. */
+const PULL_WAIT_MS = 10_000
+
 /** How long Seti waits for GitHub to say whether branch rules let a merge through. */
 const BLOCKED_WAIT_MS = 10_000
 
@@ -69,6 +86,46 @@ export async function mergeBlocked(repo: string, number: number): Promise<boolea
   try {
     const args = ['pr', 'view', String(number), '-R', repo, '--json', 'mergeStateStatus', '--jq', '.mergeStateStatus']
     return !CLEAR.has((await gh(args, { timeoutMs: BLOCKED_WAIT_MS })).trim())
+  } catch {
+    return true
+  }
+}
+
+const PULL_JQ = '{title, state: (if .merged then "merged" else .state end), base: .base.ref}'
+
+const pullNowSchema = z.object({ title: z.string(), state: z.enum(REQUEST_PR_STATES), base: z.string().min(1) })
+
+/** A pull request as GitHub has it at this moment: its title, state and the branch it merges into. */
+export type PullNow = z.infer<typeof pullNowSchema>
+
+/** Reads a pull request from GitHub, never from a cache; null when GitHub does not say in time. */
+export async function pullNow(repo: string, number: number): Promise<PullNow | null> {
+  try {
+    const path = `repos/${repo}/pulls/${String(number)}`
+    return pullNowSchema.parse(JSON.parse(await gh(['api', path, '--jq', PULL_JQ], { timeoutMs: PULL_WAIT_MS })))
+  } catch {
+    return null
+  }
+}
+
+/** GETs from GitHub's API as the host's gh reads it; any failure is one, never a cached answer. */
+export const hostLookup: GitHubLookup = {
+  key: 'host',
+  get: async (path) => {
+    try {
+      const said = await gh(['api', path.replace(/^\//, '')], { timeoutMs: PULL_WAIT_MS })
+      return { status: 200, body: Buffer.from(said) }
+    } catch (e) {
+      return e instanceof Error ? e : new Error('GitHub gave no answer')
+    }
+  },
+}
+
+/** Whether an open pull request merges into the branch; true when Seti cannot tell. */
+export async function pullsInto(repo: string, branch: string): Promise<boolean> {
+  try {
+    const path = `repos/${repo}/pulls?state=open&per_page=1&base=${encodeURIComponent(branch)}`
+    return (await gh(['api', path, '--jq', 'length'], { timeoutMs: PULL_WAIT_MS })).trim() !== '0'
   } catch {
     return true
   }

@@ -11,15 +11,14 @@ import {
   TimerOff,
 } from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { acknowledge, retry } from '@/hooks/useRequestAcks'
+import { attempt } from '@/lib/attempt'
 import { navigate } from '@/lib/route'
 import { fullTime } from '@/lib/time'
-import { toast } from '@/lib/toast'
 import { ackSentence } from '@/panels/requests/ack-words'
 
 const ICONS: Record<AckOutcome, ComponentType<{ className?: string }>> = {
@@ -28,16 +27,6 @@ const ICONS: Record<AckOutcome, ComponentType<{ className?: string }>> = {
   shelved: Archive,
   expired: TimerOff,
   allowed: ShieldCheck,
-}
-
-/** Runs one action of a row; a failure stays until dismissed. */
-async function attempt(action: () => Promise<unknown>, done: string): Promise<void> {
-  try {
-    await action()
-    toast.success(done)
-  } catch (e) {
-    toast.error(errorText(e))
-  }
 }
 
 function Action({

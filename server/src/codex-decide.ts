@@ -11,6 +11,7 @@ import {
 import { regimeOfTask } from './approval-ceiling.js'
 import { reasonForRef, userRuleAllowsCall } from './ask-rule-held.js'
 import { audit } from './audit.js'
+import { auditRuleOf, saveAudited } from './audited-calls.js'
 import { tasks } from './db.js'
 import type { Ruled } from './egress-grants.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
@@ -121,7 +122,31 @@ function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
 
 /** Seti's safety checks ask even where nothing else would: a write to repository state or code. */
 const heldBySafety = (decision: Decision): Decision =>
-  decision.step === 'safety' && decision.verdict === 'allow' ? { ...decision, verdict: 'ask' } : decision
+  decision.step === 'safety' && (decision.verdict === 'allow' || decision.verdict === 'audit')
+    ? { ...decision, verdict: 'ask' }
+    : decision
+
+/** The verdicts that run a call where the rules decide. */
+const RUNS: ReadonlySet<Decision['verdict']> = new Set(['allow', 'audit'])
+
+/** Saves a call an Audit rule lets run, before it does; one that cannot be saved asks. */
+async function savedFirst(task: Task, { call, read, decision }: Omit<Read, 'slow'>): Promise<Decision> {
+  if (decision.verdict !== 'audit') {
+    return decision
+  }
+  const rule = await auditRuleOf(task.id, decision.rule)
+  const run = { tool: read.name, callId: call.callId, input: shownInput(call), shell: shellOf(read, call, task).shell }
+  const saved = rule === null ? null : await saveAudited(task, { ...run, rule })
+  return saved === null ? { ...decision, verdict: 'ask', reason: REQUEST_REASONS.auditUnsaved.text } : decision
+}
+
+/** The pushes outside the user's organisations a shell call makes. */
+const pushesOf = async (task: Task, call: ToolCall, read: PolicyCall) =>
+  read.command === undefined ? [] : outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
+
+/** Whether an Audit rule names the call and so gives the reason it asks. */
+const auditAsks = (decision: Decision, ctx: PolicyContext) =>
+  decision.verdict === 'ask' && ctx.rules.some((rule) => rule.ref === decision.rule && rule.behavior === 'audit')
 
 /**
  * Whether a call of a server on the host would run with no one asked, as the relay decides it: a
@@ -134,7 +159,7 @@ export async function hostCallRunsUnasked(task: Task, call: ToolCall): Promise<b
 
 /** The reason line of a call that asks: its rule's, its own check's, else why nothing answered it. */
 function reasonLine(task: Task, decision: Decision, ctx: PolicyContext, rulesDecide: boolean | null): string {
-  const own = decision.verdict === 'review' || decision.step === 'safety'
+  const own = decision.verdict === 'review' || decision.step === 'safety' || auditAsks(decision, ctx)
   const unruled = rulesDecide === null ? REQUEST_REASONS.hostAsks.text : userAnswers(task, rulesDecide)
   return ruleReason(decision, ctx) ?? (own ? decision.reason : unruled)
 }
@@ -242,10 +267,10 @@ async function askedDirectly(task: Task, call: ToolCall, signal: AbortSignal, or
 
 /**
  * Seti's answer to a Codex agent's call. Seti's guards and the user's deny rules refuse it at
- * once; a review or ask rule asks as it does for any agent; an allow runs the call unless the
- * user answers each of the agent's calls (Codex's "Rules decide" off); any other call goes to
- * the user, with Allow and Deny only. Beside each answer the user gives, the evaluator's own
- * verdict is counted.
+ * once; a review or ask rule asks as it does for any agent; an allow, or an audit once the call
+ * is saved, runs it unless the user answers each of the agent's calls (Codex's "Rules decide"
+ * off); any other call goes to the user, with Allow and Deny only. Beside each answer the user
+ * gives, the evaluator's own verdict is counted.
  */
 export async function decideRuledCall(
   taskId: string,
@@ -268,15 +293,17 @@ export async function decideRuledCall(
   const ctx = await contextOf(task, !host && (regime === 'rules' || regime === 'bypass'))
   const read = await readCall(call, ctx)
   const started = performance.now()
-  const decision = heldBySafety(decideWithin(read, ctx))
+  const decided = heldBySafety(decideWithin(read, ctx))
   const slow = performance.now() - started > 50
-  countRefHit(decision.rule)
-  if (decision.verdict === 'deny') {
-    await auditRefused(task, read, decision)
-    return byNoOne({ allow: false, message: decision.reason })
+  countRefHit(decided.rule)
+  if (decided.verdict === 'deny') {
+    await auditRefused(task, read, decided)
+    return byNoOne({ allow: false, message: decided.reason })
   }
-  const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  if (pushes.length === 0 && decision.verdict === 'allow' && (host || rulesDecide)) {
+  const pushes = await pushesOf(task, call, read)
+  const mayRun = pushes.length === 0 && (host || rulesDecide)
+  const decision = mayRun ? await savedFirst(task, { call, read, decision: decided }) : decided
+  if (mayRun && RUNS.has(decision.verdict)) {
     return { verdict: { allow: true }, ruled: (await userRuleAllowsCall(task, read)) ? 'rule' : null }
   }
   const review = decision.verdict === 'review'
@@ -353,7 +380,10 @@ async function auditByRules(task: Task, call: PolicyCall, decision: Decision): P
   })
 }
 
-/** Decides one waiting call by the rules: an allow or a deny answers it, anything else waits on. */
+/**
+ * Decides one waiting call by the rules: an allow or a deny answers it, anything else waits on,
+ * one an audit rule names included, since the user has it before them.
+ */
 async function redecide(id: string, waits: WaitingCall): Promise<void> {
   const task = await tasks.get(waits.taskId)
   if (task === undefined) {

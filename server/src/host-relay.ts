@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { SHARED_TOOL_SERVER, type Task, type ToolCall } from '@seti/shared'
+import { endAudited } from './audited-calls.js'
 import { sandboxed } from './aws-access.js'
 import { decideRelayedCall } from './codex-decide.js'
 import { runtimePins } from './integration-registry.js'
@@ -56,7 +57,8 @@ export async function openHostServers(
   const attach = (entry: { name: string }, started: HostProcess, pin: string) => {
     const relayed: RelayedServer = { name: entry.name, tools: started.tools, call: started.call }
     const decide = async (call: ToolCall, signal: AbortSignal) => decideRelayedCall(task.id, call, signal)
-    const [gated] = gatedServers([relayed], decide, `${session}-${entry.name}`)
+    const ended = (callId: string, ok: boolean) => void endAudited(task.id, callId, ok ? 'done' : 'failed')
+    const [gated] = gatedServers([relayed], decide, `${session}-${entry.name}`, ended)
     if (gated !== undefined) {
       servers.set(entry.name, { process: started, gated, pin })
     }

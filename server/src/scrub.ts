@@ -26,6 +26,17 @@ const GOOGLE_ACCESS_TOKEN = /\bya29\.[\w-]{20,4096}(?:\.[\w-]{1,4096}){0,16}/g
 /** Raw or percent-encoded, as in a form body: `1//0` or `1%2F%2F0` and the token characters. */
 const GOOGLE_REFRESH_TOKEN = /(?<![\w/.])1(?:\/\/|%2[Ff]%2[Ff])0[\w-]{60,4096}/g
 
+/** Checked last, since it walks back: what matched follows the program's name closely enough. */
+const after = (program: string) => String.raw`(?<=\b${program}\b[\s\S]{0,1500})`
+const USER_FLAG = String.raw`(\s(?:-[a-zA-Z]{0,8}[uU]\s{0,8}|--(?:proxy-)?user(?:=|\s{1,8})))`
+const USER_PASS = String.raw`(?:"[^":]{0,256}:[^"]{0,512}"|'[^':]{0,256}:[^']{0,512}'|[^\s"':]{1,256}:\S{1,512})`
+/** The user and password of a curl call: `-u`, alone or in a cluster such as `-su`, or `--user`. */
+const CURL_USER = new RegExp(`${USER_FLAG}${USER_PASS}${after('curl')}`, 'g')
+
+const MYSQL = String.raw`(?:mysql(?:dump|admin|import|check)?|mariadb(?:-dump|-admin)?)`
+/** A MySQL client's password, which follows `-p` with no space. */
+const MYSQL_PASSWORD = new RegExp(String.raw`(\s-p)(?:"[^"]{1,256}"|'[^']{1,256}'|[^\s"']{1,256})${after(MYSQL)}`, 'g')
+
 /** Bounded repeats keep every rule linear, even on megabytes of dotted or minified text. */
 const RULES: [RegExp, string][] = [
   [/\b((?:proxy-)?authorization\s*[:=]\s*)[^\r\n"']+/gi, `$1${REDACTED}`],
@@ -38,6 +49,12 @@ const RULES: [RegExp, string][] = [
   [/\beyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, REDACTED],
   [new RegExp(String.raw`([\w.-]{0,64}${SECRET_WORD}["']?)(\s{0,8}[=:]\s{0,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
   [new RegExp(String.raw`(\s--?[\w-]{0,64}${SECRET_WORD})(\s{1,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
+  [CURL_USER, `$1${REDACTED}`],
+  [MYSQL_PASSWORD, `$1${REDACTED}`],
+  [new RegExp(String.raw`([\w.-]{0,64}_pass["']?)(\s{0,8}[=:]\s{0,8})${VALUE}`, 'gi'), `$1$2${REDACTED}`],
+  [new RegExp(String.raw`\b((?:PG)?PASS=)${VALUE}`, 'g'), `$1${REDACTED}`],
+  [new RegExp(String.raw`(\bpwd["']?)(\s{0,8}[=:]\s{0,8})(?!["']?[/~$.])${VALUE}`, 'gi'), `$1$2${REDACTED}`],
+  [/([?&]sig(?:nature)?=|\bx-(?:amz|goog)-signature=)[^\s&"'#]{1,4096}/gi, `$1${REDACTED}`],
 ]
 
 const always = (_match: string, _groups: unknown, mark: string) => mark
@@ -194,6 +211,13 @@ export const scrubValue = <T>(value: T): T => scrubJson(value) as T
 const SECRET_FIELD =
   /password|passwd|secret|token|credential|api[_-]?key|apikey|access[_-]?key|private[_-]?key|authorization|cookie/i
 
+/** A field that often holds a password, unless its value is a path, as a working directory is. */
+const PASS_FIELD = /(?:^|_)(?:pwd|pass)$/i
+const PATH_START = /^[/~$.]/
+
+const isSecretField = (key: string, value: string) =>
+  SECRET_FIELD.test(key) || (PASS_FIELD.test(key) && !PATH_START.test(value))
+
 /** A tool input with secret-named string fields blanked and secret-looking text redacted. */
 export function scrubInput(value: unknown): unknown {
   if (typeof value === 'string') {
@@ -206,7 +230,7 @@ export function scrubInput(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        typeof item === 'string' && SECRET_FIELD.test(key) ? REDACTED : scrubInput(item),
+        typeof item === 'string' && isSecretField(key, item) ? REDACTED : scrubInput(item),
       ]),
     )
   }

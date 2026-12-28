@@ -7,15 +7,16 @@ import { requestPlainSchema, type RequestPlain } from './request-plain.js'
 import { reviewGapSchema, type ReviewGap } from './review-tools.js'
 
 /**
- * What a rule does with a tool call it matches. Deny beats ask and ask beats allow, wherever each
- * rule comes from, so an agent's own allow never lifts a global deny. Review holds an MCP tool's
- * call for the user to check and edit before it runs, in Bypass too.
+ * What a rule does with a tool call it matches. Deny beats ask, ask beats audit and audit beats
+ * allow, wherever each rule comes from, so an agent's own allow never lifts a global deny. Audit
+ * runs the call as an allow rule would and saves it for the user to look over. Review holds an
+ * MCP tool's call for the user to check and edit before it runs, in Bypass too.
  */
-export const PERMISSION_BEHAVIORS = ['allow', 'ask', 'deny', 'review'] as const
+export const PERMISSION_BEHAVIORS = ['allow', 'audit', 'ask', 'deny', 'review'] as const
 export type PermissionBehavior = (typeof PERMISSION_BEHAVIORS)[number]
 
-/** The behaviors Claude Code applies itself; Seti applies review with a hook. */
-export type ClaudeBehavior = Exclude<PermissionBehavior, 'review'>
+/** The behaviors Claude Code applies itself; Seti applies review and audit. */
+export type ClaudeBehavior = Exclude<PermissionBehavior, 'review' | 'audit'>
 
 /** A rule in Claude Code's syntax: a tool name, optionally with what it matches in parentheses. */
 const RULE = /^[A-Za-z][\w-]*(\((?=.*\)$)[^\0\n\r]+\))?$/

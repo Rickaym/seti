@@ -69,6 +69,7 @@ export type CanUseTool = (
     toolUseID: string
     requestId: string
     decisionReason?: string
+    matchedAskRule?: { source: string; toolName: string; ruleContent?: string }
     description?: string
     suggestions?: unknown[]
   },

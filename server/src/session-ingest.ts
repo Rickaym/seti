@@ -14,6 +14,7 @@ import {
 } from '@seti/shared'
 import { trackTurnEnds } from './analytics/work.js'
 import { audit } from './audit.js'
+import { followAudited } from './audited-calls.js'
 import { closingLine } from './closing-line.js'
 import { withSpend } from './codex-spend.js'
 import { auditBlockedKey } from './connection-egress.js'
@@ -47,6 +48,7 @@ import { countShadow } from './shadow-counts.js'
 import { learnSlackNames } from './slack/learn.js'
 import { noteSlackUploads } from './slack/uploads.js'
 import { recordSources } from './sources/record.js'
+import { auditedCalls } from './store/audited-calls.js'
 import { addTurnCost, recordTurnCost } from './store/cost.js'
 import { egressDays } from './store/egress-days.js'
 import { hadRunningSubtask } from './subtask-cache.js'
@@ -54,7 +56,7 @@ import { publishFolded, publishSubtasks } from './subtask-prs.js'
 import { publish } from './task-events.js'
 import { forgetTaskValues } from './task-secret-values.js'
 import { followSentThreads } from './threads/follow.js'
-import { forgetToolCalls, trackToolCalls } from './tool-calls.js'
+import { forgetToolCalls, noteCallRow, trackToolCalls } from './tool-calls.js'
 import { turnAsks } from './turn-asking.js'
 import { auditRefusal, turnAnswers } from './turn-asks.js'
 import { recordTurnOrigin } from './turn-origin.js'
@@ -114,6 +116,8 @@ async function record(taskId: string, raw: MessageBody, rawEvents: readonly Runt
   followCallGrants(taskId, events)
   followRuleNotes(taskId, events)
   const row = await appendMessage(taskId, body, outward)
+  noteCallRow(taskId, events, row.id)
+  await followAudited(taskId, events, row.id)
   await audit.outwardCalls(taskId, events, outward)
   await audit.classifierDenial(taskId, events)
   if (outward.length > 0) {
@@ -188,6 +192,7 @@ export async function reportTurnEnd(taskId: string, status: TaskStatus, lastErro
 async function sessionClosed(taskId: string, since: number | null): Promise<void> {
   sessionSince.delete(taskId)
   forgetToolCalls(taskId)
+  await auditedCalls.lose(taskId)
   forgetCallGrants(taskId)
   forgetRuleNotes(taskId)
   forgetSessionTools(taskId)

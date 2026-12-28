@@ -10,6 +10,7 @@ import type { RuleUsage } from './rule-usage'
 
 const BEHAVIOR_MARK: Record<PermissionBehavior, string> = {
   allow: 'bg-foreground',
+  audit: 'bg-foreground',
   ask: 'bg-muted-foreground',
   deny: 'bg-muted-foreground',
   review: 'bg-muted-foreground',
@@ -86,7 +87,7 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
   )
 }
 
-/** Rules grouped as allow, ask, deny and review, each group under a header with its count. */
+/** Rules grouped as allow, audit, ask, deny and review, each group under a header with its count. */
 export function RuleGroups({ entries, label }: { entries: readonly RuleEntry[]; label: string }) {
   return (
     <div aria-label={label} role="group">

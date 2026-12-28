@@ -66,7 +66,7 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   'network-hosts': () => <NetworkHostsPage />,
   sharing: () => <SharingPage />,
   analytics: () => <AnalyticsPage />,
-  audit: (detail) => <AuditPage area={detail} />,
+  audit: (detail) => <AuditPage view={detail} />,
   mods: (detail) => <ModsPage detail={detail} />,
 }
 

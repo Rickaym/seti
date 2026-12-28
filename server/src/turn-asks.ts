@@ -112,7 +112,7 @@ async function reviewAsk(taskId: string, call: NodeAsk<'review.ask'>, signal: Ab
 export const turnAnswers = {
   'permission.ask': async (
     taskId: string,
-    { tool, input, options, cwd }: NodeAsk<'permission.ask'>,
+    { tool, input, options, cwd, plans }: NodeAsk<'permission.ask'>,
     signal: AbortSignal,
   ): Promise<NodeAnswer<'permission.ask'>> => {
     // The node handed on the runtime's own options, without their signal.
@@ -120,12 +120,15 @@ export const turnAnswers = {
     // The runtime asks, so no rule of its own ran the call and none answers its server's question.
     dropRuleAllowed(taskId, asked.toolUseID)
     const review = await reviewAsked(await taskOf(taskId), { tool, id: asked.toolUseID, input }, signal)
-    const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
+    const answer = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, { cwd, plans }))
+    const { result, note } = answer
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
       noteMailTicket(taskId, tool, result.updatedInput ?? input)
       const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
-      await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, 'answer')
+      // An audited call keeps the grant its rule gave it before it ran, never the user's answer.
+      const ruled = 'audited' in answer ? null : 'answer'
+      await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, ruled)
     }
     return note === undefined ? { result } : { result, context: note }
   },

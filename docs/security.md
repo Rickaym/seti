@@ -581,6 +581,40 @@ apply the same way. The proxy's branch check reads branch protection with the Ap
 the App Contents read beside Metadata read. An owner's own token wins over the App, and the App
 wins over the default token; to have agents act only as the App, clear the credential's tokens.
 
+## Audit rules
+
+An Audit rule lets a call run without asking and saves it for you to look over in Settings, Audit
+log, To review ([PERM-38](protocol.md#74-permission-rules-and-requests)). It gives an agent exactly
+what an Allow rule with the same text gives, so add one only where you would accept the act without
+seeing it first: by the time you read the record, the call has run. A rule Claude Code's auto mode
+finds too broad to follow, such as `Bash(make:*)`, asks as an Audit rule, where as an Allow rule it
+leaves the call to the classifier. Deny, Ask and review rules win over
+it, and guards, the sandbox and the safety checks hold. The record is saved before the call runs; if
+Seti cannot save it, the call asks. Marking a record seen deletes nothing, and Ask next time turns its
+rule back into Ask. Only you can add, change or remove such a rule or mark a record seen; the EA can
+read the list and agents cannot.
+
+To be asked before merges into `main` and `production` and look over the rest afterwards, set:
+
+- Ask `GitHub(merge: acme/*@main)`
+- Ask `GitHub(merge: acme/*@production)`
+- Audit `GitHub(merge: acme/*)`
+
+and remove an Ask rule `Bash(gh pr merge:*)` if you have one, since it asks at the shell before the
+branch is known. The branch comes from GitHub at the moment of the merge, never from the agent; when
+GitHub does not say, the merge asks, and so does `gh pr merge --auto`, which merges later, and a
+merge into a branch that is itself waiting to auto-merge.
+
+While a merge rule names a branch, agents also ask before they change a pull request's base, rename
+a branch, change the default branch or delete a branch that open pull requests merge into. Write the
+branch as GitHub spells it, case included; the rule editor warns when no repository it can read has
+it.
+
+These rules are read at the proxy, so they hold only where it sees the agent's merges. For an agent
+outside the sandbox or on Host network, keep Ask `Bash(gh pr merge:*)` as that agent's own rule, and
+do not make `Bash(gh pr merge:*)` an Audit rule for every agent: there it would run a merge into any
+branch.
+
 ## Writes from processes an agent starts
 
 The push check reads an agent's own commands. A script one of them starts, such as a test run, a
@@ -588,11 +622,13 @@ Makefile target or a file the agent just wrote, reaches GitHub through the same 
 the proxy applies one policy to every GitHub request that carries your token, whoever sends it
 ([EGR-19](protocol.md#73-egress)). By default a write asks, unless the agent's own command names
 it (its `git push`, `gh pr comment`, `gh api` and the like) or Bypass covers it. Your rules decide
-first: `GitHub(comment)`, `GitHub(pr: acme/*)` or `GitHub(*)` as Allow, Ask or Deny, global or
+first: `GitHub(comment)`, `GitHub(pr: acme/*)` or `GitHub(*)` as Allow, Audit, Ask or Deny, global or
 for one agent. `GitHub(*)` covers ordinary work and never a merge or a destructive change, which a
 rule must name. To let agents do normal GitHub work and ask only before merges, add Allow
 `GitHub(*)`; Ask `GitHub(merge)` keeps merges asking even where another rule would allow them.
-A held write offers Always, which adds the rule for that kind and repository.
+A held write offers Always, which adds the rule for that kind and repository. A merge rule can name
+the branch it goes into, such as `GitHub(merge: acme/web@main)`; see
+[Audit rules](#audit-rules).
 
 A merge asks once, at the proxy ([PERM-36](protocol.md#74-permission-rules-and-requests)). Where the
 proxy sees all of an agent's GitHub traffic with your token (a sandboxed agent on the sandbox's own

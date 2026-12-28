@@ -5,3 +5,4 @@ b62eec2b07c416fb3dc68e059a357c4ac5f4228d:server/src/ssh-master-usage.test.ts:git
 892218e74b94de5503732ab2d04a3e42ec4061cb:server/src/output-scrub.test.ts:private-key:105
 892218e74b94de5503732ab2d04a3e42ec4061cb:server/src/output-scrub.test.ts:generic-api-key:138
 9063c4dcf7369faf0abde9ed20a08f566f5ae437:server/src/ssh-master-usage.test.ts:github-pat:46
+3bc628febdc4cd728d97cb1c288f5e9a17e11c5d:server/src/audited-calls.test.ts:curl-auth-user:233

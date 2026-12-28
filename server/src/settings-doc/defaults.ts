@@ -106,7 +106,7 @@ export const SECTION_DEFAULTS: SectionDefaults = {
   }),
   'security.permissions': () => ({
     request_timeout_minutes: DEFAULT_PERMISSION_TIMEOUT_MINUTES,
-    rules: { allow: [], ask: [], deny: [], review: [] },
+    rules: { allow: [], audit: [], ask: [], deny: [], review: [] },
   }),
   'security.connections': () => ({ connections: {} }),
   'security.credentials': async (current) => ({

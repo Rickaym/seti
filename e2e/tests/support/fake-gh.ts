@@ -9,6 +9,8 @@ interface FakeGhState {
   authored?: unknown[]
   /** How long a PR lookup takes to answer, as a slow GitHub would. */
   delayMs?: number
+  /** The branches each repository has; one not listed cannot be read. */
+  branches?: Record<string, string[]>
 }
 
 function readState(): FakeGhState {
@@ -43,6 +45,12 @@ function answer(args: readonly string[]): string | null {
   if (args[1] === 'rate_limit') {
     return JSON.stringify({ remaining: 5000, reset: Math.floor(Date.now() / 1000) + 3600 })
   }
+  const named = /^repos\/([^/]+\/[^/]+)\/branches\/(.+)$/.exec(args[1] ?? '')
+  if (named !== null) {
+    const branch = decodeURIComponent(named[2] ?? '')
+    const branches = state.branches?.[named[1] ?? ''] ?? null
+    return branches?.includes(branch) === true ? `${branch}\n` : null
+  }
   if (args[1] !== 'graphql') {
     return null
   }
@@ -61,7 +69,10 @@ function answer(args: readonly string[]): string | null {
 const args = process.argv.slice(2)
 const output = answer(args)
 if (output === null) {
-  process.stderr.write(`the fake gh cannot answer: gh ${args.join(' ')}\n`)
+  const missing = (args[1] ?? '').includes('/branches/')
+    ? 'gh: Branch not found (HTTP 404)'
+    : 'the fake gh cannot answer'
+  process.stderr.write(`${missing}: gh ${args.join(' ')}\n`)
   process.exitCode = 1
 } else {
   setTimeout(() => process.stdout.write(output), args[1] === 'graphql' ? (readState().delayMs ?? 0) : 0)

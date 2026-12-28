@@ -140,9 +140,10 @@ export function appliesTo(
 }
 
 /**
- * Every rule an agent runs with, by behavior, each once. A review rule goes to the runtime as an
- * ask rule too: Claude Code's auto mode hands a call an ask rule names to Seti, never to its
- * classifier, so the classifier cannot turn down a call before Seti holds it for review.
+ * Every rule an agent runs with, by behavior, each once. A review or audit rule goes to the
+ * runtime as an ask rule: Claude Code's auto mode hands a call an ask rule names to Seti, never
+ * to its classifier, so the classifier cannot turn down a call before Seti holds it for review,
+ * and no call an audit rule names runs before Seti saved it.
  */
 export function composeRules(sources: RuleSources): PermissionSettings {
   const stored = sources.stored.filter((rule) => !setiOnlyRule(rule.rule))
@@ -151,7 +152,11 @@ export function composeRules(sources: RuleSources): PermissionSettings {
   const of = (...behaviors: PermissionRule['behavior'][]) => [
     ...new Set(rules.filter((rule) => behaviors.includes(rule.behavior)).map((rule) => rule.rule)),
   ]
-  return { allow: of('allow'), ask: of('ask', 'review'), deny: [...new Set([...of('deny'), ...sources.fixedDeny])] }
+  return {
+    allow: of('allow'),
+    ask: of('ask', 'review', 'audit'),
+    deny: [...new Set([...of('deny'), ...sources.fixedDeny])],
+  }
 }
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])

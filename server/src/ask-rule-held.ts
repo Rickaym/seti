@@ -6,6 +6,7 @@ import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
 import type { PolicyCall, SourcedRule } from './policy/types.js'
 import { ruleSources, workingDirs } from './session-options.js'
+import { permissionRules } from './store/permissions.js'
 
 /** What the runtime says of an ask: the call's id, and the ask rule that forced it, if it says. */
 interface Asked {
@@ -27,7 +28,7 @@ export function reasonForRef(rules: readonly SourcedRule[], ref: string | null):
 }
 
 /** The rule the runtime says forced the ask, in rule syntax, or null when it says none. */
-function matchedRule(matched: unknown): string | null {
+export function matchedRule(matched: unknown): string | null {
   if (typeof matched !== 'object' || matched === null || !('toolName' in matched)) {
     return null
   }
@@ -47,6 +48,12 @@ export interface HeldBy {
   reason: string
 }
 
+/** Whether the rule is an Audit rule, which Claude Code holds as an ask rule and may name for one. */
+const isAuditRule = async (taskId: string, text: string) =>
+  [...(await permissionRules.list(null)), ...(await permissionRules.list(taskId))].some(
+    (rule) => rule.behavior === 'audit' && rule.rule === text,
+  )
+
 /** The ask rule, not a missing allow rule, that holds the call, or null when none does. */
 export async function askRuleOf(
   taskId: string,
@@ -55,16 +62,17 @@ export async function askRuleOf(
   asked: Asked,
 ): Promise<HeldBy | null> {
   const matched = matchedRule(asked.matchedAskRule)
-  if (matched !== null) {
-    return { rule: matched, builtIn: false, reason: ruleReason(matched) }
+  const named = matched === null ? null : { rule: matched, builtIn: false, reason: ruleReason(matched) }
+  if (matched !== null && !(await isAuditRule(taskId, matched))) {
+    return named
   }
   const task = await tasks.get(taskId)
   if (task === undefined) {
-    return null
+    return named
   }
   const { rules, decision } = await decidedByRules(task, claudeCall({ tool, input, id: asked.toolUseID }))
   if (decision.step !== 'ask-rule') {
-    return null
+    return named
   }
   const found = rules.find((one) => one.ref === decision.rule)
   const builtIn = found?.ref.startsWith('builtin:') === true
@@ -110,10 +118,10 @@ async function decidedByRules(task: Task, call: PolicyCall, keeps: (rule: Source
   return { rules, decision: decideWithin(call, ctx) }
 }
 
-/** Whether an allow rule of the user's own (`usersOwnRule`) lets the call, as Seti reads it, run. */
+/** Whether an allow or audit rule of the user's own (`usersOwnRule`) lets the call run. */
 export async function userRuleAllowsCall(task: Task, call: PolicyCall): Promise<boolean> {
   const { decision } = await decidedByRules(task, call, usersOwnRule)
-  return decision.verdict === 'allow' && decision.step === 'allow-rule'
+  return (decision.verdict === 'allow' || decision.verdict === 'audit') && decision.step === 'allow-rule'
 }
 
 /**

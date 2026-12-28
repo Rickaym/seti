@@ -9,6 +9,7 @@ import {
 } from './schema-access.js'
 import { ANALYTICS } from './schema-analytics.js'
 import { TASK_ASIDE } from './schema-asides.js'
+import { AUDITED_CALLS } from './schema-audited.js'
 import { AUTH_NOTICES, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { BACKUP_RUNS } from './schema-backup.js'
@@ -278,6 +279,7 @@ export const MIGRATIONS: readonly Migration[] = [
       changed_at TEXT NOT NULL
     )`,
   },
+  { version: 242, name: 'audited_calls', sql: AUDITED_CALLS },
   {
     version: 243,
     name: 'integration_runtime',

@@ -95,7 +95,7 @@ export function PermissionsPage() {
   const header = (
     <SettingsHeader
       title="Permissions"
-      description="Agents edit in their own directories and use the tools these rules allow. A classifier allows or turns down other calls, and one it cannot decide waits for you. Deny beats ask, and ask beats allow."
+      description="Agents edit in their own directories and use the tools these rules allow. A classifier allows or turns down other calls, and one it cannot decide waits for you. Deny beats ask, ask beats audit, and audit beats allow."
     />
   )
   if (policy === null) {

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
 import {
-  clip,
   REQUEST_REASONS,
+  type NodeAsk,
   type PermissionCaution,
   type PermissionRequest,
   type PermissionRequestKind,
@@ -10,16 +10,18 @@ import {
 } from '@seti/shared'
 import { trackPermissionAsked, trackPermissionSettled } from './analytics/requests.js'
 import { askRuleOf } from './ask-rule-held.js'
-import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
+import { auditedCall } from './audit-rule.js'
+import { answerAway, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
 import { editedDenial, type EditedValues } from './edit-notes.js'
-import { signInMessage, signInServer } from './mcp-stand-in.js'
+import { signInNeeded } from './mcp-sign-in-needed.js'
+import { signInServer } from './mcp-stand-in.js'
 import { narrowOffer } from './narrow-rule.js'
 import { askBeingAnswered } from './node-link.js'
-import { INPUT_CHARS, isEditable } from './permission-edits.js'
+import { isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
 import { alwaysRules } from './permission-policy.js'
 import { plainCliSend, senderOf, type Sender } from './policy/plain-cli-send.js'
@@ -28,12 +30,11 @@ import { whileRecording } from './recording-requests.js'
 import { plainCall } from './request-plain-call.js'
 import { plainWords, refreshPlain, writesUnsaid } from './request-plain.js'
 import { addRequestPrs, shellCommand, type PrSource } from './request-prs.js'
-import { describe, reasonOf, summarize } from './request-text.js'
+import { describe, inputText, reasonOf, summarize } from './request-text.js'
 import { stoppingForRestart } from './restart-state.js'
 import { adapterFor, DEFAULT_RUNTIME } from './runtimes/registry.js'
-import { scrubValue } from './scrub.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
-import { setStall, refreshBlocked } from './task-blocked.js'
+import { refreshBlocked } from './task-blocked.js'
 import { publish } from './task-events.js'
 
 /** Sets the task's reason line from its pending requests and tells its views about the request. */
@@ -45,6 +46,8 @@ export async function announce(request: PermissionRequest): Promise<void> {
 interface Answer {
   result: PermissionResult
   note?: string
+  /** An Audit rule let the call run, not the user. */
+  audited?: true
 }
 
 /** Answers waiting for the user, by request id; each resolves the agent's tool call. */
@@ -60,11 +63,6 @@ export async function resolveRequest(request: PermissionRequest, result: Permiss
   await announce(request)
   resolve?.(note === undefined ? { result } : { result, note })
   return resolve !== undefined
-}
-
-/** The call's input as a request shows it: secrets redacted, cut to a size the page can show. */
-export function inputText(input: Record<string, unknown>): string {
-  return clip(JSON.stringify(scrubValue(input), null, 2), INPUT_CHARS)
 }
 
 const DROPPED: Answer = { result: { behavior: 'deny', message: 'The request was dropped.', interrupt: true } }
@@ -337,20 +335,40 @@ function cautionOf(held: string | null, blockedPath: string | undefined): { caut
   return blockedPath === undefined ? {} : { caution: 'folder' }
 }
 
-/** Asks the user to sign in to the server, or shelves the sign-in while they are away. */
-async function signInNeeded(taskId: string, server: string): Promise<string> {
-  const what = `Sign in to the ${server} MCP server`
-  const shelved = await answerIfAway(taskId, { outcome: 'shelved', key: askKey('sign_in', server), what })
-  if (shelved === null) {
-    await setStall(taskId, 'mcp', `${what} in Seti`)
+/** Where a call runs, as the agent's hook saw it: its shell's folder, and whether it plans. */
+type CallWhere = Pick<NodeAsk<'permission.ask'>, 'cwd' | 'plans'>
+
+/** The request for a call Claude Code asks about, for the rule or reason that holds it. */
+async function runtimeAsk(
+  taskId: string,
+  call: Pick<Ask, 'tool' | 'input'> & { options: Parameters<CanUseTool>[2] },
+  shell: PrSource | undefined,
+  audited: string | null,
+): Promise<Ask> {
+  const { tool, input, options } = call
+  const heldBy = audited === null ? await askRuleOf(taskId, tool, input, options).catch(() => null) : null
+  const held = heldBy?.reason ?? null
+  const sender = heldBy === null || heldBy.builtIn || shell === undefined ? null : senderOf(heldBy.rule)
+  return {
+    tool,
+    callId: options.toolUseID,
+    input,
+    kind: 'tool',
+    reason: held ?? audited ?? reasonOf(options, input),
+    ...cautionOf(held, options.blockedPath),
+    suggestions: held === null && audited === null ? alwaysRules(tool, input, options) : [],
+    ...(shell?.cwd === undefined ? {} : { shell }),
+    ...(sender === null ? {} : { sender }),
   }
-  return shelved === null ? signInMessage(server) : `${signInMessage(server)} ${shelved}`
 }
 
-/** Decides each tool call Claude Code would ask about: the user answers a request or a question. */
+/**
+ * Decides each tool call Claude Code would ask about: an Audit rule saves it and lets it run, or
+ * the user answers a request or a question. `where` is what the agent's hook saw of the call.
+ */
 export const canUseToolFor =
   (taskId: string, session: AbortSignal) =>
-  async (...[tool, input, options, cwd]: [...Parameters<CanUseTool>, cwd?: string]): Promise<Answer> => {
+  async (...[tool, input, options, where = {}]: [...Parameters<CanUseTool>, where?: CallWhere]): Promise<Answer> => {
     if (tool === ASK_TOOL) {
       return { result: await askQuestions(taskId, input, options, session) }
     }
@@ -361,21 +379,14 @@ export const canUseToolFor =
     if (options.blockedPath === undefined && takeAllowedCall(taskId, options.toolUseID, input)) {
       return { result: { behavior: 'allow', updatedInput: input } }
     }
-    const heldBy = await askRuleOf(taskId, tool, input, options).catch(() => null)
-    const held = heldBy?.reason ?? null
     const command = shellCommand(tool, input)
-    const sender = heldBy === null || heldBy.builtIn || command === undefined ? null : senderOf(heldBy.rule)
-    const ask: Ask = {
-      tool,
-      callId: options.toolUseID,
-      input,
-      kind: 'tool',
-      reason: held ?? reasonOf(options, input),
-      ...cautionOf(held, options.blockedPath),
-      suggestions: held === null ? alwaysRules(tool, input, options) : [],
-      ...(command === undefined || cwd === undefined ? {} : { shell: { command, cwd } }),
-      ...(sender === null ? {} : { sender }),
+    const { cwd, plans } = where
+    const shell = command === undefined ? undefined : { command, ...(cwd === undefined ? {} : { cwd }) }
+    const word = await auditedCall(taskId, { ...options, tool, input, id: options.toolUseID, shell, plans })
+    if (word?.runs === true) {
+      return { result: { behavior: 'allow', updatedInput: input }, audited: true }
     }
+    const ask = await runtimeAsk(taskId, { tool, input, options }, shell, word?.reason ?? null)
     return askUser(taskId, ask, [options.signal, session])
   }
 

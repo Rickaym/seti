@@ -6,7 +6,7 @@ import { repoPathOf, repoTail } from './egress-repo-path.js'
 import { READ_METHODS } from './read-kinds.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
-export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release' | 'contents'
+export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release' | 'contents' | 'base'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
 export type Classified = { read: true } | Write
@@ -48,6 +48,12 @@ const writeOf = (
   write: { ...base, refs: [], mutations: [], merge: null, danger: null },
   need,
 })
+
+/** A pull request edited, whose body may name another base; GitHub takes POST for PATCH here. */
+const PULL_EDIT = /^\/pulls\/\d+$/
+
+/** A branch renamed, which moves the base of every pull request into it. */
+const BRANCH_RENAME = /^\/branches\/.+\/rename$/
 
 const REST_MERGE = /^\/pulls\/(\d+)\/merge$/
 
@@ -95,7 +101,8 @@ const sameShape = (one: Classified, other: Classified) =>
   !other.read &&
   one.need === other.need &&
   (one.write.merge === null) === (other.write.merge === null) &&
-  one.write.danger?.kind === other.write.danger?.kind
+  one.write.danger?.kind === other.write.danger?.kind &&
+  one.write.retargets === other.write.retargets
 
 /** A request by its route path: a git path on github.com, or one of the API's. */
 function byRoute(host: string, verb: string, route: string, query: string): Classified {
@@ -150,7 +157,15 @@ function branchWrite(verb: string, tail: string, write: EgressWrite): Write | nu
     return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
   }
   const named = verb === 'PATCH' || verb === 'DELETE' ? REF_ROUTE.exec(tail) : null
-  return named === null ? null : refWrite(verb, named[1] ?? '', write)
+  return named === null ? retargetWrite(verb, tail, write) : refWrite(verb, named[1] ?? '', write)
+}
+
+/** A write that changes a pull request, whose base its body may set, or renames a branch. */
+function retargetWrite(verb: string, tail: string, write: EgressWrite): Write | null {
+  if ((verb === 'PATCH' || verb === 'POST') && PULL_EDIT.test(tail)) {
+    return { read: false, write, need: 'base' }
+  }
+  return BRANCH_RENAME.test(tail) ? { read: false, write: { ...write, retargets: true }, need: null } : null
 }
 
 /**
@@ -246,7 +261,7 @@ function withGraphql(write: EgressWrite, body: Buffer): EgressWrite | null {
   }
   const danger = graphqlDanger(read.mutations)
   const mutations = read.mutations.slice(0, 20)
-  const settled = { ...write, mutations, merge: read.merge, danger }
+  const settled = { ...write, ...read.retargets, mutations, merge: read.merge, danger }
   return read.commit === null ? settled : { ...settled, repo: read.commit.repo, refs: [read.commit.branch] }
 }
 
@@ -265,6 +280,16 @@ function withRefs(write: EgressWrite, body: Buffer | null): EgressWrite {
   return refs === null ? { ...write, merge: UNNAMED_MERGE } : { ...write, refs: refs.slice(0, 50) }
 }
 
+/** The write with the destructive change its body confirms; as it was with no body to read. */
+const withDanger = (write: EgressWrite, need: 'visibility' | 'release', body: Buffer | null): EgressWrite =>
+  write.danger === null || body === null ? write : { ...write, danger: dangerWithBody(write.danger, need, body) }
+
+/** The write, marked when its body sets the field, or may since Seti cannot read it. */
+function withBase(write: EgressWrite, body: Buffer | null, field: 'base' | 'default_branch'): EgressWrite {
+  const json = body === null ? null : parsed(body)
+  return isRecord(json) && !Object.hasOwn(json, field) ? write : { ...write, retargets: true }
+}
+
 /**
  * The write once its body is read: a GraphQL query or LFS download is a read after all. A GraphQL
  * write or push whose body Seti did not read in full (too large, compressed) asks as a merge.
@@ -276,6 +301,12 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   if (need === 'pack') {
     return withRefs(write, body)
   }
+  if (need === 'base') {
+    return withBase(write, body, 'base')
+  }
+  if (need === 'visibility') {
+    return withBase(withDanger(write, need, body), body, 'default_branch')
+  }
   if (body === null) {
     return need === 'graphql' ? { ...write, merge: UNNAMED_MERGE } : write
   }
@@ -285,8 +316,8 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   if (need === 'lfs') {
     return lfsDownloads(body) ? null : write
   }
-  if (need === 'visibility' || need === 'release') {
-    return { ...write, danger: write.danger === null ? null : dangerWithBody(write.danger, need, body) }
+  if (need === 'release') {
+    return withDanger(write, need, body)
   }
   if (write.merge === null) {
     return write

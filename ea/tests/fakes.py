@@ -744,6 +744,7 @@ class FakeSeti:
     request_timeout_minutes: int = 60
     permission_policy: dict[str, Any] = field(default_factory=dict)
     agent_permissions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    audited: dict[str, Any] = field(default_factory=lambda: {"calls": [], "unseen": 0, "more": False})
     settings_doc: dict[str, Any] = field(
         default_factory=lambda: {
             "version": 1,
@@ -1618,6 +1619,8 @@ class FakeSeti:
                 return ok({"agents": {"lifecycle": {"days": "/".join(parts)}}})
             case ["permissions"]:
                 return ok(self.permission_policy)
+            case ["permissions", "audited"]:
+                return ok(self.audited)
             case ["tasks", task_id, "permissions"]:
                 found = self.agent_permissions.get(task_id)
                 return ok(found) if found is not None else err(404, "Task not found")

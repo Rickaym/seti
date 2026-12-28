@@ -34,7 +34,7 @@ const choices = (items: readonly AccessItem[], kinds: readonly string[]) => {
 async function agentRules(taskId: string): Promise<Rules> {
   const own = (await permissionRules.list(taskId)).filter((rule) => rule.task_id === taskId)
   const of = (behavior: string) => own.filter((rule) => rule.behavior === behavior).map((rule) => rule.rule)
-  return { allow: of('allow'), ask: of('ask'), deny: of('deny'), review: of('review') }
+  return { allow: of('allow'), audit: of('audit'), ask: of('ask'), deny: of('deny'), review: of('review') }
 }
 
 function visible(section: AnySettingsSection, value: Record<string, unknown>, reader: SettingsDocReader) {

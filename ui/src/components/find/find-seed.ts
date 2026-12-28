@@ -7,6 +7,8 @@ const SEED_TTL_MS = 15_000
 export interface FindSeed {
   query: string
   messageId: number
+  /** Whether find starts with tool calls included, for a seed that points at one. */
+  tools: boolean
   /** Changes with every seed, so a chat applies each one once. */
   serial: number
   at: number
@@ -23,9 +25,9 @@ const emit = () => {
 }
 
 /** Opens find in the chat searched at `path` with `query` on `messageId`, now or once it shows. */
-export function seedFind(path: string, query: string, messageId: number): void {
+export function seedFind(path: string, query: string, messageId: number, tools = false): void {
   serial += 1
-  seeds.set(path, { query, messageId, serial, at: Date.now() })
+  seeds.set(path, { query, messageId, tools, serial, at: Date.now() })
   emit()
 }
 

@@ -235,6 +235,8 @@ const askSchemas = {
       options: z.unknown(),
       /** The folder the agent's shell is in for a Bash call, as the runtime's hook reported it. */
       cwd: z.string().optional(),
+      /** Whether the agent was in plan mode at the call, as the runtime's hook reported it. */
+      plans: z.boolean().optional(),
     }),
     answer: z.object({ result: z.unknown(), context: z.string().optional() }),
   },

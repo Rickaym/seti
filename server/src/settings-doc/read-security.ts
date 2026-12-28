@@ -27,7 +27,7 @@ async function defaultsOf(kind: AccessKind): Promise<Record<string, boolean>> {
 async function rules() {
   const list = await permissionRules.list(null)
   const of = (behavior: string) => list.filter((rule) => rule.behavior === behavior).map((rule) => rule.rule)
-  return { allow: of('allow'), ask: of('ask'), deny: of('deny'), review: of('review') }
+  return { allow: of('allow'), audit: of('audit'), ask: of('ask'), deny: of('deny'), review: of('review') }
 }
 
 async function credentials() {

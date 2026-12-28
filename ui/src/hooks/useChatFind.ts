@@ -171,7 +171,7 @@ function useChatFind(path: string, toolRows: boolean, ready: boolean): ChatFind 
     setOpen(true)
     setQueryText(seed.query)
     setModeValue(seededMode(seed.query))
-    setToolsValue(false)
+    setToolsValue(seed.tools)
     setFocus(seed.messageId)
     setFocusRequest((value) => value + 1)
   })
