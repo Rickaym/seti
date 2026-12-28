@@ -111,6 +111,7 @@ beforeAll(async () => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -185,6 +186,7 @@ describe('the friction ledger build', () => {
 
 describe('reading the ledger', () => {
   it('serves the user and the EA the fleet and one agent, with no text', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const fleet = await api.sendOk<FrictionLedger>('GET', '/dreams/friction?days=30')
     expect(fleet.agents.map((agent) => agent.title).sort((a, b) => a.localeCompare(b))).toEqual([
       'Ledger A',
