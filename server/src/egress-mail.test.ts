@@ -83,12 +83,12 @@ describe('holding a Gmail reply in the proxy', () => {
     expect(asked).toEqual([{ tool: 'reply', hash: callHash('reply', REPLY) }])
   })
 
-  it('sends the request on unchanged when the control plane passes it', async () => {
+  it('rejects legacy pass responses without forwarding the reply', async () => {
     host = GMAIL
     deliver = async () => Promise.resolve({ kind: 'pass' })
     const request = call('send_message', { to: ['a@example.com'], replyThreadId: '18c0ffee000000aa', body: 'Hi' })
     const { json } = await post(request)
-    expect(JSON.parse(String(json.forwarded))).toEqual(request)
+    expect(json).toMatchObject({ result: { isError: true } })
   })
 
   it('answers a tool error, never Google, when the control plane cannot be asked', async () => {
@@ -100,30 +100,30 @@ describe('holding a Gmail reply in the proxy', () => {
     expect(JSON.stringify(json)).toMatch(/Check Sent in Gmail/)
   })
 
-  it('lets a batch through unread, since only a lone call is held', async () => {
+  it('rejects a batch that might contain a reply', async () => {
     asked.length = 0
     host = GMAIL
     deliver = answering({})
     const batch = await post([call('reply', REPLY, 1), call('list_labels', {}, 2)])
-    expect(batch.json).toHaveProperty('forwarded')
+    expect(batch.status).toBe(400)
     expect(asked).toEqual([])
   })
 
-  it('passes arguments nested past the limit through without hashing them or failing', async () => {
+  it('rejects arguments nested past the limit without hashing them', async () => {
     asked.length = 0
     host = GMAIL
     deliver = answering({})
     const deep = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"reply","arguments":{"messageId":"${MESSAGE_ID}","x":${'['.repeat(20_000)}${']'.repeat(20_000)}}}}`
     const { status, json } = await post(deep)
-    expect(status).toBe(200)
-    expect(json).toHaveProperty('forwarded')
+    expect(status).toBe(400)
+    expect(json).toHaveProperty('error')
     expect(asked).toEqual([])
   })
 
   it('reads a second reply while the first waits on the control plane, so each meets its ticket', async () => {
     asked.length = 0
     host = GMAIL
-    expect((await post(call('reply', REPLY), 'text/plain')).json).toEqual({ forwarded: 'streamed' })
+    expect((await post(call('reply', REPLY), 'text/plain')).status).toBe(400)
     let release = (): void => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -138,8 +138,8 @@ describe('holding a Gmail reply in the proxy', () => {
     const second = post(call('reply', REPLY, 2))
     await expect.poll(() => asked.length).toBe(2)
     release()
-    expect((await first).json).toHaveProperty('forwarded')
-    expect((await second).json).toHaveProperty('forwarded')
+    expect((await first).json).toMatchObject({ result: { isError: true } })
+    expect((await second).json).toMatchObject({ result: { isError: true } })
   })
 
   it('never parses a body with more objects and arrays than a reply has, nor holds an odd id', async () => {
@@ -147,14 +147,14 @@ describe('holding a Gmail reply in the proxy', () => {
     host = GMAIL
     deliver = answering({})
     const crowded = call('reply', { ...REPLY, x: Array.from({ length: 20_000 }, () => ({})) })
-    expect((await post(crowded)).json).toEqual({ forwarded: JSON.stringify(crowded) })
+    expect((await post(crowded)).status).toBe(400)
     for (const id of [{ nested: [[1]] }, [1], true]) {
-      expect((await post(call('reply', REPLY, id))).json).toHaveProperty('forwarded')
+      expect((await post(call('reply', REPLY, id))).status).toBe(400)
     }
     expect(asked).toEqual([])
   })
 
-  it('refuses a body slower than 30 seconds, streaming other bodies unread while it waits', async () => {
+  it('refuses a body slower than 30 seconds, rejecting concurrent bodies while it waits', async () => {
     asked.length = 0
     host = GMAIL
     deliver = answering({})
@@ -173,7 +173,7 @@ describe('holding a Gmail reply in the proxy', () => {
       })
       slow.write('{"jsonrpc":"2.0","id":1,')
       await vi.waitFor(async () => {
-        expect((await post(call('reply', REPLY))).json).toEqual({ forwarded: 'streamed' })
+        expect((await post(call('reply', REPLY))).status).toBe(400)
       })
       await vi.advanceTimersByTimeAsync(30_000)
       expect(await answered).toMatchObject({ status: 408, text: expect.stringMatching(/nothing was sent/) as string })
@@ -184,15 +184,13 @@ describe('holding a Gmail reply in the proxy', () => {
     expect((await post(call('reply', REPLY))).json).toEqual({ jsonrpc: '2.0', id: 7, result: {} })
   })
 
-  it('leaves every other call, a fresh send, a draft send and other hosts to the server', async () => {
+  it('leaves every other call, a fresh send and other hosts to the server', async () => {
     asked.length = 0
     deliver = answering({})
     host = GMAIL
     for (const one of [
       call('list_labels', {}),
       call('send_message', { to: ['a@example.com'], body: 'Hi' }),
-      call('send_message', { replyToMessageId: MESSAGE_ID, draftId: 'r-1' }),
-      call('reply', { messageId: 'not-an-id', body: 'x' }),
       { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     ]) {
       expect((await post(one)).json).toHaveProperty('forwarded')
@@ -202,9 +200,22 @@ describe('holding a Gmail reply in the proxy', () => {
     expect(asked).toEqual([])
   })
 
-  it('reads nothing of a request when no delivery is set', async () => {
+  it('blocks malformed replies and stored drafts whose threading cannot be verified', async () => {
+    host = GMAIL
+    deliver = answering({})
+    for (const one of [
+      call('send_message', { replyToMessageId: MESSAGE_ID, draftId: 'r-1' }),
+      call('send_message', { draftId: 'r-1' }),
+      call('reply', { messageId: 'not-an-id', body: 'x' }),
+      call('send_message', { replyThreadId: 'invalid' }),
+    ]) {
+      expect((await post(one)).status).toBe(400)
+    }
+  })
+
+  it('rejects replies when no delivery is set', async () => {
     host = GMAIL
     deliver = undefined
-    expect((await post(call('reply', REPLY))).json).toEqual({ forwarded: 'streamed' })
+    expect((await post(call('reply', REPLY))).status).toBe(400)
   })
 })

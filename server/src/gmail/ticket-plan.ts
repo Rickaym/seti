@@ -10,7 +10,7 @@ import type { ReplyPlan, ReplyView } from './plan.js'
 import { ensureMailThreading } from './readiness.js'
 import { openedInThread, seenAttachmentMessage } from './reads.js'
 
-/** Why Seti leaves an allowed reply to the connector, which sends it unthreaded as before. */
+/** Why Seti stopped a reply before delivery. */
 export type MissReason =
   'not_ready' | 'not_gmail' | 'not_read' | 'no_sign_in' | 'no_ticket' | 'new_recipient' | 'plan_error' | MailSendReason
 

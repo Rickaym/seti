@@ -179,10 +179,11 @@ describe('planReply', () => {
     expect(html).toContain('<img src="https://t.example.org/p.gif" width="1">')
   })
 
-  it('sends the own text alone when the original has no body', async () => {
-    const { parsed, plan } = await compose(args(), answered({ text: null, html: null }))
-    expect(parsed.text).toBe('Thanks, that works.')
-    expect(plan.view.quote).toEqual({ included: false, length: 0, clipped: false })
+  it('requires a usable parent Message-ID and a quote before sending', async () => {
+    await expect(compose(args(), answered({ text: null, html: null }))).rejects.toMatchObject({ reason: 'no_quote' })
+    for (const messageId of [null, 'invalid']) {
+      await expect(compose(args(), answered({ messageId }))).rejects.toMatchObject({ reason: 'no_parent_id' })
+    }
   })
 
   it('clips a quote past 2 MB and says so', async () => {

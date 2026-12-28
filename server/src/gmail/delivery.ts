@@ -1,8 +1,8 @@
 import { MAIL_SEND_REASONS, type NodeAnswer, type NodeAsk } from '@seti/shared'
 import { mcpTokens } from '../sandbox-mcp.js'
 import { checkUnknownSend, connectorAnswer, sendReply, type Delivery } from './deliver.js'
-import { auditMailFailed, auditMailSent, auditMailUnthreaded, type FailReason, type Sending } from './mail-audit.js'
-import { usableLogin, type Planned } from './ticket-plan.js'
+import { auditMailFailed, auditMailSent, auditMailBlocked, type FailReason, type Sending } from './mail-audit.js'
+import { usableLogin, type MissReason, type Planned } from './ticket-plan.js'
 import { claimMailTicket } from './tickets.js'
 
 type Answer = NodeAnswer<'mail.deliver'>
@@ -11,8 +11,6 @@ type Tool = NodeAsk<'mail.deliver'>['tool']
 /** The most threaded replies Seti sends in an hour for one agent. */
 const HOURLY = 60
 const HOUR_MS = 60 * 60_000
-
-const PASS: Answer = { kind: 'pass' }
 
 const toolError = (text: string): Answer => ({
   kind: 'answer',
@@ -122,49 +120,50 @@ async function send(sending: Sending, login: string): Promise<Answer> {
   return sentAnswer(delivery)
 }
 
-async function deliverPlanned(taskId: string, tool: Tool, planned: Promise<Planned>): Promise<Answer> {
+async function blocked(taskId: string, tool: Tool, reason: MissReason): Promise<Answer> {
+  await auditMailBlocked(taskId, tool, reason)
+  if (reason === 'no_ticket') {
+    return toolError('This exact Gmail reply needs approval. Nothing was sent.')
+  }
+  const next =
+    reason === 'not_read'
+      ? 'Open the original with get_message or get_thread this turn and request fresh approval.'
+      : 'Keep the draft and ask the user to review the issue before trying again.'
+  return toolError(`Seti blocked this Gmail reply (${reason}). Nothing was sent. ${next} Do not send as a new message.`)
+}
+
+/** Both delivery paths require the approved plan. A failed plan never goes to the connector. */
+async function deliverPlanned(
+  taskId: string,
+  tool: Tool,
+  planned: Promise<Planned>,
+  accountKey?: string,
+): Promise<Answer> {
   const ready = await planned
   if (!ready.ok) {
-    await auditMailUnthreaded(taskId, tool, ready.miss)
-    return PASS
+    return blocked(taskId, tool, ready.miss)
+  }
+  if (accountKey !== undefined && ready.login !== accountKey) {
+    return toolError('The Gmail account changed. Nothing was sent.')
   }
   return oneAtATime(taskId, async () => send({ taskId, tool, plan: ready.plan }, ready.login))
 }
 
-/**
- * Answers the agent's proxy for a Gmail reply it holds (THR-25): a reply Seti allowed with these
- * exact arguments and could plan goes out through the Gmail API as planned, and the agent gets
- * the connector's answer or a tool error; any other passes to Google as before, audited.
- */
 export async function answerMailDeliver(taskId: string, ask: NodeAsk<'mail.deliver'>): Promise<Answer> {
   const outcome = claimMailTicket(taskId, ask, async (planned) => deliverPlanned(taskId, ask.tool, planned))
-  if (outcome !== null) {
-    return outcome
-  }
-  await auditMailUnthreaded(taskId, ask.tool, 'no_ticket')
-  return PASS
+  return outcome ?? blocked(taskId, ask.tool, 'no_ticket')
 }
 
-/** Native replies cannot fall back to an unthreaded send, even after an approval. */
 export async function answerNativeMail(
   taskId: string,
   ask: NodeAsk<'mail.deliver'>,
   account: { server: string; key: string },
 ): Promise<Answer> {
-  const result = claimMailTicket(
+  const outcome = claimMailTicket(
     taskId,
     ask,
-    async (planned) => {
-      const ready = await planned
-      if (!ready.ok) {
-        return toolError(`Seti could not prepare a threaded reply (${ready.miss}). Nothing was sent.`)
-      }
-      if (ready.login !== account.key) {
-        return toolError('The Gmail account changed. Nothing was sent.')
-      }
-      return oneAtATime(taskId, async () => send({ taskId, tool: ask.tool, plan: ready.plan }, ready.login))
-    },
+    async (planned) => deliverPlanned(taskId, ask.tool, planned, account.key),
     account.server,
   )
-  return result ?? toolError('This exact Gmail reply needs approval. Nothing was sent.')
+  return outcome ?? blocked(taskId, ask.tool, 'no_ticket')
 }

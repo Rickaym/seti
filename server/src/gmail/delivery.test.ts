@@ -199,33 +199,53 @@ describe('delivering an allowed Gmail reply', () => {
     expect(JSON.stringify(sent)).not.toMatch(/example\.(org|com)|Quarterly|Thanks/)
   })
 
-  it('passes a call Seti allowed with other arguments, or never allowed, to the connector', async () => {
+  it('blocks a changed or unapproved call', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
     const taskId = await newTask()
     readMessage(taskId)
     noteMailTicket(taskId, TOOL, REPLY)
-    expect(await answerMailDeliver(taskId, ask({ ...REPLY, body: 'Edited by the agent' }))).toEqual({ kind: 'pass' })
-    expect(await answerMailDeliver(await newTask(), ask())).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(taskId, ask({ ...REPLY, body: 'Edited by the agent' }))).toMatchObject({
+      kind: 'answer',
+      result: { isError: true },
+    })
+    expect(await answerMailDeliver(await newTask(), ask())).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect(sends(fake.seen)).toHaveLength(0)
-    expect((await latest(taskId))[0]).toMatchObject({ kind: 'task.mail_unthreaded', detail: { reason: 'no_ticket' } })
+    expect((await latest(taskId))[0]).toMatchObject({ kind: 'task.mail_send_failed', detail: { reason: 'no_ticket' } })
   })
 
-  it('leaves the reply to the connector, reading nothing, when threading is not ready or unread', async () => {
+  it('blocks the reply, reading nothing, when threading is not ready or unread', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
     state.threading = 'not_checked'
     const notReady = await newTask()
     readMessage(notReady)
     noteMailTicket(notReady, TOOL, REPLY)
-    expect(await answerMailDeliver(notReady, ask())).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(notReady, ask())).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect((await latest(notReady))[0]).toMatchObject({ detail: { reason: 'not_ready' } })
     state.threading = 'ready'
     const unread = await newTask()
     noteMailTicket(unread, TOOL, REPLY)
-    expect(await answerMailDeliver(unread, ask())).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(unread, ask())).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect((await latest(unread))[0]).toMatchObject({ detail: { reason: 'not_read' } })
     expect(fake.seen).toHaveLength(0)
+  })
+
+  it('requires a fresh read and approval after the draft review turn ends', async () => {
+    const fake = google()
+    vi.stubGlobal('fetch', fake.fetcher)
+    const taskId = await newTask()
+    readMessage(taskId)
+    noteGmailReads(taskId, [{ type: 'turn.ended' } as RuntimeEvent])
+    noteMailTicket(taskId, TOOL, REPLY)
+    const denied = await answerMailDeliver(taskId, ask())
+    expect(JSON.stringify(denied)).toContain('get_message')
+    readMessage(taskId)
+    expect(await answerMailDeliver(taskId, ask())).toMatchObject({ result: { isError: true } })
+    expect(fake.seen).toHaveLength(0)
+    noteMailTicket(taskId, TOOL, REPLY)
+    expect(await answerMailDeliver(taskId, ask())).toMatchObject({ result: { structuredContent: { id: SENT_ID } } })
+    expect(sends(fake.seen)).toHaveLength(1)
   })
 
   it('delivers to recipients the call names when each was on the answered message or is the user', async () => {
@@ -245,17 +265,17 @@ describe('delivering an allowed Gmail reply', () => {
     expect(sends(fake.seen)).toHaveLength(1)
   })
 
-  it('passes a reply reaching a new address, and one answering a search snippet, untouched', async () => {
+  it('blocks a reply to a new address or a search snippet', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
     const widened = { ...REPLY, to: ['ada@example.org'], cc: ['new@example.net'] }
     const named = await allowed(widened)
-    expect(await answerMailDeliver(named, ask(widened))).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(named, ask(widened))).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect((await latest(named))[0]).toMatchObject({ detail: { reason: 'new_recipient' } })
     const searched = await newTask()
     readMessage(searched, 'search_threads')
     noteMailTicket(searched, TOOL, REPLY)
-    expect(await answerMailDeliver(searched, ask())).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(searched, ask())).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect((await latest(searched))[0]).toMatchObject({ detail: { reason: 'not_read' } })
     expect(sends(fake.seen)).toHaveLength(0)
   })
@@ -288,12 +308,15 @@ describe('delivering an allowed Gmail reply', () => {
     expect((await latest(taskId))[0]).toMatchObject({ detail: { reason: 'sign_in_changed' } })
   })
 
-  it('records unthreaded replies once per agent and reason in a window', async () => {
+  it('records blocked replies once per agent and reason in a window', async () => {
     const taskId = await newTask()
     for (const body of ['one', 'two', 'three']) {
-      expect(await answerMailDeliver(taskId, ask({ ...REPLY, body }))).toEqual({ kind: 'pass' })
+      expect(await answerMailDeliver(taskId, ask({ ...REPLY, body }))).toMatchObject({
+        kind: 'answer',
+        result: { isError: true },
+      })
     }
-    expect((await latest(taskId)).filter((one) => one.kind === 'task.mail_unthreaded')).toHaveLength(1)
+    expect((await latest(taskId)).filter((one) => one.kind === 'task.mail_send_failed')).toHaveLength(1)
   })
 
   it('sends at most 60 replies an hour for one agent, leaving other agents their own', async () => {
@@ -313,14 +336,14 @@ describe('delivering an allowed Gmail reply', () => {
     expect(sends(fake.seen)).toHaveLength(61)
   })
 
-  it('passes a reply the plan refuses, such as one with Bcc, before anything is sent', async () => {
+  it('blocks a reply the plan refuses, such as one with Bcc, before anything is sent', async () => {
     const fake = google()
     vi.stubGlobal('fetch', fake.fetcher)
     const taskId = await newTask()
     readMessage(taskId)
     const withBcc = { ...REPLY, bcc: ['cy@example.net'] }
     noteMailTicket(taskId, TOOL, withBcc)
-    expect(await answerMailDeliver(taskId, ask(withBcc))).toEqual({ kind: 'pass' })
+    expect(await answerMailDeliver(taskId, ask(withBcc))).toMatchObject({ kind: 'answer', result: { isError: true } })
     expect(sends(fake.seen)).toHaveLength(0)
     expect((await latest(taskId))[0]).toMatchObject({ detail: { reason: 'bcc_unconfirmed' } })
   })
