@@ -1,5 +1,6 @@
 import { isRecord, type MailSendReason } from '@seti/shared'
 import type { Fetch } from '../mcp-oauth.js'
+import { inReplyTo, messageIds } from './compose-headers.js'
 import { ask, bearer, cappedBytes, errorReasons, jsonOf, Unreachable, type Json } from './http.js'
 import { decodeText, decodeWords } from './mime-text.js'
 import { bodyParts, contentId, param, partsOf, type GmailPart } from './parts.js'
@@ -212,6 +213,50 @@ const labelsOf = (message: Json) =>
   Array.isArray(message.labelIds) ? (message.labelIds as unknown[]).filter((one) => typeof one === 'string') : []
 const header = (root: GmailPart, name: string) => root.headers.get(name) ?? ''
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim())
+
+function parentId(root: GmailPart) {
+  return inReplyTo(header(root, 'in-reply-to')) ?? messageIds(header(root, 'references')).at(-1)
+}
+
+/** Trace our sent replies back to the original or an incoming message. */
+export async function verifySentChain(answered: AnsweredMessage, token: string, fetcher: Fetch) {
+  if (!answered.sentByUser || answered.id === answered.threadId) {
+    return
+  }
+  let parent = inReplyTo(answered.inReplyTo) ?? messageIds(answered.references).at(-1)
+  if (parent === undefined) {
+    throw new MailFailure('detached_reply')
+  }
+  const fields = 'metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References'
+  const thread = await readGmailPath(
+    token,
+    `threads/${answered.threadId}?format=metadata&${fields}`,
+    MAX_THREAD,
+    fetcher,
+  )
+  const messages = (Array.isArray(thread.messages) ? (thread.messages as unknown[]) : []).filter(isRecord)
+  const earlier = messages.slice(
+    0,
+    Math.max(
+      0,
+      messages.findIndex((one) => one.id === answered.id),
+    ),
+  )
+  for (const one of earlier.toReversed()) {
+    const root = partsOf(one.payload)
+    if (!root || labelsOf(one).includes('DRAFT') || inReplyTo(header(root, 'message-id')) !== parent) {
+      continue
+    }
+    if (one.id === answered.threadId || !labelsOf(one).includes('SENT')) {
+      return
+    }
+    parent = parentId(root)
+    if (parent === undefined) {
+      break
+    }
+  }
+  throw new MailFailure('detached_reply')
+}
 
 /** Reads the tree without resolving remote attachments or decoding message text. */
 export async function readPayload(token: string, id: string, fetcher: Fetch) {

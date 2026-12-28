@@ -43,6 +43,7 @@ const MESSAGE = fullMessage({
 })
 
 interface Routes {
+  message?: typeof MESSAGE
   send?: Answer
   sendAs?: Answer
   thread?: Answer
@@ -66,7 +67,7 @@ function google(routes: Routes = {}) {
     if (url.pathname.includes('/threads/')) {
       return routes.thread ?? Response.json({ messages: [{ id: MESSAGE_ID, internalDate: '5', labelIds: ['INBOX'] }] })
     }
-    return Response.json(MESSAGE)
+    return Response.json(routes.message ?? MESSAGE)
   })
 }
 
@@ -112,6 +113,44 @@ async function deliver(args: ReturnType<typeof reply>, read: ReadOptions): Promi
 }
 
 describe('prepareReply and sendReply', () => {
+  it('blocks a sent reply with no parent and a later reply pointing only to that detached send', async () => {
+    const sent = { ...MESSAGE, labelIds: ['SENT'] }
+    const detached = google({ message: sent })
+    expect(await deliver(reply(), options(detached.fetcher))).toMatchObject({
+      outcome: 'not_sent',
+      reason: 'detached_reply',
+    })
+    expect(posts(detached.seen)).toHaveLength(0)
+    const child = fullMessage(
+      {
+        mimeType: 'text/plain',
+        content: 'Follow-up',
+        headers: {
+          ...ANSWERED_HEADERS,
+          'Message-ID': '<child@example.org>',
+          'In-Reply-To': '<first.answer@mail.example.org>',
+        },
+      },
+      { id: SENT_ID, labelIds: ['SENT'] },
+    )
+    const root = fullMessage(
+      { mimeType: 'text/plain', headers: { 'Message-ID': '<original@example.org>' } },
+      { id: THREAD_ID },
+    )
+    const later = google({ message: child, thread: Response.json({ messages: [root, sent, child] }) })
+    expect(await deliver(reply({ messageId: SENT_ID }), options(later.fetcher))).toMatchObject({
+      outcome: 'not_sent',
+      reason: 'detached_reply',
+    })
+    expect(posts(later.seen)).toHaveLength(0)
+    const linked = fullMessage(
+      { mimeType: 'text/plain', headers: { ...ANSWERED_HEADERS, References: '<original@example.org>' } },
+      { labelIds: ['SENT'] },
+    )
+    const valid = google({ message: child, thread: Response.json({ messages: [root, linked, child] }) })
+    expect(await prepareReply(reply({ messageId: SENT_ID }), options(valid.fetcher))).toMatchObject({ ok: true })
+  })
+
   it('sends the planned message, byte for byte, through the multipart upload', async () => {
     const fake = google()
     const prepared = await prepareReply(reply({ includeSignature: true }), options(fake.fetcher))

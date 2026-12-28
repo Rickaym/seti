@@ -18,7 +18,7 @@ export function replySubject(answered: string): string {
 }
 
 /** The message ids a header names, in order, each with its angle brackets. */
-const messageIds = (value: string | null): string[] => [...(value?.match(MSG_ID) ?? [])]
+export const messageIds = (value: string | null): string[] => [...(value?.match(MSG_ID) ?? [])]
 
 /** The answered message's Message-ID as one bracketed id; null when it has none Seti can use. */
 export function inReplyTo(messageId: string | null): string | null {

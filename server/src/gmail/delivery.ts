@@ -125,6 +125,11 @@ async function blocked(taskId: string, tool: Tool, reason: MissReason): Promise<
   if (reason === 'no_ticket') {
     return toolError('This exact Gmail reply needs approval. Nothing was sent.')
   }
+  if (reason === 'detached_reply') {
+    return toolError(
+      'Nothing was sent. An earlier sent reply is disconnected. Open the original conversation, choose the last valid message from the other party, check recipients and ask for fresh approval. Do not send as new mail.',
+    )
+  }
   const next =
     reason === 'not_read'
       ? 'Open the original with get_message or get_thread this turn and request fresh approval.'
