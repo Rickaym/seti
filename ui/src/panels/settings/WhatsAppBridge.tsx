@@ -201,8 +201,8 @@ export function WhatsAppSetup() {
         </li>
         <li>
           If missing, add the trusted stdio MCP command with <code>whatsapp</code> in its command or arguments. User
-          servers are shared by default. Use Connection details to turn off default access and Agent access to review
-          grants before adding credentials.
+          servers are shared by default. Use Connection details to turn off default access. Review grants in each
+          agent's Access settings before adding credentials.
         </li>
         <li>
           For custom installations only, privately edit the user config (usually <code>~/.claude.json</code>). Only

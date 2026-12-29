@@ -103,7 +103,7 @@ export function ConnectGmail({
             />
           </Field>
           <p className="col-span-full text-xs text-muted-foreground">
-            New connections are shared by default. Review Agent access before granting access to your mailbox.
+            New connections are shared by default. Review each agent's Access settings before connecting your mailbox.
           </p>
           {error !== '' && (
             <p role="alert" className="col-span-full text-destructive">
