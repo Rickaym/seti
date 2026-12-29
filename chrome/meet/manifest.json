@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "SETI Meet Companion",
+  "description": "Send Google Meet captions to one SETI agent and ask private questions during the call.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "icons": { "32": "favicon-32.png", "64": "favicon-64.png" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_title": "Connect this SETI or Google Meet tab" },
+  "background": { "service_worker": "worker.js" }
+}
