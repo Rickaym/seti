@@ -28,6 +28,8 @@ export const TASKS_ROUTES: CoverageTable = {
   'GET /api/tasks/:id/context': ui("The parts of a refused request. The failed turn's notice; the EA reads the error"),
   'GET /api/tasks/:id/context-packs': ea('get_task'),
   'PUT /api/tasks/:id/context-packs': ea('link_context_pack'),
+  'GET /api/tasks/:id/worker-budget': ui('Displays the spending threshold in the worker budget editor'),
+  'PUT /api/tasks/:id/worker-budget': user('security', 'Only the user may change the worker spending threshold'),
   'GET /api/tasks/:id/cpu': ea('get_memory_cap'),
   'PUT /api/tasks/:id/cpu': ea('set_memory_cap'),
   'GET /api/tasks/:id/desk': ea('set_agent_role'),
