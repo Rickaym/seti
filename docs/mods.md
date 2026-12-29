@@ -18,8 +18,8 @@ Seti automatically manages verified Gmail and Slack endpoints, marked personal S
 and host-approved WhatsApp bridges. Each moves out of the custom MCP server list. Local and
 project servers stay separate, even when they share an account name.
 
-Use **Connection details** for tools, default access and host approval. Use **Agent access**
-to check or change an individual agent. The existing runtime definitions, credentials, tool
+Use **Connection details** for tools, default access and host approval. Open an agent's **Access**
+settings to review or change its grants. The existing runtime definitions, credentials, tool
 names and webhooks stay in place. There is no second sign-in or copy of the credentials.
 Disabling replies leaves follows intact.
 

@@ -12,7 +12,6 @@ import { useConnectors } from '@/panels/capabilities/useConnectors'
 import { useMcpSelection } from '@/panels/mcp/selection'
 import { ConnectGmail } from './ConnectGmail'
 import { ConnectWhatsApp } from './ConnectWhatsApp'
-import { IntegrationAccess } from './IntegrationAccess'
 import { IntegrationAccount, SlackInstall } from './IntegrationAccount'
 import { IntegrationHealth } from './IntegrationHealth'
 import { IntegrationInventory } from './IntegrationInventory'
@@ -142,7 +141,7 @@ function incoming(status: IntegrationStatus) {
   return status.groups ? groups : 'Direct messages'
 }
 
-const sections = ['Account', 'Incoming messages', 'Agent access', 'Advanced'] as const
+const sections = ['Account', 'Incoming messages', 'Advanced'] as const
 function AccountPanel({ status }: { status: IntegrationStatus }) {
   const { provider, servers, host_required: hosts } = status
   const { data } = usePolled(reader)
@@ -199,7 +198,6 @@ function Management({ status }: { status: IntegrationStatus }) {
           />
         </div>
       )}
-      {section === 'Agent access' && <IntegrationAccess names={[...servers, ...hosts]} provider={provider} />}
       {section === 'Advanced' && (
         <>
           <IntegrationInventory key={JSON.stringify([servers, hosts])} provider={provider} onChange={refresh} />
