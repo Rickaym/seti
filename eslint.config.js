@@ -223,6 +223,13 @@ export default defineConfig(
     files: ['scripts/*.test.mjs'],
     rules: { '@typescript-eslint/no-floating-promises': 'off' },
   },
+  {
+    extends: [tsConfigs.disableTypeChecked],
+    files: ['chrome/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.browser, chrome: 'readonly' },
+    },
+  },
   prettier,
   { rules: { curly: ['error', 'all'] } },
 )

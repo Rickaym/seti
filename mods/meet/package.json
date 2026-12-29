@@ -1,0 +1,22 @@
+{
+  "name": "@seti/mod-meet",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./ui": "./ui.tsx",
+    "./seti-mod.json": "./seti-mod.json"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@seti/mod-api": "workspace:*",
+    "lucide-react": "^1.75.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

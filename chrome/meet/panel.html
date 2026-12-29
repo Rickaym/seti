@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meet | Seti</title>
+  <link rel="stylesheet" href="assets/default.css" />
+  <link rel="stylesheet" href="assets/calm.css" />
+  <link rel="stylesheet" href="panel.css" />
+  <body>
+    <header>
+      <img alt="" src="favicon-32.png" width="22" height="22" /><b>Seti</b><span>/</span> Meet
+      <small id="state">Setup</small>
+    </header>
+    <main id="setup">
+      <h1>Meeting companion</h1>
+      <p id="guide">Click the extension icon in your Seti agent tab and in Google Meet.</p>
+      <div class="card">
+        <div class="row">
+          <i data-icon="Monitor"></i>
+          <div><b>Seti</b><small id="host">Open an agent chat</small></div>
+          <i id="setiCheck" data-icon="Check" hidden></i>
+        </div>
+        <div class="row">
+          <i data-icon="Video"></i>
+          <div><b>Google Meet</b><small id="room">Join a call and turn on captions</small></div>
+          <i id="meetCheck" data-icon="Check" hidden></i>
+        </div>
+      </div>
+      <label for="agents">Agent</label>
+      <div class="select">
+        <select id="agents">
+          <option value="">Choose an agent</option></select
+        ><i data-icon="ChevronDown"></i>
+      </div>
+      <label for="mode">When to respond</label>
+      <div class="select">
+        <select id="mode">
+          <option value="with_message">When I message the agent</option>
+          <option value="now">Live, every 45 seconds</option></select
+        ><i data-icon="ChevronDown"></i>
+      </div>
+      <small id="hint">Captions are queued until you send a message.</small>
+      <div class="bottom">
+        <p class="notice">
+          <i data-icon="LockKeyhole"></i>Only captions go to Seti. No audio is recorded. Keep both tabs and this window
+          open.
+        </p>
+        <label class="toggle"><input type="checkbox" id="consent" />Everyone agreed to share captions.</label>
+        <button id="start" disabled><i data-icon="Captions"></i> Start sharing</button>
+      </div>
+    </main>
+    <section id="live" hidden>
+      <div class="bar">
+        <div><b id="who"></b><small id="progress"></small></div>
+        <button id="pause" class="ghost" title="Pause"><i data-icon="Pause"></i></button>
+        <button id="stop" class="outline">Finish</button>
+      </div>
+      <button hidden id="discard">Discard session</button>
+      <details open>
+        <summary>
+          <i data-icon="Captions"></i> Captions <small id="roomCode"></small><i data-icon="ChevronDown"></i>
+        </summary>
+        <div id="captions"></div>
+      </details>
+      <div class="chatHead"><i data-icon="LockKeyhole"></i> Private chat</div>
+      <div id="answers" aria-live="polite"></div>
+      <footer>
+        <form>
+          <textarea
+            rows="2"
+            id="question"
+            aria-label="Private message"
+            placeholder="Ask your agent..."
+            required
+          ></textarea>
+          <div>
+            <small>Enter to send</small
+            ><button id="ask" aria-label="Ask agent" title="Ask agent"><i data-icon="ArrowUp"></i></button>
+          </div>
+        </form>
+        <div class="tools">
+          <label class="toggle"><input id="summary" type="checkbox" checked />Recap on finish</label>
+          <button class="ghost" id="download"><i data-icon="Download"></i> Save text</button>
+        </div>
+      </footer>
+    </section>
+    <p id="error" role="alert"></p>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>
