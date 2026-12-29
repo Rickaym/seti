@@ -61,7 +61,7 @@ async function setup() {
   say('state', 'Setup')
   el('state').dataset.mode = 'Setup'
   say('room', s.meet?.path.slice(1) || 'Waiting for Meet')
-  say('host', s.seti?.origin || 'Waiting for SETI')
+  say('host', s.seti?.origin || 'Open an agent chat in Chrome, then click the extension in that tab.')
   el('consent').checked = false
   el('agents').replaceChildren(new Option('Choose an agent', ''))
   await connect(s)

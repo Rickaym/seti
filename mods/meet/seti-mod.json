@@ -24,7 +24,12 @@
       }
     ],
     "routes": [
-      { "method": "GET", "path": "/sessions", "userOnly": true },
+      {
+        "method": "GET",
+        "path": "/sessions",
+        "userOnly": true,
+        "eaReason": "Only the user may inspect which agents receive private meeting captions."
+      },
       {
         "method": "DELETE",
         "path": "/sessions/:id",

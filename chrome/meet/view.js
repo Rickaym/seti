@@ -49,6 +49,9 @@ export async function connect(s) {
   el('setiCheck').hidden = !s.seti
   el('agents').disabled = !s.seti
   if (!s.seti) {
+    el('guide').textContent = s.meet
+      ? 'Meet is connected. Connect your Seti tab next.'
+      : 'Click the extension icon in your Seti agent tab and in Google Meet.'
     return
   }
   const theme = await inTab(s.seti, palette)
