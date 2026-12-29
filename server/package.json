@@ -50,6 +50,7 @@
     "@seti/mod-poller-templates": "workspace:*",
     "@seti/mod-pr-previews": "workspace:*",
     "@seti/mod-previews": "workspace:*",
+    "@seti/mod-meet": "workspace:*",
     "@seti/mod-rich-status": "workspace:*",
     "@seti/mod-sample": "workspace:*",
     "@seti/mod-sentry-webhooks": "workspace:*",

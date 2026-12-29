@@ -1,0 +1,36 @@
+{
+  "id": "meet",
+  "name": "Meet Companion",
+  "seti": "^1.58",
+  "version": "0.1.0",
+  "author": "Seti",
+  "icon": "webhook",
+  "categories": ["channels", "integrations"],
+  "description": "Connect Google Meet captions from the Chrome extension to a selected agent. See recent activity and stop a connection.",
+  "defaultEnabled": false,
+  "securitySensitive": true,
+  "contributes": {
+    "channelSources": [
+      {
+        "id": "captions",
+        "kind": "webhook",
+        "title": "Google Meet captions",
+        "description": "Speaker-labelled captions shared from the Seti Meet Companion extension.",
+        "signature": { "header": "X-Seti-Signature", "prefix": "sha256=" },
+        "delivery": "X-Seti-Delivery",
+        "secret": "generated",
+        "kinds": ["meeting.captions"],
+        "setup": "Start sharing in the Chrome extension to create a temporary channel for the selected agent."
+      }
+    ],
+    "routes": [
+      { "method": "GET", "path": "/sessions", "userOnly": true },
+      {
+        "method": "DELETE",
+        "path": "/sessions/:id",
+        "userOnly": true,
+        "eaReason": "Only the user controls meeting capture."
+      }
+    ]
+  }
+}

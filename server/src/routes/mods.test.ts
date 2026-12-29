@@ -43,6 +43,7 @@ describe('Settings, Mods', () => {
       'gmail-attachments',
       'grid',
       'html-preview',
+      'meet',
       'native-slack',
       'poller-templates',
       'pr-previews',

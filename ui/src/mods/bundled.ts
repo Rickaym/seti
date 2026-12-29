@@ -9,6 +9,7 @@ export const UI_MODS: Readonly<Record<string, () => Promise<ModDefinition>>> = {
   dreaming: async () => import('@seti/mod-dreaming/ui').then((m) => m.dreamingUi),
   grid: async () => import('@seti/mod-grid/ui').then((m) => m.gridUi),
   'html-preview': async () => import('@seti/mod-html-preview/ui').then((m) => m.htmlPreviewUi),
+  meet: async () => import('@seti/mod-meet/ui').then((m) => m.meetUi),
   'pr-previews': async () => import('@seti/mod-pr-previews/ui').then((m) => m.prPreviewsUi),
   previews: async () => import('@seti/mod-previews/ui').then((m) => m.previewsUi),
   'rich-status': async () => import('@seti/mod-rich-status/ui').then((m) => m.richStatusUi),

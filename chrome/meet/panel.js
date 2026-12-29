@@ -1,5 +1,6 @@
 import { api, channel, messages, inTab, captions, sendBatch } from './bridge.js'
 import { sample, prepare, acknowledge } from './ledger.js'
+import { connect, display } from './view.js'
 
 const el = (id) => document.getElementById(id)
 const store = chrome.storage.session
@@ -12,19 +13,8 @@ const save = () => store.set({ active: s })
 const say = (id, text) => {
   el(id).textContent = text
 }
-function show(id, text) {
-  const node = el(id)
-  if (node.textContent === text) {
-    return
-  }
-  const bottom = node.scrollHeight - node.clientHeight - node.scrollTop < 30
-  node.textContent = text
-  if (bottom) {
-    node.scrollTop = node.scrollHeight
-  }
-}
 function ready() {
-  el('start').disabled = busy || !s.meet || !el('agents').value || !el('consent').checked
+  el('start').disabled = busy || s.blocked || !s.meet || !el('agents').value || !el('consent').checked
 }
 function statusText() {
   if (s.finished) {
@@ -36,7 +26,10 @@ function statusText() {
   if (!s.detected) {
     return ['Waiting for CC', 'Enable captions in Meet. No caption region detected.']
   }
-  return ['Sharing', `${s.count} batches routed / ${s.mode === 'now' ? 'Live' : 'Next message'}`]
+  return [
+    'Sharing',
+    `${s.count} update${s.count === 1 ? '' : 's'} sent / ${s.mode === 'now' ? 'Live' : 'Next message'}`,
+  ]
 }
 function render() {
   const live = Boolean(s.hook)
@@ -46,19 +39,17 @@ function render() {
     ready()
     return
   }
-  say('who', `${s.agent.title} / ${s.meet.path.slice(1)}`)
+  say('who', s.agent.title)
   const [label, detail] = statusText()
   say('state', label)
   say('progress', detail)
   el('discard').hidden = !s.paused || s.finished
-  say('pause', s.paused ? 'Resume' : 'Pause')
+  display(s, label)
   say('stop', s.finished ? 'Done' : 'Finish')
   for (const id of ['pause', 'ask', 'summary', 'question']) {
     el(id).disabled = busy || s.finished
   }
   el('stop').disabled = busy
-  show('captions', transcript().split('\n').slice(-14).join('\n') || 'Waiting for speech...')
-  show('answers', s.chat.join('\n\n') || 'Replies stay in your SETI chat.')
 }
 const transcript = () =>
   s.lines
@@ -68,10 +59,12 @@ const transcript = () =>
 async function setup() {
   s = await store.get(['meet', 'seti'])
   say('state', 'Setup')
+  el('state').dataset.mode = 'Setup'
   say('room', s.meet?.path.slice(1) || 'Waiting for Meet')
   say('host', s.seti?.origin || 'Waiting for SETI')
   el('consent').checked = false
   el('agents').replaceChildren(new Option('Choose an agent', ''))
+  await connect(s)
   if (s.seti) {
     agents = await api(s, '/api/tasks')
     for (const a of agents) {
@@ -92,7 +85,7 @@ async function scan(first = false) {
 }
 async function start() {
   const agent = agents.find((a) => a.id === el('agents').value)
-  if (!agent || !s.meet || !el('consent').checked) {
+  if (!agent || s.blocked || !s.meet || !el('consent').checked) {
     return
   }
   const mode = el('mode').value
@@ -113,7 +106,10 @@ async function start() {
   await scan(true)
   const rows = await api(s, `${messages(s)}?wire=events&limit=1`)
   s.cursor = rows.at(-1)?.id ?? 0
-  s.hook = await api(s, '/api/channels', 'POST', { preset: 'generic', name: `Meet ${s.session.slice(0, 8)}` })
+  s.hook = await api(s, '/api/channels', 'POST', {
+    preset: s.native ? 'meet.captions' : 'generic',
+    name: `Meet ${s.session.slice(0, 8)}`,
+  })
   try {
     await api(s, `${channel(s)}/subscriptions`, 'POST', { target: 'task', task_id: agent.id, delivery: mode })
     await save()
@@ -178,8 +174,24 @@ async function finish() {
   // Keep the text available for export until Done or the window closes.
   s.hook = { closed: true }
 }
+async function stoppedRemotely() {
+  if (s.native && Date.now() - readAt >= 4000) {
+    const sessions = await api(s, '/api/mods/meet/sessions')
+    if (!sessions.some((row) => row.id === s.hook.channel.id)) {
+      s.finished = true
+      s.hook = { closed: true }
+      await store.remove(['active', 'meet', 'seti'])
+      say('error', 'Sharing stopped in Seti.')
+      return true
+    }
+  }
+  return false
+}
 async function tick() {
   if (!s.hook || s.finished) {
+    return
+  }
+  if (await stoppedRemotely()) {
     return
   }
   if (!s.paused) {
@@ -283,6 +295,7 @@ await run(async () => {
   const { active } = await store.get('active')
   if (active) {
     s = active
+    await connect({ ...s })
     s.paused = true
     el('question').value = s.outbox?.prompt || ''
   } else {

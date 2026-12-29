@@ -25,3 +25,9 @@ This Chrome extension uses your signed-in SETI tab and Google Meet's visible cap
 This is a preview. The caption reader samples visible rows about once a second. It recognizes English and Turkish caption regions and some legacy layouts. Browser throttling, short lines, revisions and Google layout changes can cause gaps, duplication or speaker errors. If speech does not appear, pause sharing. The transcript is a working aid.
 
 Run `node chrome/ledger.test.js` from the repository root to test caption batching, privacy boundaries and retries.
+
+## Meet Companion mod
+
+On builds that include the mod, enable Meet Companion in Settings, Mods. If disabled, the extension waits for you to enable it. Older servers use a temporary generic channel. Start a new session to pick up the mod. Open Settings, Meet Companion for the agent, last caption time and Stop sharing. Stopping here blocks new deliveries and the extension closes the session on its next check. Previously delivered messages remain in Seti.
+
+The extension uses the app's default and Calm theme stylesheets and copies the active tab's colors at setup. The bundled Instrument Sans and Source Serif 4 fonts and Lucide icons include their licenses in assets.
