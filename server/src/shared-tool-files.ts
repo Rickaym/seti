@@ -9,6 +9,7 @@ import {
   type SharedToolManifest,
 } from '@seti/shared'
 import { SHARED_TOOLS_ROOT } from './config.js'
+import { dropOwnedDir } from './drop-owned-dir.js'
 import { removeOwnedDir } from './owned-dirs.js'
 import { sha256 } from './task-files.js'
 
@@ -103,6 +104,6 @@ export async function removeOtherFolders(tools: readonly Published[]): Promise<v
   const kept = new Set(tools.map(toolFolder))
   const entries = fs.existsSync(SHARED_TOOLS_ROOT) ? fs.readdirSync(SHARED_TOOLS_ROOT) : []
   for (const dir of entries.map((entry) => path.join(SHARED_TOOLS_ROOT, entry)).filter((entry) => !kept.has(entry))) {
-    await removeOwnedDir(dir, 'sharedTools', [])
+    await dropOwnedDir(dir, 'sharedTools')
   }
 }

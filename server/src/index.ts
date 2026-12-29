@@ -21,6 +21,7 @@ import { warmFilters } from './channels/filter-actions.js'
 import { startRouteRetries } from './channels/router.js'
 import { startLoginKeeper } from './claude-logins.js'
 import { startCodexKeeper } from './codex-install.js'
+import { startTempHomeSweep } from './codex-temp-homes.js'
 import {
   BACKUP,
   BACKUP_DIR,
@@ -284,7 +285,7 @@ startTaskRetention(TASK_RETENTION_DAYS)
 startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
-inBackground('left removals', finishLeftRemovals)
+inBackground('left removals', async () => finishLeftRemovals().finally(startTempHomeSweep))
 inBackground('root moves', recoverAtStart)
 startDiskWatch()
 watchUpgrade()

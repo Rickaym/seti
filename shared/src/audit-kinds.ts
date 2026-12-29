@@ -383,6 +383,7 @@ export const AUDIT_KINDS = [
   'system.runtime_install_failed',
   'system.runtime_failed',
   'system.runtime_removed',
+  'system.runtime_swept',
   ...DREAM_AUDIT_KINDS,
 ] as const satisfies readonly `${AuditArea}.${string}`[]
 export type AuditKind = (typeof AUDIT_KINDS)[number]

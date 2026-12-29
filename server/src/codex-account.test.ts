@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { CODEX_SETTINGS_DEFAULTS, DEFAULT_PROFILE_ID } from '@seti/shared'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { limitAgents } from './account-limits-sources.js'
 import { createApp } from './app.js'
-import { accountToken, beginCodexLogin, signingIn } from './codex-account.js'
+import { accountToken, beginCodexLogin, readCodexLimits, signingIn } from './codex-account.js'
 import { codexLimits, codexUsage } from './codex-limits.js'
 import { activeCodexLogin, changeLogin, loginNames } from './codex-logins.js'
 import { codexStatus, requireRuntime } from './codex-status.js'
@@ -28,6 +28,9 @@ vi.mock('./codex-install.js', async (original) => ({
 const rotated = `test.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.test`
 const script = `#!${process.execPath}
 const fs=require('node:fs')
+require('node:fs').mkdirSync('.tmp/clone',{recursive:true})
+require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},60000)'],{cwd:'.tmp/clone',stdio:'ignore'}).unref()
+let token=''
 const emit=value=>console.log(JSON.stringify(value))
 const save=token=>fs.writeFileSync('auth.json',JSON.stringify({tokens:{access_token:token,account_id:'test-account',refresh_token:'private-refresh'}}))
 require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
@@ -38,14 +41,16 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
    save('expired')
    emit({method:'account/login/completed',params:{loginId:'login',success:true}})
  }
- if(method==='account/login/start' && params.type==='chatgptAuthTokens')emit({id,result:{type:params.type}})
- if(method==='account/rateLimits/read')emit({id,result:{rateLimits:{planType:'plus',primary:{windowDurationMins:300,usedPercent:42,resetsAt:1800000000}}}})
+ if(method==='account/login/start' && params.type==='chatgptAuthTokens'){token=params.accessToken;emit({id,result:{type:params.type}})}
+ if(method==='account/rateLimits/read' && token==='refused')emit({id,error:{code:-1,message:'refused'}})
+ else if(method==='account/rateLimits/read' && token!=='silent')emit({id,result:{rateLimits:{planType:'plus',primary:{windowDurationMins:300,usedPercent:42,resetsAt:1800000000}}}})
  if(method==='getAuthStatus' && params.refreshToken){
    save('${rotated}')
    emit({id,result:{authMethod:'chatgpt'}})
  }
 })
 `
+const accountDir = path.join(SETI_HOME, 'codex-account')
 const { sendRaw } = userApi(createApp(), { prefix: '/api/runtimes/codex/' })
 
 describe('ChatGPT sign-in for Codex', () => {
@@ -87,7 +92,7 @@ describe('ChatGPT sign-in for Codex', () => {
       },
     ])
     expect(JSON.stringify(limits)).not.toContain(rotated)
-    expect(fs.readdirSync(path.join(SETI_HOME, 'codex-account'))).toEqual([])
+    expect(fs.readdirSync(accountDir)).toEqual([])
     await tasks.insert({
       id: 'codex-login',
       title: 'Test',
@@ -148,6 +153,41 @@ describe('ChatGPT sign-in for Codex', () => {
     await changeLogin(id, 'remove')
     expect(await accountToken(DEFAULT_PROFILE_ID, id)).toBeNull()
     expect((await codexStatus()).state).toBe('no_key')
+  })
+})
+
+describe('the temporary home of a limits read, while a process Codex started still works in it', () => {
+  const read = async (token: string) => readCodexLimits({ access_token: token, account_id: 'test-account' })
+  beforeAll(async () => {
+    fs.mkdirSync(SETI_HOME, { recursive: true })
+    fs.writeFileSync(fake, script, { mode: 0o700 })
+    await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is gone when the read succeeds', async () => {
+    await expect(read('good')).resolves.toMatchObject({ rateLimits: { planType: 'plus' } })
+    expect(fs.readdirSync(accountDir)).toEqual([])
+  })
+
+  it('is gone when the provider refuses the read', async () => {
+    await expect(read('refused')).rejects.toThrow('refused')
+    expect(fs.readdirSync(accountDir)).toEqual([])
+  })
+
+  it('is gone when the read times out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const reading = expect(read('silent')).rejects.toThrow('Codex sign-in failed')
+    await vi.waitFor(() => {
+      expect(fs.readdirSync(accountDir).some((name) => fs.existsSync(path.join(accountDir, name, '.tmp/clone')))).toBe(
+        true,
+      )
+    })
+    await vi.advanceTimersByTimeAsync(30_000)
+    await reading
+    expect(fs.readdirSync(accountDir)).toEqual([])
   })
 })
 

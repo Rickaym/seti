@@ -4,6 +4,7 @@ import { audit } from './audit.js'
 import { fetchPinned, holdsBuild, platformOf, programIn, stagingDir, versionDir, type CodexPin } from './codex-fetch.js'
 import { CODEX_PIN } from './codex-pin.js'
 import { CODEX_ROOT } from './config.js'
+import { dropOwnedDir } from './drop-owned-dir.js'
 import { errorText } from './error-text.js'
 import { removeOwnedDir } from './owned-dirs.js'
 import { InstallError } from './pinned-download.js'
@@ -145,7 +146,7 @@ async function sweepOnce(pin: CodexPin): Promise<string[]> {
   const removed: string[] = []
   for (const name of names) {
     const dir = versionDir(CODEX_ROOT, name)
-    if (keep.has(dir) || (await removeOwnedDir(dir, 'codex', []).catch(String)) !== null) {
+    if (keep.has(dir) || !(await dropOwnedDir(dir, 'codex'))) {
       continue
     }
     removed.push(name)

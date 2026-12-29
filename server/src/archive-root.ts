@@ -5,6 +5,7 @@ import { agentPaths, workFolderOf } from './agent-paths.js'
 import { createAgentRoot, rootEntriesProblem } from './agent-root.js'
 import { busyReason } from './busy-dirs.js'
 import { AGENTS_ROOT } from './config.js'
+import { dropOwnedDir } from './drop-owned-dir.js'
 import { removalRefusal, removeOwnedDir } from './owned-dirs.js'
 import { within } from './path-within.js'
 import { releaseWorkspace } from './workspace/dir.js'
@@ -67,5 +68,5 @@ export function rootForRestore(taskId: string, root: string): boolean {
 
 /** Removes a root a failed restore made. */
 export async function undoRoot(root: string): Promise<void> {
-  await removeOwnedDir(root, 'agents', [])
+  await dropOwnedDir(root, 'agents')
 }

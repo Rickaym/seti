@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { GeminiSettings, InstallFailure } from '@seti/shared'
 import { audit } from './audit.js'
 import { GEMINI_ROOT } from './config.js'
+import { dropOwnedDir } from './drop-owned-dir.js'
 import { errorText } from './error-text.js'
 import { entryIn, fetchGemini, holdsBundle, versionDir, type GeminiPin } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
@@ -102,7 +103,7 @@ async function sweepGemini(): Promise<void> {
     return
   }
   for (const name of await fs.promises.readdir(GEMINI_ROOT).catch(() => [])) {
-    if ((await removeOwnedDir(versionDir(GEMINI_ROOT, name), 'gemini', []).catch(String)) !== null) {
+    if (!(await dropOwnedDir(versionDir(GEMINI_ROOT, name), 'gemini'))) {
       continue
     }
     if (!name.startsWith('.')) {
