@@ -1,13 +1,22 @@
-import { shellParams, type AgentOpinions, stopProcessInput, taskCpuCapInput, taskMemoryCapInput } from '@seti/shared'
+import {
+  workerBudgetInput,
+  shellParams,
+  type AgentOpinions,
+  stopProcessInput,
+  taskCpuCapInput,
+  taskMemoryCapInput,
+} from '@seti/shared'
 import { Hono } from 'hono'
 import { agentProcesses } from '../agent-processes.js'
 import { setTaskCpuCap, taskCpuCap } from '../cpu-cap.js'
+import { userOnly } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import { setTaskMemoryCap, taskMemoryCap } from '../memory-cap.js'
 import { readShellOutput, stopProcess, stopShell } from '../process-stop.js'
 import { openQuerySince } from '../runner.js'
 import { secondOpinions } from '../store/second-opinions.js'
 import { requireTask } from '../tasks.js'
+import { workerBudget, saveWorkerBudget } from '../worker-budget.js'
 
 /** An agent's shells and live processes, stopping one of them, and its memory and CPU caps. */
 export const taskProcessRoutes = new Hono()
@@ -41,4 +50,8 @@ export const taskProcessRoutes = new Hono()
   .put('/:id/cpu', validJson(taskCpuCapInput), async (c) => {
     const task = await requireTask(c.req.param('id'))
     return ok(c, await setTaskCpuCap(task, c.req.valid('json').cap))
+  })
+  .get('/:id/worker-budget', async (c) => ok(c, await workerBudget((await requireTask(c.req.param('id'))).id)))
+  .put('/:id/worker-budget', userOnly('change worker spending limits'), validJson(workerBudgetInput), async (c) => {
+    return ok(c, await saveWorkerBudget((await requireTask(c.req.param('id'))).id, c.req.valid('json').cap))
   })

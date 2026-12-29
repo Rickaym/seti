@@ -54,6 +54,7 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'memory_settings.high_mb': 'agents.resources.memory_cap.high_mb',
   'memory_settings.max_mb': 'agents.resources.memory_cap.max_mb',
   'memory_settings.swap_max_mb': 'agents.resources.memory_cap.swap_max_mb',
+  'worker_budget_settings.usd': state('only the user can raise spending limits in Resources'),
   'cpu_settings.quota_percent': 'agents.resources.cpu_cap.quota_percent',
   'codex_settings.enabled': 'agents.runtimes.codex.enabled',
   'codex_settings.program': 'agents.runtimes.codex.program',

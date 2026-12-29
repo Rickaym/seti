@@ -21,10 +21,10 @@ export const delegates = {
       WHERE delegated_by = ${callerId} AND created_at >= ${since}`
     return row?.count ?? 0
   },
-  /** What the agents the caller started since `since` have cost so far, in dollars. */
+  /** Charges incurred since the cutoff, including work from older agents. */
   costSince: async (callerId: string, since: string): Promise<number> => {
-    const [row] = await sql<{ cost: number | null }[]>`SELECT SUM(cost_usd)::float8 AS cost FROM task
-      WHERE delegated_by = ${callerId} AND created_at >= ${since}`
+    const [row] = await sql<{ cost: number | null }[]>`SELECT SUM(usd)::float8 AS cost FROM delegate_spend
+      WHERE caller_id = ${callerId} AND charged_at >= ${since}::timestamptz`
     return row?.cost ?? 0
   },
 }

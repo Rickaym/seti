@@ -217,6 +217,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/requests/acks/acknowledge': ea('answer_question'),
   'POST /api/requests/acks/:id/retry': ea('answer_question'),
   'GET /api/resources': ea('resource_usage'),
+  'GET /api/resources/worker-budget': ui('Displays the spending threshold in the worker budget editor'),
+  'PUT /api/resources/worker-budget': user('security', 'Only the user may change the worker spending threshold'),
   'GET /api/resources/cpu': ea('get_memory_cap'),
   'PUT /api/resources/cpu': ea('set_memory_cap'),
   'GET /api/resources/memory': ea('get_memory_cap'),

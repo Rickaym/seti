@@ -15,6 +15,7 @@ import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUEST_APPLYING } from './schema-change-requests.js'
 import { CONNECTION_BODY } from './schema-connections.js'
 import { SECOND_OPINION_REVIEWS, TASK_SECOND_OPINION } from './schema-cost.js'
+import { DELEGATE_SPEND } from './schema-delegate-spend.js'
 import { DESK_CARD_ANSWERS, DESK_CARDS, DESK_SUBMISSIONS, TASK_DESKS } from './schema-desk.js'
 import { DISK_FLOOR, DISK_WATCH, ROOM_WAIT_RESOURCE } from './schema-disk.js'
 import {
@@ -270,6 +271,11 @@ export const MIGRATIONS: readonly Migration[] = [
     sql: 'ALTER TABLE ssh_host ADD COLUMN fresh_connection BOOLEAN NOT NULL DEFAULT false',
   },
   {
+    version: 240,
+    name: 'delegate_spend',
+    sql: DELEGATE_SPEND,
+  },
+  {
     version: 241,
     name: 'integration_management',
     sql: `CREATE TABLE integration_manual (
@@ -284,5 +290,16 @@ export const MIGRATIONS: readonly Migration[] = [
     sql: `CREATE TABLE integration_runtime (
     name TEXT PRIMARY KEY, revision TEXT NOT NULL, provider TEXT NOT NULL CHECK(provider IN ('gmail','whatsapp'))
   )`,
+  },
+  {
+    version: 244,
+    name: 'worker_budgets',
+    sql: `CREATE TABLE worker_budget_settings (
+      id INTEGER PRIMARY KEY CHECK(id = 1), usd NUMERIC(11,2) NOT NULL CHECK(usd > 0)
+    );
+    CREATE TABLE task_worker_budget (
+      task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+      usd NUMERIC(11,2) NOT NULL CHECK(usd > 0)
+    );`,
   },
 ]

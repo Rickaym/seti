@@ -13,7 +13,7 @@ test('the memory and CPU caps sit after the graphs on Resources, and Tab follows
   const order = await main.evaluate((node) => {
     const focusable = [...node.querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex="0"]')]
     const region = (name: string) => focusable.findIndex((el) => el.closest(`[aria-label="${name}"]`) !== null)
-    return ['Host', 'Agents', 'Memory cap', 'CPU cap', 'Seti components'].map(region)
+    return ['Host', 'Agents', 'Memory cap', 'CPU cap', 'Worker budget', 'Seti components'].map(region)
   })
   const shown = order.filter((index) => index >= 0)
   expect(shown).toEqual(shown.toSorted((a, b) => a - b))
