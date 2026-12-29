@@ -5407,6 +5407,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   alongside the other accounts in LIM-1. Seti MUST read them through the pinned app-server in
   a private home without switching logins. Settings, Runtimes uses the saved login controls and
   usage meters of LIM-4. The window duration and reset come from Codex. Missing windows stay empty.
+  The private home of a read, a sign-in or a login's renewal MUST be gone once it ends, however it
+  ends, and with it every process Codex started there. At its start and every hour, the control
+  room removes such homes older than an hour that nothing uses, a few at a time, and records the
+  count and the bytes in one audit entry; it touches nothing else in that folder.
 
 ### 16.4 Usage analytics
 

@@ -3,10 +3,10 @@ import path from 'node:path'
 import type { TrashItem } from '@seti/shared'
 import { audit } from '../audit.js'
 import { diskHealth } from '../disk-watch.js'
+import { dropOwnedDir } from '../drop-owned-dir.js'
 import { refuseAgent, refuseDelegates } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
-import { removeOwnedDir } from '../owned-dirs.js'
 import { trashItems } from '../store/dream-proposals.js'
 import { DAY_MS } from '../sweeps/uses.js'
 
@@ -29,7 +29,7 @@ export async function restoreFromTrash(id: number): Promise<TrashItem> {
     throw new HttpError(409, `${item.original_path} is taken; move it away first`)
   }
   await fs.rename(trashPath, item.original_path)
-  await removeOwnedDir(path.dirname(trashPath), 'trash', [])
+  await dropOwnedDir(path.dirname(trashPath), 'trash')
   await trashItems.restored(item.id)
   await audit.record({
     actor: 'user',
@@ -53,8 +53,7 @@ async function purgeTrash(all: boolean): Promise<{ count: number; bytes: number 
   let bytes = 0
   const due = all ? await trashItems.due(null) : await trashItems.due(new Date().toISOString(), tightCutoff())
   for (const row of due) {
-    const refusal = await removeOwnedDir(path.dirname(row.trash_path), 'trash', [])
-    if (refusal === null) {
+    if (await dropOwnedDir(path.dirname(row.trash_path), 'trash')) {
       await trashItems.purged(row.id)
       count += 1
       bytes += Number(row.bytes)

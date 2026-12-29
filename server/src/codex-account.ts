@@ -14,12 +14,12 @@ import {
   codexAudit,
 } from './codex-logins.js'
 import { CODEX_PIN } from './codex-pin.js'
+import { dropTempHome, makeTempHome } from './codex-temp-homes.js'
 import { HttpError } from './http.js'
-import { OWNED_ROOTS, removeOwnedDir } from './owned-dirs.js'
+import { endGroup } from './process-group.js'
 import { JsonRpc } from './runtimes/json-rpc.js'
 import { codexSettings } from './store/codex-settings.js'
 
-const home = OWNED_ROOTS.codexAccount
 const file = (dir: string) => path.join(dir, 'auth.json')
 const login = z.object({
   type: z.literal('chatgptDeviceCode'),
@@ -52,21 +52,27 @@ async function program() {
   return copy.program
 }
 
+/** Account calls need no plugins; with them on, each run starts git to clone Codex's catalog. */
+const CLIENT_ARGS = ['-c', 'cli_auth_credentials_store="file"', '-c', 'features.plugins=false']
+
+/** Its own process group, so closing it also ends what Codex started and would leave behind. */
 function client(binary: string, dir: string) {
-  const child = spawn(binary, ['app-server', '--listen', 'stdio://', '-c', 'cli_auth_credentials_store="file"'], {
+  const child = spawn(binary, ['app-server', '--listen', 'stdio://', ...CLIENT_ARGS], {
     cwd: dir,
     env: { HOME: dir, CODEX_HOME: dir, PATH: '/usr/bin:/bin' },
+    detached: true,
   })
   let complete: (params: unknown) => void = (_params: unknown) => undefined
   const finished = new Promise<unknown>((resolve) => {
     complete = resolve
   })
   const rpc = new JsonRpc(child, { stamped: false, failed: close })
-  const exited = new Promise<void>((resolve) => {
+  const childClosed = new Promise<void>((resolve) => {
     child.once('close', () => {
       resolve()
     })
   })
+  let ending: Promise<void> = Promise.resolve()
   let closed = false
   function close() {
     if (closed) {
@@ -76,7 +82,7 @@ function client(binary: string, dir: string) {
     clearTimeout(timer)
     complete(null)
     rpc.end(error())
-    child.kill()
+    ending = child.pid === undefined ? Promise.resolve() : endGroup(child.pid)
   }
   const timer = setTimeout(close, 30000)
   child.on('error', close)
@@ -106,7 +112,12 @@ function client(binary: string, dir: string) {
     ready,
     close,
     finished,
-    exited,
+    /** Closes it and resolves once it and everything it started are gone. */
+    end: async () => {
+      close()
+      await ending
+      await childClosed
+    },
     extend: () => {
       clearTimeout(timer)
     },
@@ -126,9 +137,8 @@ async function finish(active: ReturnType<typeof client>, dir: string, id: string
     }
   } finally {
     clearTimeout(timer)
-    active.close()
-    await active.exited
-    await removeOwnedDir(dir, 'codexAccount', [])
+    await active.end()
+    await dropTempHome(dir)
     if (pending === active) {
       pending = null
     }
@@ -142,8 +152,7 @@ export async function beginCodexLogin(name: string) {
   if (pending !== null) {
     throw new HttpError(409, 'Cancel the current sign-in first.')
   }
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
-  const dir = fs.mkdtempSync(path.join(home, 'pending-'))
+  const dir = makeTempHome('pending')
   const active = client(binary, dir)
   pending = active
   try {
@@ -153,9 +162,8 @@ export async function beginCodexLogin(name: string) {
     void finish(active, dir, start.loginId, name).catch(() => undefined)
     return { verificationUrl: start.verificationUrl, userCode: start.userCode }
   } catch {
-    active.close()
-    await active.exited
-    await removeOwnedDir(dir, 'codexAccount', [])
+    await active.end()
+    await dropTempHome(dir)
     if (pending === active) {
       pending = null
     }
@@ -174,8 +182,7 @@ export async function cancelLogin() {
 
 async function refresh(id: string, auth: string) {
   const binary = await program()
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
-  const dir = fs.mkdtempSync(path.join(home, 'refresh-'))
+  const dir = makeTempHome('refresh')
   try {
     fs.writeFileSync(file(dir), auth, { mode: 0o600 })
     const active = client(binary, dir)
@@ -184,11 +191,10 @@ async function refresh(id: string, auth: string) {
       await active.rpc.request('getAuthStatus', { includeToken: false, refreshToken: true })
       await rotateLogin(id, auth, authFile(dir))
     } finally {
-      active.close()
-      await active.exited
+      await active.end()
     }
   } finally {
-    await removeOwnedDir(dir, 'codexAccount', [])
+    await dropTempHome(dir)
   }
 }
 
@@ -232,8 +238,7 @@ export async function accountToken(profileId: string, id: string) {
 /** Only pass the short-lived access token to an isolated client. Never rotate a host login here. */
 export async function readCodexLimits(tokens: { access_token: string; account_id: string }) {
   const binary = await program()
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
-  const dir = fs.mkdtempSync(path.join(home, 'limits-'))
+  const dir = makeTempHome('limits')
   try {
     const active = client(binary, dir)
     try {
@@ -245,10 +250,9 @@ export async function readCodexLimits(tokens: { access_token: string; account_id
       })
       return await active.rpc.request('account/rateLimits/read', {})
     } finally {
-      active.close()
-      await active.exited
+      await active.end()
     }
   } finally {
-    await removeOwnedDir(dir, 'codexAccount', [])
+    await dropTempHome(dir)
   }
 }

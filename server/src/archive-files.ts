@@ -18,6 +18,7 @@ import { audit } from './audit.js'
 import { busyReason } from './busy-dirs.js'
 import { ARCHIVE_ROOT } from './config.js'
 import { now, tasks } from './db.js'
+import { dropOwnedDir } from './drop-owned-dir.js'
 import { errorText } from './error-text.js'
 import { directoryBytes } from './git.js'
 import { OWNED_ROOTS, removalRefusal, removeOwnedDir, removeWorktree, type OwnedRoot } from './owned-dirs.js'
@@ -276,7 +277,7 @@ export async function unpackTaskFiles(
   const folders: RestoredFolder[] = []
   const undo = async () => {
     for (const { dir, root } of made) {
-      await (root === 'agents' ? undoRoot(dir) : removeOwnedDir(dir, root, []))
+      await (root === 'agents' ? undoRoot(dir) : dropOwnedDir(dir, root))
     }
   }
   try {
@@ -293,7 +294,7 @@ export async function unpackTaskFiles(
       fs.rmSync(file)
       fs.rmSync(patchesDir(taskId), { recursive: true, force: true })
       if (fs.readdirSync(bundleDir(taskId)).length === 0) {
-        await removeOwnedDir(bundleDir(taskId), 'archive', [])
+        await dropOwnedDir(bundleDir(taskId), 'archive')
       }
     }
   }
