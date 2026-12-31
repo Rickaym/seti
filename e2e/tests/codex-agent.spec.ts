@@ -18,10 +18,10 @@ test("a Codex agent's request offers Allow and Deny only, and its settings say w
   await expect(card.getByRole('button', { name: 'Deny' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
   await expect(card.getByPlaceholder('Note if you deny'), 'Codex cannot pass a note on').toHaveCount(0)
-  await expect(main.getByRole('img', { name: 'Codex, gpt-5.5' }).first(), 'shown while runtimes mix').toBeVisible()
+  await expect(main.getByRole('img', { name: 'Codex, GPT-5.5' }).first(), 'shown while runtimes mix').toBeVisible()
   const rows = page.locator(`[data-task-id="${id}"] [data-agent-row]`)
   await expect(rows.first()).toBeVisible()
-  await expect(rows.getByRole('img', { name: 'Codex, gpt-5.5' })).toHaveCount(0)
+  await expect(rows.getByRole('img', { name: 'Codex, GPT-5.5' })).toHaveCount(0)
 
   const mode = main.getByRole('button', { name: 'Mode: Rules decide' })
   await mode.click()

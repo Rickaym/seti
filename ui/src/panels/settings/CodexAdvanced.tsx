@@ -1,4 +1,4 @@
-import { CODEX_EFFORTS, CODEX_MODELS, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
+import { CODEX_EFFORTS, CODEX_MODELS, modelLabel, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { ChevronRight, Gauge, Save } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
@@ -81,7 +81,10 @@ function DefaultsRow({ status, busy, put }: CodexRowProps) {
           hint="The model a new Codex agent starts with"
           icon={<RuntimeIcon runtime="codex" className="size-3.5" />}
           value={model ?? DEFAULT}
-          lead={[{ value: DEFAULT, label: 'Default model' }, ...offered.map((id) => ({ value: id, label: id }))]}
+          lead={[
+            { value: DEFAULT, label: 'Default model' },
+            ...offered.map((id) => ({ value: id, label: modelLabel(id) })),
+          ]}
           disabled={busy}
           size="default"
           onChange={(value) => void put({ default_model: pick(CODEX_MODELS, value) })}

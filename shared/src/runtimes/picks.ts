@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { modelLabel } from '../model-fallback.js'
 import { modelOffered, PROOF_FEATURE_PHRASES, sharedFailure, type ModelStanding, type ProofRow } from './proof.js'
 import { CODEX_EFFORTS, CODEX_MODELS, GEMINI_MODELS } from './settings.js'
 import { STORED_RUNTIMES, type StoredRuntime } from './stored.js'
@@ -76,14 +77,14 @@ export function claudeOffer(reported: readonly ReportedModel[] | null): RuntimeO
 /** Codex's models, each with every effort, before the proof decides which Seti offers. */
 export const codexOffer = (): RuntimeOffer => ({
   runtime: 'codex',
-  models: CODEX_MODELS.map((id) => ({ id, label: id, efforts: [...CODEX_EFFORTS] })),
+  models: CODEX_MODELS.map((id) => ({ id, label: modelLabel(id), efforts: [...CODEX_EFFORTS] })),
   default_efforts: [...CODEX_EFFORTS],
 })
 
 /** Gemini CLI's models by explicit id, with no effort, before the proof decides which Seti offers. */
 export const geminiOffer = (): RuntimeOffer => ({
   runtime: 'gemini',
-  models: GEMINI_MODELS.map((id) => ({ id, label: id, efforts: [] })),
+  models: GEMINI_MODELS.map((id) => ({ id, label: modelLabel(id), efforts: [] })),
   default_efforts: [],
 })
 

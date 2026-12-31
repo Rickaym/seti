@@ -78,7 +78,7 @@ describe('the Gemini runtime in Settings', () => {
     })
     expect(await status()).toMatchObject({ state: 'ready', keyed: [DEFAULT_PROFILE_ID] })
     const offer = (await runtimes()).offers.find((each) => each.runtime === 'gemini')
-    expect(offer?.models.find((model) => model.id === 'gemini-4-carbon')?.label).toBe('gemini-4-carbon')
+    expect(offer?.models.find((model) => model.id === 'gemini-4-carbon')?.label).toBe('Gemini 4 Carbon')
     const recorded = await auditEvents.latest('system.runtime_changed')
     expect(recorded?.detail).toMatchObject({ runtime: 'gemini', changed: ['enabled'] })
   })

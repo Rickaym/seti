@@ -1,4 +1,4 @@
-import { DEFAULT_RUNTIME, RUNTIME_NAMES, type Task } from '@seti/shared'
+import { DEFAULT_RUNTIME, modelLabel, RUNTIME_NAMES, type Task } from '@seti/shared'
 import { Hint } from '@/components/Hint'
 import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { useTasks } from '@/hooks/useTasks'
@@ -16,7 +16,7 @@ export function RuntimeBadge({ task }: { task: Pick<Task, 'runtime' | 'requested
     return null
   }
   const runtime = RUNTIME_NAMES[task.runtime]
-  const name = task.requested_model === null ? runtime : `${runtime}, ${task.requested_model}`
+  const name = task.requested_model === null ? runtime : `${runtime}, ${modelLabel(task.requested_model)}`
   return (
     <Hint text={name}>
       <span role="img" aria-label={name} className="flex shrink-0 items-center text-muted-foreground">

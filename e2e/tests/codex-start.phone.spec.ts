@@ -24,8 +24,8 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
     await expectTouchTarget(model, 'model select')
     await expectFitsPhone(page, 'start page with the model selector')
 
-    await tapOption(model, 'gpt-5.5')
-    await expect(model).toHaveText('gpt-5.5')
+    await tapOption(model, 'GPT-5.5')
+    await expect(model).toHaveText('GPT-5.5')
     const effort = main.getByRole('combobox', { name: 'Effort' })
     await expectTouchTarget(effort, 'effort select')
     await expect(main.getByRole('button', { name: 'Sandbox', exact: true })).toHaveCount(0)

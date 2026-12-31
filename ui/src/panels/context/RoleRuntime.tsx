@@ -1,4 +1,4 @@
-import { RUNTIME_NAMES, type ContextPack, type RoleRuntimeInput } from '@seti/shared'
+import { modelLabel, RUNTIME_NAMES, type ContextPack, type RoleRuntimeInput } from '@seti/shared'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { ModelSelect, type LeadChoice } from '@/components/ModelSelect'
@@ -14,10 +14,13 @@ const valueOf = (pack: ContextPack) =>
     ? ANY
     : pickValue({ runtime: pack.runtime ?? 'claude', model: pack.model, effort: null })
 
-const hintOf = (pack: ContextPack) =>
-  pack.runtime === null
-    ? "Agents started in this role run on the start's own model, else your default."
-    : `Agents started in this role run on ${RUNTIME_NAMES[pack.runtime]} with ${pack.model ?? 'its default model'}, unless their start names one.`
+function hintOf(pack: ContextPack) {
+  if (pack.runtime === null) {
+    return "Agents started in this role run on the start's own model, else your default."
+  }
+  const model = pack.model === null ? 'its default model' : modelLabel(pack.model)
+  return `Agents started in this role run on ${RUNTIME_NAMES[pack.runtime]} with ${model}, unless their start names one.`
+}
 
 /** The runtime and model an agent started in this role runs on unless its start names one. */
 export function RoleRuntime({ pack, onChanged }: { pack: ContextPack; onChanged: (pack: ContextPack) => void }) {
@@ -41,7 +44,7 @@ export function RoleRuntime({ pack, onChanged }: { pack: ContextPack; onChanged:
   }
   const lead: LeadChoice[] = [{ value: ANY, label: 'Any model' }]
   if (!offered) {
-    lead.push({ value, label: pack.model ?? RUNTIME_NAMES[pack.runtime ?? 'claude'] })
+    lead.push({ value, label: pack.model === null ? RUNTIME_NAMES[pack.runtime ?? 'claude'] : modelLabel(pack.model) })
   }
   return (
     <ModelSelect

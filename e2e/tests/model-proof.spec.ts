@@ -24,7 +24,7 @@ test('the start box lists only the models that passed the checks, and the API re
       'Opus',
       'Haiku',
     ])
-    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText(['gpt-5.5'])
+    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText(['GPT-5.5'])
     await closeList(page)
     await expect(page.getByRole('main')).not.toContainText('unproven')
 

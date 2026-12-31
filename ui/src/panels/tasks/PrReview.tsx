@@ -1,4 +1,4 @@
-import { RUNTIME_NAMES, type PrOpinion } from '@seti/shared'
+import { modelLabel, RUNTIME_NAMES, type PrOpinion } from '@seti/shared'
 import { MessagesSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Details } from '@/components/motion/Details'
@@ -30,7 +30,7 @@ export function PrReview({ agentId, url }: { agentId: string; url: string }) {
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground pointer-coarse:min-h-11">
         <MessagesSquare aria-hidden className="size-3.5 shrink-0" />
         <span className="truncate">
-          Reviewed by {review.model} on {RUNTIME_NAMES[review.runtime]}, {relativeTime(review.created_at)}
+          Reviewed by {modelLabel(review.model)} on {RUNTIME_NAMES[review.runtime]}, {relativeTime(review.created_at)}
         </span>
       </summary>
       <p className="mt-1 max-h-64 overflow-auto break-words whitespace-pre-wrap">{shownAnswer(review.answer)}</p>

@@ -38,10 +38,10 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     await expect(card(page).getByRole('status')).toHaveText('Ready')
     await expect(card(page).getByRole('switch', { name: 'Rules' })).toHaveAttribute('aria-checked', 'true')
     const model = card(page).getByRole('combobox', { name: 'Default model' })
-    await expect((await openList(model)).getByRole('option', { name: 'gemini-4-carbon' })).toHaveCount(1)
+    await expect((await openList(model)).getByRole('option', { name: 'Gemini 4 Carbon' })).toHaveCount(1)
     await closeList(page)
-    await pickOption(model, 'gemini-3.8-flash')
-    await expect(model).toHaveText('gemini-3.8-flash')
+    await pickOption(model, 'Gemini 3.8 Flash')
+    await expect(model).toHaveText('Gemini 3.8 Flash')
     await expect(card(page)).toContainText(/prices as of \d{4}-\d{2}-\d{2}/)
 
     await page.goto('/#agents/new')
@@ -49,7 +49,7 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     const picker = page.getByRole('main').getByRole('combobox', { name: 'Model' })
     await expect((await openList(picker)).getByRole('group', { name: 'Gemini' })).toHaveCount(1)
     await closeList(page)
-    await pickOption(picker, 'gemini-4-neon')
+    await pickOption(picker, 'Gemini 4 Neon')
     await expect(page.getByRole('main')).toContainText('Gemini: sandboxed; cat, ls, grep run unasked.')
   } finally {
     await geminiOff(request)

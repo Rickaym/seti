@@ -42,10 +42,12 @@ export interface ModelSelectProps {
   onChange: (value: string) => void
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+
 /** The model id under its name, only where the name does not already say it. */
 function hintOf(option: ModelOption): string | undefined {
   const id = option.model
-  return id === null || id.toLowerCase() === option.label.toLowerCase() ? undefined : id
+  return id === null || plain(id) === plain(option.label) ? undefined : id
 }
 
 /** Name and icon, which the trigger repeats; the icon hides in the list, where the group shows it. */
