@@ -1,4 +1,4 @@
-import { readSecondOpinion, RUNTIME_NAMES, SECOND_OPINION_TOOL } from '@seti/shared'
+import { modelLabel, readSecondOpinion, RUNTIME_NAMES, SECOND_OPINION_TOOL } from '@seti/shared'
 import { MessagesSquare } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { usd } from '@/lib/money'
@@ -21,12 +21,12 @@ function opinionView({ block, result }: Pick<ToolCallProps, 'block' | 'result'>)
   const question = inputString(block.input, 'question') ?? (pr === undefined ? '' : `Review ${pr}`)
   const opinion = result === undefined || result.failed ? null : readSecondOpinion(resultText(result))
   const cost = opinion?.costUsd ?? null
-  const model = opinion?.model ?? inputString(block.input, 'model') ?? 'another model'
+  const model = opinion?.model ?? inputString(block.input, 'model')
   const estimate = opinion?.estimated === true ? ' est.' : ''
   return {
     question,
     opinion,
-    asked: `${result === undefined ? 'Asking' : 'Asked'} ${model}:`,
+    asked: `${result === undefined ? 'Asking' : 'Asked'} ${model === undefined ? 'another model' : modelLabel(model)}:`,
     cost: cost === null ? null : `${usd(cost)}${estimate}`,
   }
 }
@@ -67,7 +67,7 @@ function SecondOpinionCall({ taskId, startedAt, block, result, running, backgrou
       {opinion !== null && (
         <section aria-label="Answer" className="space-y-1 border-t border-border pt-2">
           <p className="font-semibold">
-            {opinion.model} on {RUNTIME_NAMES[opinion.runtime]}, {opinion.seconds} s
+            {modelLabel(opinion.model)} on {RUNTIME_NAMES[opinion.runtime]}, {opinion.seconds} s
           </p>
           <p className="max-h-96 overflow-auto break-words whitespace-pre-wrap">{shownAnswer(opinion.answer)}</p>
         </section>

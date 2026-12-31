@@ -1,4 +1,4 @@
-import { listedStatus, RUNTIME_NAMES, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
+import { listedStatus, modelLabel, RUNTIME_NAMES, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
 import { memo } from 'react'
 import { Hint } from '@/components/Hint'
 import { VirtualList } from '@/components/VirtualList'
@@ -57,7 +57,10 @@ const SubtaskRow = memo(function SubtaskRowView({ taskId, subtask, depth, select
   )
 })
 
-const workerModel = (worker: TaskListEntry) => worker.model ?? worker.requested_model ?? RUNTIME_NAMES[worker.runtime]
+const workerModel = (worker: TaskListEntry) => {
+  const model = worker.model ?? worker.requested_model
+  return model === null ? RUNTIME_NAMES[worker.runtime] : modelLabel(model)
+}
 
 /** The runtime and model, the mark, and why it waits, for the row's tooltip. */
 function workerHint(worker: TaskListEntry, mark: SubagentMark): string {

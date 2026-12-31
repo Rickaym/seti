@@ -1,4 +1,11 @@
-import { RUNTIME_NAMES, type RestartSessionInput, type RuntimeFault, type RuntimeOffer, type Task } from '@seti/shared'
+import {
+  modelLabel,
+  RUNTIME_NAMES,
+  type RestartSessionInput,
+  type RuntimeFault,
+  type RuntimeOffer,
+  type Task,
+} from '@seti/shared'
 import { ArrowRightLeft } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
@@ -17,7 +24,7 @@ export const MOVE_HINT =
 function moveQuestion(task: Task, pick: RuntimePick, running: boolean) {
   const name = RUNTIME_NAMES[pick.runtime]
   const parts = [
-    `"${task.title}" starts a new ${name} session in the same folders, with ${pick.model ?? 'its default model'}, and gets a brief of its work with its next message.`,
+    `"${task.title}" starts a new ${name} session in the same folders, with ${pick.model === null ? 'its default model' : modelLabel(pick.model)}, and gets a brief of its work with its next message.`,
     'Background shells, processes and subagents end, and so does Bypass.',
     running ? 'It is working now, so its turn stops first.' : '',
   ]
@@ -82,7 +89,7 @@ export function useModelSwitch(task: Task, running: boolean, onChanged: () => vo
       return false
     }
     const own = picked.runtime === task.runtime
-    const model = picked.model ?? 'the default model'
+    const model = picked.model === null ? 'the default model' : modelLabel(picked.model)
     const question = own ? modelQuestion(task, model, running, caps) : moveQuestion(task, picked, running)
     if (!(await confirm(question))) {
       return false

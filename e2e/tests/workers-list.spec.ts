@@ -27,7 +27,7 @@ test("a worker shows in its parent's subagents list like a subagent and opens it
   const native = rows.filter({ hasText: 'Read flaky test log' })
   const worker = rows.filter({ hasText: waitingTitle })
   await expect(rows.first()).toContainText(waitingTitle)
-  await expect(worker).toContainText('gpt-5.5')
+  await expect(worker).toContainText('GPT-5.5')
   await expect(worker.getByRole('img', { name: 'waits on you' })).toBeVisible()
   await expect(rows.filter({ hasText: idleTitle }).getByRole('img', { name: 'done' })).toBeVisible()
   expect(await worker.getAttribute('class')).toBe(await native.getAttribute('class'))

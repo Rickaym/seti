@@ -69,7 +69,7 @@ describe('which models Seti offers', () => {
     const offers = everyOffer()
     expect(offers.map((offer) => [offer.runtime, offer.models.map((model) => model.label)])).toEqual([
       ['claude', ['Opus', 'Haiku']],
-      ['codex', ['gpt-5.5']],
+      ['codex', ['GPT-5.5']],
       ['gemini', []],
     ])
   })

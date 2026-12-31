@@ -15,8 +15,18 @@ describe('modelLabel', () => {
     expect(modelLabel('us.anthropic.claude-sonnet-4-5-20250929-v1:0')).toBe('Sonnet 4.5')
   })
 
+  it('names a GPT or Gemini model by its version and words', () => {
+    expect(modelLabel('gpt-6.3-astra')).toBe('GPT-6.3 Astra')
+    expect(modelLabel('gpt-5.5')).toBe('GPT-5.5')
+    expect(modelLabel('gpt-6-luna')).toBe('GPT-6 Luna')
+    expect(modelLabel('gemini-4-carbon')).toBe('Gemini 4 Carbon')
+    expect(modelLabel('gemini-3.8-flash')).toBe('Gemini 3.8 Flash')
+  })
+
   it('keeps an id it cannot read', () => {
-    expect(modelLabel('gpt-5')).toBe('gpt-5')
+    expect(modelLabel('llama-3')).toBe('llama-3')
+    expect(modelLabel('gpt-4o')).toBe('gpt-4o')
+    expect(modelLabel('custom:gpt-6.3-astra')).toBe('custom:gpt-6.3-astra')
     expect(modelLabel('claude-3-5')).toBe('claude-3-5')
   })
 })

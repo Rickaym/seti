@@ -1,4 +1,4 @@
-import { GEMINI_MODELS, type GeminiSettingsInput, type GeminiStatus } from '@seti/shared'
+import { GEMINI_MODELS, modelLabel, type GeminiSettingsInput, type GeminiStatus } from '@seti/shared'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
@@ -37,7 +37,10 @@ function DefaultModelRow({ status, busy, put }: RowProps) {
         hint="The model a new Gemini agent starts with"
         icon={<RuntimeIcon runtime="gemini" className="size-3.5" />}
         value={status.settings.default_model ?? DEFAULT}
-        lead={[{ value: DEFAULT, label: 'Default model' }, ...offered.map((id) => ({ value: id, label: id }))]}
+        lead={[
+          { value: DEFAULT, label: 'Default model' },
+          ...offered.map((id) => ({ value: id, label: modelLabel(id) })),
+        ]}
         disabled={busy}
         size="default"
         onChange={(value) => void put({ default_model: GEMINI_MODELS.find((id) => id === value) ?? null })}

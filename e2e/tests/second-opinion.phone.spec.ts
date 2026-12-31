@@ -31,7 +31,7 @@ test('a light review of a linked PR folds under its row in the phone sheet', asy
   await page.goto(`/#agents/${id}`)
   const sheet = await openAgentPrs(page)
   const review = sheet.getByTestId('pr-review')
-  await expect(review).toContainText('Reviewed by gpt-5.5 on Codex')
+  await expect(review).toContainText('Reviewed by GPT-5.5 on Codex')
   await review.locator('summary').tap()
   await expect(review).toContainText(PR_REVIEW)
   await expectFitsPhone(page, 'a PR review in the sheet')

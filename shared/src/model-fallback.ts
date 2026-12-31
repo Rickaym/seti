@@ -1,12 +1,26 @@
 import { z } from 'zod'
 
 const ONE_MILLION = /\[1m\]$/i
+const VERSIONED = /^(gpt|gemini)-(\d+(?:\.\d+)?)((?:-[a-z][a-z0-9]*)*)$/i
+
+const capital = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`
+
+/** gpt-6.3-astra reads "GPT-6.3 Astra", gemini-4-carbon "Gemini 4 Carbon"; else null. */
+function versionedLabel(id: string): string | null {
+  const [, family, version, words] = VERSIONED.exec(id) ?? []
+  if (family === undefined || version === undefined) {
+    return null
+  }
+  const head = family.toLowerCase() === 'gpt' ? `GPT-${version}` : `Gemini ${version}`
+  const rest = (words ?? '').split('-').filter((word) => word !== '')
+  return [head, ...rest.map(capital)].join(' ')
+}
 
 /** A model id as people say it: claude-opus-5-5 reads "Opus 5.5"; an unknown shape stays as is. */
 export function modelLabel(id: string): string {
   const start = id.indexOf('claude-')
   if (start === -1) {
-    return id
+    return versionedLabel(id) ?? id
   }
   const parts = id
     .slice(start + 'claude-'.length)
@@ -17,7 +31,7 @@ export function modelLabel(id: string): string {
     return id
   }
   const version = parts.filter((part) => /^\d{1,2}$/.test(part)).join('.')
-  const name = `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()}`
+  const name = capital(family)
   const label = version === '' ? name : `${name} ${version}`
   return ONE_MILLION.test(id) ? `${label} 1M` : label
 }

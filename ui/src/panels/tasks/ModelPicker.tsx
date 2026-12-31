@@ -1,4 +1,4 @@
-import { customEndpointName, RUNTIME_NAMES, type RuntimeOffer } from '@seti/shared'
+import { customEndpointName, modelLabel, RUNTIME_NAMES, type RuntimeOffer } from '@seti/shared'
 import { Gauge } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
@@ -14,7 +14,7 @@ function modelHint(pick: RuntimePick): string {
   if (endpoint !== null) {
     return `Runs on ${RUNTIME_NAMES[pick.runtime]} with your endpoint ${endpoint}. ${CUSTOM_HINT}`
   }
-  return `Runs on ${RUNTIME_NAMES[pick.runtime]} with ${pick.model ?? 'your default model'}. The model picks the runtime.`
+  return `Runs on ${RUNTIME_NAMES[pick.runtime]} with ${pick.model === null ? 'your default model' : modelLabel(pick.model)}. The model picks the runtime.`
 }
 
 interface PickerProps {

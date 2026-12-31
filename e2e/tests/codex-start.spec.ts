@@ -71,7 +71,7 @@ test('picking a Codex model hides the sandbox toggle and starts the agent on Cod
     const model = main.getByRole('combobox', { name: 'Model' })
     const sandbox = main.getByRole('button', { name: 'Sandbox', exact: true })
     await expect(sandbox).toBeVisible()
-    await pickOption(model, 'gpt-5.5')
+    await pickOption(model, 'GPT-5.5')
     await expect(sandbox).toHaveCount(0)
     await expect(main.getByText(CODEX_HINT)).toBeVisible()
     const effort = main.getByRole('combobox', { name: 'Effort' })
@@ -100,7 +100,7 @@ test('picking a Codex model hides the sandbox toggle and starts the agent on Cod
 
     await request.put('/api/runtimes/codex', { data: { evaluator_decides: false } })
     await startPage(page)
-    await pickOption(model, 'gpt-5.5')
+    await pickOption(model, 'GPT-5.5')
     await expect(main.getByText('Codex: sandboxed; asks before each call.')).toBeVisible()
   } finally {
     await codexOff(request)

@@ -48,7 +48,7 @@ test('the model menu lists its own runtime first and switches its model there wi
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Sonnet' })).toBeChecked()
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Opus' })).not.toBeChecked()
 
-    await menu.getByRole('menuitemcheckbox', { name: 'gpt-5.5' }).click()
+    await menu.getByRole('menuitemcheckbox', { name: 'GPT-5.5' }).click()
     const move = page.getByRole('dialog', { name: 'Continue on Codex' })
     await expect(move).toContainText('and so does Bypass')
     await move.getByRole('button', { name: 'Cancel' }).click()
