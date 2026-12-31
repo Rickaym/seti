@@ -97,11 +97,14 @@ describe('the Codex runtime in Settings', () => {
     expect(await offered()).toEqual(['claude', 'codex'])
     const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
     expect((await runtimes()).offers[1]?.models).toEqual([
-      ...['gpt-5.5', 'gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
-        id,
-        label: id,
-        efforts,
-      })),
+      ...[
+        ['gpt-5.5', 'GPT-5.5'],
+        ['gpt-6.3-astra', 'GPT-6.3 Astra'],
+        ['gpt-6.2-sol', 'GPT-6.2 Sol'],
+        ['gpt-6.2-astra', 'GPT-6.2 Astra'],
+        ['gpt-6.1-terra', 'GPT-6.1 Terra'],
+        ['gpt-6-luna', 'GPT-6 Luna'],
+      ].map(([id, label]) => ({ id, label, efforts })),
     ])
     const recorded = await auditEvents.latest('system.runtime_changed')
     expect(recorded?.detail).toMatchObject({ runtime: 'codex', changed: ['program'] })

@@ -10,7 +10,7 @@ test('a second opinion reads as one line and opens to the question and the frame
   const pane = page.getByRole('region', { name: 'Transcript' })
   await expect(pane.getByText(OPINION.after)).toBeVisible()
   const row = pane.locator('details', { has: page.getByTestId('opinion-model') })
-  await expect(row.getByTestId('opinion-model')).toHaveText('Asked gpt-5.5:')
+  await expect(row.getByTestId('opinion-model')).toHaveText('Asked GPT-5.5:')
   await expect(row.getByTestId('tool-summary')).toHaveText(OPINION.question)
   await expect(row.getByTestId('opinion-cost')).toHaveText('$0.03 est.')
   await row.locator('summary').click()

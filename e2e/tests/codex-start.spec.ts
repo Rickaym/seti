@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { CODEX_MODELS, type StartAgentInput } from '@seti/shared'
+import { CODEX_MODELS, modelLabel, type StartAgentInput } from '@seti/shared'
 import { codexOff, codexReady, codexStandIn, PINNED_CODEX } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
 import { closeList, groupNames, openList, pickOption } from './support/select.js'
@@ -56,7 +56,9 @@ test('the start page lists Codex models only while Codex is ready with a key', a
     await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option').first()).toHaveText(
       'Default model',
     )
-    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText([...CODEX_MODELS])
+    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText(
+      CODEX_MODELS.map((id) => modelLabel(id)),
+    )
     await closeList(page)
     await expect(main.getByRole('combobox', { name: 'Effort' })).toHaveCount(0)
   } finally {

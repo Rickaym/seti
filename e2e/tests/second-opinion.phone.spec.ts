@@ -10,7 +10,7 @@ test('a second opinion fits a phone on one line, closed and open', async ({ page
   const pane = page.getByRole('region', { name: 'Transcript' })
   await expect(pane.getByText(OPINION.after)).toBeVisible()
   const row = pane.locator('details', { has: page.getByTestId('opinion-model') })
-  await expect(row.getByTestId('opinion-model')).toHaveText('Asked gpt-5.5:')
+  await expect(row.getByTestId('opinion-model')).toHaveText('Asked GPT-5.5:')
   await expect(row.getByTestId('opinion-cost')).toBeVisible()
   const summary = row.locator('summary')
   expect((await summary.boundingBox())?.height).toBeLessThan(80)
